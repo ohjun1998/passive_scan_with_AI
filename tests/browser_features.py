@@ -1,0 +1,106 @@
+"""Verify feature-scoped browser traffic against a real loopback HTTP server."""
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+import shutil
+import unittest
+
+from playwright.sync_api import sync_playwright, expect
+from local_web import ReportServer
+from report_dashboard import read_dashboard
+
+
+@contextmanager
+def serving(server):
+    with server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield server
+        finally:
+            server.shutdown()
+            thread.join(5)
+
+
+class App(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def answer(self, status, body, content_type):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        self.server.received.append(self.path)
+        pages = {
+            "/catalog": b"""<nav><a href="/detail">Details</a></nav>
+                <script>fetch('/catalog', {method:'POST',body:'x'}).catch(()=>{});
+                fetch('/logout').catch(()=>{});</script>""",
+            "/detail": b"<h1>Product detail</h1>",
+        }
+        self.answer(429 if self.path == "/busy" else 200, pages.get(self.path,b""), "text/html")
+
+    def do_POST(self):
+        if self.path != "/v1/chat/completions":
+            self.server.received.append(self.path)
+            self.answer(400,b"", "text/plain")
+            return
+        query = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        facts = json.loads(query["messages"][1]["content"])
+        self.server.prompts.append(facts)
+        key = facts["remaining"][0]["id"]
+        answer = {"choices":[{"message":{"content":json.dumps({"next":key})}}]}
+        self.answer(200,json.dumps(answer).encode(),"application/json")
+
+
+class FeatureBrowserTests(unittest.TestCase):
+    def test_click_pairs_gate_and_load_stop_from_launcher(self):
+        with TemporaryDirectory() as tmp, serving(ThreadingHTTPServer(("127.0.0.1",0),App)) as site:
+            site.received, site.prompts = [], []
+            folder = Path(tmp)
+            profile = {
+                "read_only":True, "name":"QA example", "origin":f"http://127.0.0.1:{site.server_port}",
+                "features":[
+                    {"id":"detail","name":"상품 상세","open":"/catalog","requests":["/detail"],
+                     "click":[{"within":"navigation","role":"link","name":"Details"}],"expect_text":"Product detail"},
+                    {"id":"busy","name":"한도 응답","open":"/busy","expect_title":"Busy"},
+                    {"id":"later","name":"다음 기능","open":"/later","expect_title":"Later"}
+                ]
+            }
+            (folder/"sample.json").write_text(json.dumps(profile),encoding="utf-8")
+            with serving(ReportServer(0,folder/"reports",folder)) as launcher, sync_playwright() as pw:
+                browser = pw.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
+                ui = browser.new_page()
+                ui.goto(launcher.origin)
+                ui.locator("#featureTab").click()
+                ui.locator("#featureCatalog").select_option("sample")
+                ui.locator("#featurePort").fill(str(site.server_port))
+                ui.locator("#run").click()
+                expect(ui.locator("#openReport")).to_be_visible(timeout=35000)
+                with ui.expect_popup() as popup:
+                    ui.locator("#openReport").click()
+                report = popup.value
+                expect(report.get_by_role("heading", name="기능별 요청·응답")).to_be_visible()
+                report.locator(".feature-group summary").first.click()
+                expect(report.locator(".exchange summary").filter(has_text="GET /detail")).to_have_count(1)
+                browser.close()
+            data = read_dashboard(next((folder/"reports").glob("*/dashboard.html")))[0]["featureWalk"]
+            self.assertEqual([f["state"] for f in data["features"]],["화면 확인","중단","미실행"])
+            self.assertEqual(data["stop"],"HTTP 429 수신")
+            self.assertEqual(site.received,["/catalog","/detail","/busy"])
+            self.assertEqual(data["sent"],3)
+            self.assertEqual(data["calls"],len(site.prompts))
+            self.assertEqual(set(site.prompts[0]),{"remaining","completed_count"})
+            rows=data["features"][0]["rows"]
+            self.assertTrue(any(r["method"]=="POST" and r["state"]=="blocked" for r in rows))
+            self.assertTrue(any(r["path"]=="/logout" and r["state"]=="blocked" for r in rows))
+            received=next(r for r in rows if r["path"]=="/detail")
+            self.assertEqual(received["status"],200)
+            self.assertIn("Host", received["request_headers"])
+            self.assertEqual(received["headers"]["content-type"],"text/html")

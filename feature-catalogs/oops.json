@@ -1,0 +1,39 @@
+{
+  "name": "OopsSec Store",
+  "read_only": true,
+  "origin": "http://oops.localhost:24802",
+  "static_roots": [
+    "/_next/static/"
+  ],
+  "resources": [
+    "/_next/static/chunks/1684-d22fb959ed2a9cd4.js",
+    "/_next/static/chunks/2133-82418e1e204d48c0.js",
+    "/_next/static/chunks/4212-5eaa7a6cb4a3e063.js",
+    "/_next/static/chunks/4bd1b696-89f38611544094d1.js",
+    "/_next/static/chunks/561-ba20d615094f2c3b.js",
+    "/_next/static/chunks/6874-be691ad393aee4af.js",
+    "/_next/static/chunks/app/error-4b1fb4857d2d441a.js",
+    "/_next/static/chunks/app/layout-557c0b859952698d.js",
+    "/_next/static/chunks/app/page-3d5373136c1789d7.js",
+    "/_next/static/chunks/main-app-2f6837e826d2ccfc.js",
+    "/_next/static/chunks/webpack-931103ff70944906.js",
+    "/_next/static/css/8da82845b93b1b66.css",
+    "/_next/static/media/0484562807a97172-s.p.woff2",
+    "/_next/static/media/4c285fdca692ea22-s.p.woff2",
+    "/_next/static/media/6245472ced48d3be-s.p.woff2",
+    "/_next/static/media/7108afb8b1381ad1-s.p.woff2",
+    "/_next/static/media/7db6c35d839a711c-s.p.woff2",
+    "/_next/static/media/8888a3826f4a3af4-s.p.woff2",
+    "/_next/static/media/9e82d62334b205f4-s.p.woff2",
+    "/_next/static/media/b957ea75a84b6ea7-s.p.woff2",
+    "/_next/static/media/eafabf029ad39a43-s.p.woff2"
+  ],
+  "features": [
+    {
+      "id": "home",
+      "name": "스토어 홈 열기",
+      "open": "/",
+      "expect_title": "OSS – OopsSec Store"
+    }
+  ]
+}

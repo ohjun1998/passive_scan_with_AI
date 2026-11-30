@@ -17,12 +17,14 @@ from urllib.parse import quote, unquote, urlsplit
 import webbrowser
 
 import actions_run
+import feature_walk
+from report_dashboard import read_dashboard
 from domain_scope import domain_name
 from public_scan import scan
 from local_run import REPORT_NAME, image_name, run
 
 ROOT = Path(__file__).resolve().parent
-RUN_NAME = re.compile(r"(?:(?:har|passive)-[0-9a-f]{16}|report)-(\d{8}T\d{12}Z)-[0-9a-f]{8}")
+RUN_NAME = re.compile(r"(?:(?:har|passive)-[0-9a-f]{16}|report|features)-(\d{8}T\d{12}Z)-[0-9a-f]{8}")
 EXTENSIONS = {".har", ".html", ".xlsx", ".zip"}
 CHUNK = 256 * 1024
 
@@ -46,12 +48,14 @@ def display_error(exc):
 
 
 class ReportServer(ThreadingHTTPServer):
-    def __init__(self, port, output):
+    def __init__(self, port, output, catalogs=None):
         self.output = Path(output).expanduser().resolve()
         self.output.mkdir(parents=True, exist_ok=True)
         self.token = secrets.token_hex(32)
         self.lock = Lock()
         self.closing = Event()
+        directory = Path(catalogs) if catalogs else ROOT / "feature-catalogs"
+        self.catalogs = {f.stem:f for f in sorted(directory.glob("*.json")) if f.is_file() and not f.is_symlink()}
         self.job = {}
         super().__init__(("127.0.0.1", port), Handler)
         self.authority = f"127.0.0.1:{self.server_port}"
@@ -83,7 +87,7 @@ class ReportServer(ThreadingHTTPServer):
             files = sorted((p for p in folder.glob("*.html") if is_report(p.name) and not p.is_symlink()),
                            key=lambda p: (p.stem.endswith("_review"), p.name), reverse=True)
             if files:
-                kind = {"har": "HAR", "passive": "Passive Scan"}.get(folder.name.split("-")[0], "저장 결과")
+                kind = {"har": "HAR", "passive": "Passive Scan", "features": "기능 실사용"}.get(folder.name.split("-")[0], "저장 결과")
                 domain_file = folder / "domain.txt"
                 if kind == "Passive Scan" and domain_file.is_file() and not domain_file.is_symlink():
                     with domain_file.open(encoding="ascii", errors="replace") as stream:
@@ -138,13 +142,20 @@ class ReportServer(ThreadingHTTPServer):
                 self.update(step=f"GitHub Actions #{run_id} · " + ("실행 중" if state == "in_progress" else "대기 중"))
             self.closing.wait(15)
 
-    def process(self, source, temporary, ai, port, password, domain, remote):
+    def process(self, source, temporary, ai, port, password, domain, remote, feature=None):
         try:
             if remote:
                 self.follow_actions(domain)
                 return
             phase = "done"
-            if domain:
+            if feature:
+                path, provider = feature
+                output = feature_walk.run(path, self.output, provider, port,
+                                          progress=lambda step:self.update(step=step))
+                walk = read_dashboard(output)[0]["featureWalk"]
+                if walk["stop"] or any(f["state"] != "화면 확인" for f in walk["features"]):
+                    phase = "incomplete"
+            elif domain:
                 output, failures = scan(domain, self.output, lambda step: self.update(step=step))
                 phase = ("done", "partial", "unavailable")[failures]
             else:
@@ -207,7 +218,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/state":
             with self.server.lock:
                 job = self.server.job.copy()
-            self.json(200, {"job": job, "history": self.server.history()})
+            self.json(200, {"job": job, "history": self.server.history(), "catalogs":list(self.server.catalogs)})
         elif path.startswith("/results/"):
             self.serve_result(unquote(path).split("/")[2:])
         else:
@@ -268,7 +279,16 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("올바른 도메인 실행 위치를 선택하세요.")
             remote = runner == "actions"
             source = None
-            if domain is not None:
+            feature = None
+            if "feature_catalog" in meta:
+                key = meta["feature_catalog"]
+                provider = meta.get("provider", "local")
+                if (not isinstance(key,str) or key not in self.server.catalogs or provider not in ("local","openai","catalog")
+                        or domain is not None or folder is not None or "name" in meta or size):
+                    raise ValueError("등록된 기능 설정과 모델을 선택하세요.")
+                feature = (self.server.catalogs[key], provider)
+                label = key + " · 기능 실사용"
+            elif domain is not None:
                 if folder is not None or size or "name" in meta:
                     raise ValueError("도메인 스캔에는 도메인 하나를 지정하세요.")
                 domain = domain_name(domain)
@@ -288,7 +308,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self.server.begin(label):
                 return self.json(409, {"error": "다른 보고서를 처리하고 있습니다."})
             reserved = True
-            if domain is None and folder is None:
+            if feature is None and domain is None and folder is None:
                 temporary = TemporaryDirectory(prefix="passive-upload-")
                 if size > shutil.disk_usage(temporary.name).free:
                     raise ValueError("업로드 파일을 저장할 공간이 부족합니다.")
@@ -303,7 +323,7 @@ class Handler(BaseHTTPRequestHandler):
                         stream.write(chunk)
                         remaining -= len(chunk)
             self.server.update(phase="running")
-            worker = Thread(target=self.server.process, args=(source, temporary, ai, port, password, domain, remote), daemon=remote)
+            worker = Thread(target=self.server.process, args=(source, temporary, ai, port, password, domain, remote, feature), daemon=remote)
             worker.start()
             temporary = None
         except (ValueError, TypeError, OSError, RuntimeError) as exc:
@@ -321,12 +341,13 @@ def main():
     parser = argparse.ArgumentParser(description="Passive Scan with AI 로컬 웹 실행기")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--output", type=Path, default=Path.home() / "PassiveScanReports")
+    parser.add_argument("--feature-catalog-dir", type=Path, default=None)
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         parser.error("포트 범위는 0~65535입니다.")
     try:
-        server = ReportServer(args.port, args.output)
+        server = ReportServer(args.port, args.output, args.feature_catalog_dir)
     except OSError as exc:
         parser.exit(1, f"로컬 서버를 시작할 수 없습니다. {exc}\n")
     with server:

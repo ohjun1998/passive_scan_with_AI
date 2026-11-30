@@ -1,0 +1,45 @@
+{
+  "name": "VulnBank",
+  "read_only": true,
+  "origin": "http://vulnbank.localhost:24804",
+  "static_roots": [
+    "/static/"
+  ],
+  "resources": [
+    "/static/style.css",
+    "/static/vuln-disclaimer.js"
+  ],
+  "features": [
+    {
+      "id": "home",
+      "name": "은행 서비스 소개 보기",
+      "open": "/",
+      "expect_title": "VulnBank - The Modern Banking Platform"
+    },
+    {
+      "id": "feature-details",
+      "name": "서비스 기능 안내 펼치기",
+      "open": "/",
+      "click": [
+        {
+          "role": "button",
+          "name": "Remind me later",
+          "within": "dialog",
+          "optional": true
+        },
+        {
+          "role": "link",
+          "name": "Features",
+          "within": "navigation"
+        }
+      ],
+      "expect_url": "/#features"
+    },
+    {
+      "id": "signin-view",
+      "name": "로그인 양식 열기",
+      "open": "/login",
+      "expect_url": "/login"
+    }
+  ]
+}

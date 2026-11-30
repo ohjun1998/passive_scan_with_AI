@@ -1,0 +1,21 @@
+{
+  "name": "DVBank Lab",
+  "read_only": true,
+  "origin": "http://dvbank.localhost:24807",
+  "static_roots": [
+    "/static/"
+  ],
+  "resources": [
+    "/static/dvbank.css",
+    "/static/dvbank.js"
+  ],
+  "features": [
+    {
+      "id": "home",
+      "name": "로그인 양식 보기",
+      "open": "/",
+      "expect_title": "DVBank Lab",
+      "expect_text": "VulnerableBank Login"
+    }
+  ]
+}
