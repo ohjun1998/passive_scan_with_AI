@@ -80,6 +80,8 @@ class FeatureBrowserTests(unittest.TestCase):
                 ui.goto(launcher.origin)
                 ui.locator("#featureTab").click()
                 ui.locator("#featureCatalog").select_option("sample")
+                expect(ui.locator("#featureProvider")).to_have_value("chatgpt")
+                ui.locator("#featureProvider").select_option("local")
                 ui.locator("#featurePort").fill(str(site.server_port))
                 ui.locator("#run").click()
                 expect(ui.locator("#openReport")).to_be_visible(timeout=35000)

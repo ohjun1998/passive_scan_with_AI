@@ -34,6 +34,7 @@ Python 3.10 이상이 설치된 PC에서 저장소를 열고 실행기를 시작
 
 | 선택 | 설정 |
 |---|---|
+| ChatGPT 구독 (기본) | 로컬 PC에서 Codex CLI를 설치하고 `codex login`에서 ChatGPT 계정으로 로그인하세요. 모델은 `gpt-6.2-sol`, 추론 강도는 `ultra`로 지정합니다. 구독 호출이 실패하면 사유를 기록하고 중단합니다. |
 | 로컬 AI | M5의 Halogen 기본값은 포트 `8731`, 모델 `halogen-qwen3.8-flash-next`입니다. Ollama 등 OpenAI 호환 서버는 해당 포트를 입력하고 실행기 환경변수 `LOCAL_AI_MODEL`을 설정하세요. |
 | OpenAI GPT | 실행기 환경변수 `OPENAI_API_KEY`를 사용합니다. 모델 기본값은 `gpt-4.1-mini`이며 `OPENAI_MODEL`로 변경할 수 있습니다. 모델에는 남은 기능의 이름과 ID, 완료 건수를 보냅니다. |
 | 등록 순서 | 설정 파일에 기재된 순서로 같은 브라우저 동작을 실행합니다. |

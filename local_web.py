@@ -282,8 +282,8 @@ class Handler(BaseHTTPRequestHandler):
             feature = None
             if "feature_catalog" in meta:
                 key = meta["feature_catalog"]
-                provider = meta.get("provider", "local")
-                if (not isinstance(key,str) or key not in self.server.catalogs or provider not in ("local","openai","catalog")
+                provider = meta.get("provider", "chatgpt")
+                if (not isinstance(key,str) or key not in self.server.catalogs or provider not in ("chatgpt","local","openai","catalog")
                         or domain is not None or folder is not None or "name" in meta or size):
                     raise ValueError("등록된 기능 설정과 모델을 선택하세요.")
                 feature = (self.server.catalogs[key], provider)
