@@ -67,7 +67,7 @@
           "kind": "fill",
           "role": "textbox",
           "placeholder": "게시글 검색",
-          "value": "커뮤니티",
+          "value": "처음",
           "label": "게시글 검색어"
         },
         {
@@ -82,11 +82,15 @@
       "requests": [
         "/api/auth/me",
         "/api/community/vuln/posts",
-        "/api/community/vuln/search?q=%EC%BB%A4%EB%AE%A4%EB%8B%88%ED%8B%B0"
+        "/api/community/vuln/search?q=%EC%B2%98%EC%9D%8C"
       ],
       "business": [
         "/api/community/vuln/search"
-      ]
+      ],
+      "result_panel": {
+        "selector": ".panel",
+        "caption": "검색 결과 1건"
+      }
     }
   ],
   "source": "https://github.com/ohjun1998/burp-workbench-kr/blob/1f3534e55d4dd99536b8e5e9a80b4e88e3863ab9/project/burp-development-workspace/community-security-lab/dist/ROOT.war",

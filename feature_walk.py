@@ -72,6 +72,9 @@ def catalog(path):
         checked_path(f["open"])
         for route in f.get("requests", []):
             checked_path(route)
+        panel = f.get("result_panel")
+        if panel is not None and (not isinstance(panel,dict) or not re.fullmatch(r"[.#][A-Za-z][A-Za-z0-9_-]{0,63}",panel.get("selector","")) or not isinstance(panel.get("caption"),str) or not panel["caption"].strip()):
+            raise ValueError("결과 영역의 이름과 표시 문구를 확인하세요.")
         steps = f.get("click", [])
         if not isinstance(steps,list) or len(steps)>8:
             raise ValueError("기능별 클릭은 최대 8단계입니다.")
@@ -230,6 +233,15 @@ async def settle(page, browser_error):
         pass
 
 
+def expected_screen(feature):
+    conditions = (("expect_title","페이지 제목 포함"), ("expect_url","최종 경로"), ("expect_heading","표시된 제목"),
+                  ("expect_text","표시된 문구"), ("expect_excerpt","표시된 문구 일부"), ("expect_hidden","숨겨진 문구"))
+    criteria = [name + " · " + feature[key] for key, name in conditions if key in feature]
+    if feature.get("result_panel"):
+        criteria.insert(0, "결과 영역 · " + feature["result_panel"]["caption"])
+    return criteria
+
+
 async def exercise(c, provider, model, port, limit, progress):
     try:
         from playwright.async_api import async_playwright, Error as BrowserError
@@ -285,7 +297,7 @@ async def exercise(c, provider, model, port, limit, progress):
                 remaining.remove(feature)
                 progress(feature["name"]+" 실행 중")
                 rows=[]
-                result={"id":key,"name":feature["name"],"state":"미확인","rows":rows}
+                result={"id":key,"name":feature["name"],"state":"미확인","rows":rows,"criteria":expected_screen(feature)}
                 action = {"id":key, "action":"화면 열기", "business":set(feature.get("business", []))}
                 result["actions"] = []
                 results.append(result)
@@ -338,15 +350,19 @@ async def exercise(c, provider, model, port, limit, progress):
                         await settle(page, BrowserError)
                         await feature_inventory.observe(page, ui_inventory, key, action["action"])
                     if not gate.stop:
+                        result_area = page
+                        if panel := feature.get("result_panel"):
+                            result_area = page.locator(panel["selector"]).filter(has=page.get_by_text(panel["caption"],exact=True))
+                            await result_area.wait_for(state="visible")
                         if "expect_text" in feature:
-                            await page.get_by_text(feature["expect_text"],exact=True).first.wait_for(state="visible", timeout=30000)
+                            await result_area.get_by_text(feature["expect_text"],exact=True).first.wait_for(state="visible", timeout=30000)
                         if "expect_excerpt" in feature:
                             try:
                                 await page.get_by_text(feature["expect_excerpt"], exact=False).first.wait_for(state="visible", timeout=8000)
                             except BrowserError:
                                 raise ValueError(feature.get("missing_result", "기대했던 결과 문구가 표시되지 않았습니다.")) from None
                         if "expect_hidden" in feature:
-                            await page.get_by_text(feature["expect_hidden"], exact=True).first.wait_for(state="hidden")
+                            await result_area.get_by_text(feature["expect_hidden"], exact=True).first.wait_for(state="hidden")
                         if "expect_heading" in feature:
                             await page.get_by_role("heading", name=feature["expect_heading"], exact=True).first.wait_for(state="visible", timeout=30000)
                         if "expect_title" in feature:

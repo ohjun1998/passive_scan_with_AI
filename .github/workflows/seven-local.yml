@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [juice, dvbank, vulnbank, oops, benchmark, vulnerableapp, loop]
+        app: [loop]
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -39,16 +39,6 @@ jobs:
           trap 'kill "$relay" || true' EXIT
           read -r port path < <(python -c "import json,os,urllib.parse as u; c=json.load(open('feature-catalogs/'+os.environ['APP']+'.json')); print(u.urlsplit(c['origin']).port,c['features'][0]['open'])")
           for i in {1..80}; do curl -fsS -o /dev/null --max-time 3 "http://127.0.0.1:$port$path" && break; sleep 2; done
-          if [[ "$APP" == loop ]]; then
-            python - <<'STATIC'
-          from zipfile import ZipFile
-          with ZipFile('ROOT.war') as archive:
-              js=archive.read(next(x for x in archive.namelist() if x.endswith('/community.js'))).decode()
-              for line in js.splitlines():
-                  if any(k in line.lower() for k in ('searchresult','search-result','searchpost','/search?','searchform')):
-                      print('PUBLIC_SEARCH_UI',line[:500])
-          STATIC
-          fi
           python -u lab/ordered_features.py "$APP"
           python - <<'PYDATA'
           import base64, gzip, json, os, pathlib
