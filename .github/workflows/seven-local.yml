@@ -1,0 +1,35 @@
+name: Seven local apps · passive browser traffic
+on:
+  push:
+    branches: [assessment/seven-local-20261130]
+permissions:
+  contents: read
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [juice, dvbank, vulnbank, oops, benchmark, vulnerableapp, loop]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python -m pip install -q playwright
+      - name: Start the real application on an internal Docker network
+        run: bash lab/start.sh "${{ matrix.app }}"
+      - name: Record ordinary browser responses on loopback
+        run: python lab/sample.py "${{ matrix.app }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: observed-${{ matrix.app }}
+          path: observations/*.json
+          retention-days: 3
+      - name: Show startup errors
+        if: failure()
+        run: |
+          docker ps -a --format '{{.Names}} {{.Status}}'
+          docker logs --tail 25 site 2>&1 | cut -c1-350 || true
+          docker logs --tail 12 backend 2>&1 | cut -c1-250 || true

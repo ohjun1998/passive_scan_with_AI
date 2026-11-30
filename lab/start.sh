@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -euo pipefail
+app=$1
+docker network create --internal passive-lab >/dev/null
+run_app() { docker run -d --network passive-lab --name site "$@" >/dev/null; }
+fetch_src() {
+  mkdir source
+  curl --retry 3 -fsSL "https://codeload.github.com/$1/tar.gz/$2" | tar -xz -C source --strip-components=1
+}
+case "$app" in
+juice)
+  run_app bkimminich/juice-shop:v20.3.0
+  ;;
+oops)
+  if docker pull leogra/oss-oopssec-store:2.22.0; then
+    run_app leogra/oss-oopssec-store:2.22.0
+  else
+    fetch_src kOaDT/oss-oopssec-store ed7ae9b8b17dc17fd8617e9c79bd7222ca842374
+    docker build -q -t local-oops source
+    run_app local-oops
+  fi
+  ;;
+vulnbank)
+  fetch_src Commando-X/vuln-bank 4bb7cd5f46921959f034455e5615782481966177
+  docker build -q -t local-bank source
+  pgpass=$(openssl rand -hex 20)
+  docker run -d --network passive-lab --name db -e POSTGRES_DB=vulnerable_bank -e POSTGRES_PASSWORD="$pgpass" postgres:13 >/dev/null
+  run_app -e DB_HOST=db -e DB_NAME=vulnerable_bank -e DB_USER=postgres -e DB_PASSWORD="$pgpass" -e DEEPSEEK_API_KEY=offline-placeholder local-bank
+  ;;
+dvbank)
+  fetch_src mamgad/DVBLab cdcd3174a5712d58aaa99b059b76ef2504a75aee
+  docker build -q -t local-dv-api source/backend
+  docker run -d --network passive-lab --name backend local-dv-api >/dev/null
+  cat > source/frontend/Dockerfile.passive <<'EOF'
+FROM node:20-bookworm AS build
+WORKDIR /app
+COPY . .
+RUN npm install --no-audit --no-fund --legacy-peer-deps
+ENV CI=false
+ENV REACT_APP_API_URL=/api
+RUN npm run build
+FROM nginx:alpine
+COPY --from=build /app/build /usr/share/nginx/html
+COPY passive-nginx.conf /etc/nginx/conf.d/default.conf
+EOF
+  cat > source/frontend/passive-nginx.conf <<'EOF'
+server {
+  listen 80;
+  location /api/ { proxy_pass http://backend:5000; }
+  location / { root /usr/share/nginx/html; try_files $uri $uri/ /index.html; }
+}
+EOF
+  docker build -q -t local-dv-ui -f source/frontend/Dockerfile.passive source/frontend
+  run_app local-dv-ui
+  ;;
+benchmark)
+  run_app owasp/benchmark
+  ;;
+vulnerableapp)
+  if docker pull sasanlabs/owasp-vulnerableapp:2.1.0; then
+    run_app sasanlabs/owasp-vulnerableapp:2.1.0
+  else
+    fetch_src SasanLabs/VulnerableApp 668ab14704b63d286bc73f5ec302885a5f192c2e
+    (cd source && JAVA_HOME="$JAVA_HOME_17_X64" PATH="$JAVA_HOME_17_X64/bin:$PATH" bash gradlew --no-daemon bootJar -x test)
+    cp source/build/libs/VulnerableApp-1.0.0.jar source/site.jar
+    run_app -v "$PWD/source:/runtime:ro" -w /runtime eclipse-temurin:17-jre java -jar site.jar --server.port=9090
+  fi
+  ;;
+loop)
+  curl --retry 3 -fsSL "https://raw.githubusercontent.com/ohjun1998/burp-workbench-kr/1f3534e55d4dd99536b8e5e9a80b4e88e3863ab9/project/burp-development-workspace/community-security-lab/dist/ROOT.war" -o ROOT.war
+  echo "6b325934133adac02ef28c1745b1cfb48a598985171ed3393f6f6df0af491301  ROOT.war" | sha256sum -c -
+  run_app -v "$PWD/ROOT.war:/usr/local/tomcat/webapps/ROOT.war:ro" -e 'DB_URL=jdbc:h2:mem:passive;MODE=Oracle;DB_CLOSE_DELAY=-1' -e DB_USER=sa -e DB_PASSWORD=labonly tomcat:10.1-jdk17-temurin
+  ;;
+esac
+docker inspect -f '{{.NetworkSettings.Networks}} {{.Image}}' site > image-info.txt
