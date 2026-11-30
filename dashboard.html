@@ -394,6 +394,24 @@ function baselinePanel(inv) {
     ' 일치 · 누락 '+gaps+'개</summary><p>공식 소스에서 선정한 주요 업무를 실행 목록과 별도로 대조합니다. 화면 근거를 요구한 항목은 지정한 화면에서 관찰돼야 일치합니다.</p>'+
     '<ul>'+inv.baseline.map(b=>'<li>'+escape(b.name)+' · '+badge(b.result)+(b.label?' · '+escape(b.label):'')+'</li>').join('')+'</ul></details>';
 }
+function familyPanel(site,siteIndex) {
+  const families = new Map();
+  for(const entry of site.inventory?.items || []) {
+    if(!entry.family) continue;
+    if(!families.has(entry.family)) families.set(entry.family,[]);
+    families.get(entry.family).push(entry);
+  }
+  return [...families].map(([name,items])=>{
+    const ordered=items.slice().sort((a,b)=>Number(b.state==='기능 안내')-Number(a.state==='기능 안내'));
+    return '<details class="coverage-state family"><summary>'+escape(name)+' · 단계별 결과</summary>'+
+      ordered.map(e=>{
+        const journey=site.features.find(f=>f.id===e.id);
+        return '<div class="coverage-item"><b>'+escape(e.name)+'</b> '+badge(e.state)+inventoryEvidence(e)+
+          (journey?'<button class="link-btn" data-journey-id="'+escape(e.id)+'" data-journey-site="'+siteIndex+'">동작과 통신 열기</button>':'<p>'+escape(e.basis)+'</p>')+
+          '</div>';
+      }).join('')+'</details>';
+  }).join('');
+}
 function inventoryPanel(site) {
   const inv=site.inventory;
   if(!inv) return '';
@@ -405,7 +423,7 @@ function inventoryPanel(site) {
   return baselinePanel(inv)+'<details class="coverage-state"><summary>발견한 화면 요소 '+escape(inv.visible_controls)+'개 · 기능과 연결되지 않은 요소 '+inv.unmatched.length+'개</summary>'+
     '<p>'+ref+(inv.truncated?' · 일부 화면에서 표시 요소 수집 한도 도달':'')+'</p>'+
     (seen?'<h4>대조 목록과 일치한 요소</h4><ul>'+seen+'</ul>':'')+
-    (groups?'<h4>AI가 묶은 추가 후보</h4><p>표시 이름을 바탕으로 한 AI 분류입니다. 배너 닫기처럼 다른 기능에서 사용한 요소도 포함됩니다. 독립적으로 확인한 기능은 위의 점검 범위에서 볼 수 있습니다.</p><ul>'+groups+'</ul>':'')+
+    (groups?'<h4>AI가 묶은 추가 후보</h4><p>'+(inv.group_origin?escape(inv.group_origin)+' ':'')+'표시 이름을 바탕으로 한 AI 분류입니다. 배너 닫기처럼 다른 기능에서 사용한 요소도 포함됩니다. 독립적으로 확인한 기능은 위의 점검 범위에서 볼 수 있습니다.</p><ul>'+groups+'</ul>':'')+
     (inv.group_error?'<p>'+escape(inv.group_error)+'</p>':'')+
     (unclassified?'<h4>기능과 연결되지 않은 요소와 관찰 위치</h4><ul>'+unclassified+'</ul>':'')+'</details>';
 }
@@ -448,7 +466,7 @@ function featureOverview() {
       '<p>'+escape(site.origin)+' · '+modelInfo+runLink+'</p>'+
       (site.started?'<p>브라우저 실행 '+escape(dateLabel({generated:site.started}))+' ~ '+escape(dateLabel({generated:site.finished}))+'</p>':'')+
       (site.ledger_verified?'<p>실행 전후 비교 · 테스트 고객 잔액과 청구서 납부·가맹점 결제·거래 건수가 일치했습니다.</p>':'')+
-      (site.stop?'<p><strong>중단 사유</strong> '+escape(site.stop)+'</p>':'')+inventoryPanel(site)+groups+'</article>';
+      (site.stop?'<p><strong>중단 사유</strong> '+escape(site.stop)+'</p>':'')+familyPanel(site,sites.indexOf(site))+inventoryPanel(site)+groups+'</article>';
   });
   return intro('기능별 요청·응답','앱에서 실행한 기능을 열면 해당 동작 중 발생한 HTTP 요청과 응답을 볼 수 있습니다.')+
     '<div class="kpis">'+metric('대상 앱',sites.length,'개','이번 실행에 포함된 앱','features','asset','')+
