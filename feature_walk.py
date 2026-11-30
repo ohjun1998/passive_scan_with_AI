@@ -17,6 +17,7 @@ from urllib.request import build_opener, ProxyHandler, Request
 from uuid import uuid4
 
 import chatgpt_qa
+import feature_inventory
 from local_review import MODEL, NoRedirect
 from report_dashboard import write_dashboard, read_dashboard
 
@@ -217,6 +218,7 @@ async def exercise(c, provider, model, port, limit, progress):
     remaining=c["features"].copy()
     results=[]
     calls=0
+    ui_inventory = {"controls":{}, "truncated":False}
     async with async_playwright() as pw:
         browser = None
         try:
@@ -272,6 +274,7 @@ async def exercise(c, provider, model, port, limit, progress):
                     if not response or not 200<=response.status<300:
                         raise ValueError("등록한 화면이 열리지 않았습니다.")
                     result["actions"].append("화면 열기")
+                    await feature_inventory.observe(page, ui_inventory, key, "화면 열기")
                     for step in feature.get("click",[]):
                         if gate.stop:
                             break
@@ -282,6 +285,7 @@ async def exercise(c, provider, model, port, limit, progress):
                         action["action"] = step["name"] + " 클릭"
                         await control.click()
                         result["actions"].append(action["action"])
+                        await feature_inventory.observe(page, ui_inventory, key, action["action"])
                     if not gate.stop:
                         if "expect_text" in feature:
                             await page.get_by_text(feature["expect_text"],exact=True).first.wait_for(state="visible")
@@ -294,6 +298,7 @@ async def exercise(c, provider, model, port, limit, progress):
                             await page.wait_for_load_state("networkidle",timeout=12000)
                         except BrowserError:
                             pass
+                        await feature_inventory.observe(page, ui_inventory, key, "결과 화면")
                         result["state"]="화면 확인" if not gate.stop else "중단"
                 except (BrowserError,ValueError) as exc:
                     result["note"]=str(exc).splitlines()[0][:160]
@@ -308,7 +313,7 @@ async def exercise(c, provider, model, port, limit, progress):
             if browser is not None:
                 await browser.close()
     metadata = {"reasoning_effort": chatgpt_qa.EFFORT, "auth": "ChatGPT 구독"} if provider == "chatgpt" else {}
-    return {**metadata, "name":c.get("name", c["origin"]), "provider":provider,"model":model if provider!="catalog" else "등록 순서","calls":calls,
+    return {**metadata, "inventory":feature_inventory.reconcile(c, results, ui_inventory), "name":c.get("name", c["origin"]), "provider":provider,"model":model if provider!="catalog" else "등록 순서","calls":calls,
             "stop":gate.stop,"sent":gate.sent,"features":results,"origin":c["origin"]}
 
 

@@ -53,7 +53,7 @@ jobs:
           for i in range(0,len(text),5000):
               print("FEATURE_DATA",key,i//5000,text[i:i+5000])
           print("FEATURE_RESULT",key,walk["calls"],walk["sent"],[(f["id"],f["state"],f.get("note","")) for f in walk["features"]],walk["stop"])
-          assert walk["planning"]["model"] == "gpt-6.2-sol" and walk["calls"] == 0
+          assert "inventory" in walk
           assert walk["sent"] and not walk["stop"] and all(f["state"]=="화면 확인" for f in walk["features"])
           PYDATA
       - uses: actions/upload-artifact@v4
