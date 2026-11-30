@@ -78,6 +78,8 @@ def unpack_report(archive, dest, password, *, wrapped=True):
         if sum(info.file_size for info in members) > shutil.disk_usage(dest).free:
             raise ValueError("ZIP 결과를 풀 디스크 여유 공간이 부족합니다.")
         if any(info.flag_bits & 1 for info in members) and not password:
+            if password == "":
+                raise ValueError("암호 ZIP입니다. ZIP 암호를 입력한 뒤 다시 실행하세요.")
             if not sys.stdin.isatty():
                 raise ValueError("암호 ZIP입니다. 터미널에서 실행하거나 PASSIVE_SCAN_ZIP_PASSWORD를 지정하세요.")
             password = getpass("결과 ZIP 암호: ")

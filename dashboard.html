@@ -320,7 +320,18 @@ function chart() {
     '<div class="legend-row"><span class="swatch" style="background:'+(colors[k]||palette[4+i%2])+
     '"></span><span>'+escape(k)+'</span><b>'+n.toLocaleString()+'건</b></div>').join('')+'</div></div>';
 }
+function publicOverview() {
+  const sources=run.publicRecords;
+  const rows = sources.map(([name,state,count,note])=>'<tr><td>'+escape(name)+'</td><td>'+badge(state)+'</td><td>'+escape(count)+'</td><td>'+escape(note||'—')+'</td></tr>').join('');
+  const details = run.extra.filter(t=>t.rows.length).map(t=>
+    '<article class="panel table-panel" style="margin-top:16px"><div class="panel-head"><h3>'+escape(t.title)+'</h3><button class="link-btn" data-public-table="'+run.extra.indexOf(t)+'">전체 보기</button></div>'+
+    '<div class="table-wrap"><table><thead><tr>'+t.headers.map(h=>'<th>'+escape(h)+'</th>').join('')+'</tr></thead><tbody>'+
+    t.rows.slice(0,5).map(r=>'<tr>'+r.map(v=>'<td>'+escape(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></article>').join('');
+  return intro('공개 기록 스캔 결과',run.scope.join(' · '))+
+    '<article class="panel table-panel"><div class="panel-head"><h3>출처별 수집 결과</h3></div><div class="table-wrap"><table><thead><tr><th>출처</th><th>조회 결과</th><th>기록 수</th><th>비고</th></tr></thead><tbody>'+rows+'</tbody></table></div></article>'+details;
+}
 function overview() {
+  if(Array.isArray(run.publicRecords))return publicOverview();
   const fresh = run.urls.filter(row=>row[5]==='🆕 NEW').length;
   const types = new Map();
   for (const row of run.reviews) types.set(row[1],(types.get(row[1])||0)+1);
@@ -452,6 +463,7 @@ document.addEventListener('input',e=>{if(e.target.id==='search'){query=e.target.
 document.addEventListener('click',e=>{
   const target=e.target.closest('button,[data-row],[data-change],input,#overlay,#detailOverlay');
   if(!target || target.matches('input'))return;
+  if(target.dataset.publicTable!==undefined){extraIndex=Number(target.dataset.publicTable);go("extra");return;}
   if(target.dataset.view){go(target.dataset.view);return;}
   if(target.dataset.theme){theme(target.dataset.theme);return;}
   if(target.dataset.row!==undefined){openRow(Number(target.dataset.row));return;}
