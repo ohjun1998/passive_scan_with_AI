@@ -1,0 +1,25 @@
+{
+  "name": "OWASP VulnerableApp",
+  "read_only": true,
+  "origin": "http://vulnerableapp.localhost:24803",
+  "static_roots": [
+    "/VulnerableApp/images/"
+  ],
+  "resources": [
+    "/VulnerableApp/images/GitHub-Mark-32px.png",
+    "/VulnerableApp/templates/AuthenticationVulnerability/LEVEL_1/Auth.css",
+    "/VulnerableApp/templates/AuthenticationVulnerability/LEVEL_1/Auth.js",
+    "/VulnerableApp/vectors/secure.svg",
+    "/VulnerableApp/vectors/unsecure.svg",
+    "/VulnerableApp/vulnerableApp.css",
+    "/VulnerableApp/vulnerableApp.js"
+  ],
+  "features": [
+    {
+      "id": "home",
+      "name": "연습 항목 안내 열기",
+      "open": "/VulnerableApp/",
+      "expect_title": "Vulnerable App"
+    }
+  ]
+}

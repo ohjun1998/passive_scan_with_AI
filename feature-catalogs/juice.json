@@ -1,0 +1,59 @@
+{
+  "name": "OWASP Juice Shop",
+  "read_only": true,
+  "origin": "http://juice.localhost:24800",
+  "static_roots": [
+    "/assets/",
+    "/media/"
+  ],
+  "resources": [
+    "/assets/public/images/JuiceShop_Logo.png",
+    "/assets/public/images/products/apple_juice-1x.avif",
+    "/assets/public/images/products/apple_pressings-1x.avif",
+    "/assets/public/images/products/artwork2-1x.avif",
+    "/assets/public/images/products/banana_juice-1x.avif",
+    "/assets/public/images/products/basil_smoothie-1x.avif",
+    "/assets/public/images/products/berry_juice-1x.avif",
+    "/assets/public/images/products/braga-1x.avif",
+    "/assets/public/images/products/carrot_juice-1x.avif",
+    "/assets/public/images/products/dragonfruit_juice-1x.avif",
+    "/assets/public/images/products/eggfruit_juice-1x.avif",
+    "/assets/public/images/products/elderflower_cordial-1x.avif",
+    "/assets/public/images/products/fruit_press-1x.avif",
+    "/assets/public/images/products/grape_juice-1x.avif",
+    "/assets/public/images/products/green_smoothie-1x.avif",
+    "/assets/public/images/products/permafrost-1x.avif",
+    "/chunk-1qQQGal7.js",
+    "/chunk-Cv2YgWUq.js",
+    "/chunk-DBPdFzgj.js",
+    "/main.js",
+    "/media/material-icons-LEZCGFVT.woff2",
+    "/polyfills.js",
+    "/rolldown-runtime-BoHGiXSq.js",
+    "/scripts.js",
+    "/styles.css"
+  ],
+  "features": [
+    {
+      "id": "home",
+      "name": "상품 카탈로그 열기",
+      "open": "/",
+      "expect_title": "OWASP Juice Shop",
+      "requests": [
+        "/rest/products/search?q=",
+        "/rest/products/search",
+        "/rest/languages",
+        "/assets/i18n/en.json",
+        "/rest/admin/application-version",
+        "/rest/admin/application-configuration",
+        "/api/Quantitys/"
+      ]
+    },
+    {
+      "id": "language-list",
+      "name": "지원 언어 목록 보기",
+      "open": "/rest/languages",
+      "expect_url": "/rest/languages"
+    }
+  ]
+}

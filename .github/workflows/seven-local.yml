@@ -11,20 +11,49 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [benchmark]
+        app: [juice, dvbank, vulnbank, oops, benchmark, vulnerableapp, loop]
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: python -m pip install -q playwright
+      - run: python -m pip install -q playwright openpyxl
       - name: Start the real application on an internal Docker network
         run: bash lab/start.sh "${{ matrix.app }}"
-      - name: Record ordinary browser responses on loopback
-        run: python lab/sample.py "${{ matrix.app }}"
+      - name: Start loopback-only model and browser QA
+        env:
+          APP: ${{ matrix.app }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run -d --name model -p 127.0.0.1:11434:11434 ollama/ollama
+          for i in {1..30}; do curl -fsS http://127.0.0.1:11434/api/tags >/dev/null && break; sleep 1; done
+          docker exec model ollama pull qwen2.5:1.5b > "$RUNNER_TEMP/model-pull.log" 2>&1 || { tail -c 1200 "$RUNNER_TEMP/model-pull.log"; exit 1; }
+          python lab/feature_host.py "$APP" &
+          relay=$!
+          trap 'kill "$relay" || true' EXIT
+          read -r port path < <(python -c "import json,os,urllib.parse as u; c=json.load(open('feature-catalogs/'+os.environ['APP']+'.json')); print(u.urlsplit(c['origin']).port,c['features'][0]['open'])")
+          for i in {1..80}; do curl -fsS -o /dev/null --max-time 3 "http://127.0.0.1:$port$path" && break; sleep 2; done
+          python -u feature_walk.py "feature-catalogs/$APP.json" --provider local --model qwen2.5:1.5b --port 11434 --output results
+          python - <<'PYDATA'
+          import base64, gzip, json, os, pathlib
+          from report_dashboard import read_dashboard
+          report=next(pathlib.Path("results").glob("*/dashboard.html"))
+          walk=read_dashboard(report)[0]["featureWalk"]
+          out=pathlib.Path("observations");out.mkdir(exist_ok=True)
+          raw=json.dumps(walk,ensure_ascii=False,separators=(",",":")).encode()
+          key=os.environ["APP"]
+          (out/(key+".json")).write_bytes(raw)
+          text=base64.b64encode(gzip.compress(raw,mtime=0)).decode()
+          for i in range(0,len(text),5000):
+              print("FEATURE_DATA",key,i//5000,text[i:i+5000])
+          print("FEATURE_RESULT",key,walk["calls"],walk["sent"],[(f["id"],f["state"],f.get("note","")) for f in walk["features"]],walk["stop"])
+          assert walk["calls"] and walk["sent"] and any(f["state"]=="화면 확인" for f in walk["features"])
+          PYDATA
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: observed-${{ matrix.app }}
+          name: features-${{ matrix.app }}
           path: observations/*.json
           retention-days: 3
       - name: Show startup errors

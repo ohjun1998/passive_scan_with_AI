@@ -1,0 +1,31 @@
+{
+  "name": "LOOP Community",
+  "read_only": true,
+  "origin": "http://loop.localhost:24808",
+  "static_roots": [
+    "/assets/"
+  ],
+  "resources": [
+    "/assets/community.css",
+    "/assets/community.js",
+    "/assets/lab-korean.woff"
+  ],
+  "features": [
+    {
+      "id": "home",
+      "name": "커뮤니티 홈 열기",
+      "open": "/",
+      "expect_title": "LOOP · 보안개발 커뮤니티",
+      "requests": [
+        "/api/auth/me",
+        "/api/community/vuln/posts"
+      ]
+    },
+    {
+      "id": "public-posts",
+      "name": "공개 게시글 목록 보기",
+      "open": "/api/community/vuln/posts",
+      "expect_url": "/api/community/vuln/posts"
+    }
+  ]
+}

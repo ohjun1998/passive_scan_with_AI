@@ -1,0 +1,22 @@
+{
+  "name": "OWASP BenchmarkJava",
+  "read_only": true,
+  "origin": "http://benchmark.localhost:24801",
+  "static_roots": [
+    "/benchmark/css/",
+    "/benchmark/js/"
+  ],
+  "resources": [
+    "/benchmark/css/normalize.css",
+    "/benchmark/css/skeleton.css",
+    "/benchmark/js/jquery.min.js"
+  ],
+  "features": [
+    {
+      "id": "home",
+      "name": "벤치마크 안내 열기",
+      "open": "/benchmark/",
+      "expect_title": "OWASP Benchmark"
+    }
+  ]
+}
