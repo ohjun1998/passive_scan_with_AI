@@ -3,44 +3,20 @@ from contextlib import closing
 from datetime import datetime, timezone
 from hashlib import sha256
 from http.client import HTTPException
-from ipaddress import ip_address
 import json
 from pathlib import Path
-import re
 from tempfile import TemporaryDirectory
 import time
 from urllib.error import HTTPError
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import uuid4
 
 from openpyxl import Workbook
 
+from domain_scope import domain_name
 from local_review import CHANGES, REVIEWS
 from report_dashboard import read_dashboard, workbook_snapshot, write_dashboard
-
-
-def domain_name(value):
-    if not isinstance(value, str) or len(value) > 2048:
-        raise ValueError("도메인 하나를 입력하세요.")
-    value = value.strip()
-    try:
-        parsed = urlsplit(value if "://" in value else "//" + value)
-        if (parsed.scheme not in ("", "http", "https") or parsed.username is not None or parsed.password is not None
-                or parsed.port is not None or parsed.query or parsed.fragment or parsed.path not in ("", "/")):
-            raise ValueError
-        host = (parsed.hostname or "").rstrip(".").encode("idna").decode("ascii").lower()
-        if len(host) > 253 or "." not in host or not all(
-            re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", part) for part in host.split(".")
-        ) or host.split(".")[-1].isdigit():
-            raise ValueError
-        try:
-            ip_address(host)
-        except ValueError:
-            return host
-    except (UnicodeError, ValueError):
-        pass
-    raise ValueError("경로나 포트가 없는 도메인을 입력하세요. 예: example.com")
 
 
 class NoRedirect(HTTPRedirectHandler):

@@ -12,11 +12,13 @@ import re
 import secrets
 import shutil
 from tempfile import TemporaryDirectory
-from threading import Lock, Thread
+from threading import Event, Lock, Thread
 from urllib.parse import quote, unquote, urlsplit
 import webbrowser
 
-from public_scan import domain_name, scan
+import actions_run
+from domain_scope import domain_name
+from public_scan import scan
 from local_run import REPORT_NAME, image_name, run
 
 ROOT = Path(__file__).resolve().parent
@@ -49,10 +51,15 @@ class ReportServer(ThreadingHTTPServer):
         self.output.mkdir(parents=True, exist_ok=True)
         self.token = secrets.token_hex(32)
         self.lock = Lock()
+        self.closing = Event()
         self.job = {}
         super().__init__(("127.0.0.1", port), Handler)
         self.authority = f"127.0.0.1:{self.server_port}"
         self.origin = f"http://{self.authority}"
+
+    def server_close(self):
+        self.closing.set()
+        super().server_close()
 
     def signature(self, folder):
         return hmac.new(bytes.fromhex(self.token), folder.encode(), hashlib.sha256).hexdigest()[:32]
@@ -98,8 +105,44 @@ class ReportServer(ThreadingHTTPServer):
         with self.lock:
             self.job.update(fields)
 
-    def process(self, source, temporary, ai, port, password, domain):
+    def follow_actions(self, domain):
         try:
+            token = actions_run.credential()
+            run_id = actions_run.dispatch(domain, token)
+        except ConnectionError:
+            self.update(phase="remote_unknown", remote_url=actions_run.WORKFLOW_PAGE,
+                        message="접수 여부를 확인할 수 없습니다. 다시 실행하기 전에 GitHub 실행 목록을 확인하세요.")
+            return
+        if run_id is None:
+            self.update(phase="remote_unknown", remote_url=actions_run.WORKFLOW_PAGE,
+                        message="GitHub가 요청을 접수했습니다. 실행 목록에서 진행 상태를 확인하세요.")
+            return
+        self.update(phase="running", remote_url=actions_run.RUNS_PAGE + str(run_id),
+                    step=f"GitHub Actions #{run_id} · 대기 중")
+        failures = 0
+        while not self.closing.is_set():
+            try:
+                state, conclusion = actions_run.status(run_id, token)
+                failures = 0
+            except (ConnectionError, ValueError, KeyError):
+                failures += 1
+                if failures >= 3:
+                    self.update(phase="remote_unknown", message="실행 상태를 갱신할 수 없습니다. GitHub에서 확인하세요.")
+                    return
+            else:
+                if state == "completed":
+                    self.update(phase="done" if conclusion == "success" else "error", finished=now(),
+                                message=("HTML 보고서가 준비되었습니다." if conclusion == "success" else
+                                         f"GitHub 작업 종료 ({conclusion}). 실행 로그를 확인하세요."))
+                    return
+                self.update(step=f"GitHub Actions #{run_id} · " + ("실행 중" if state == "in_progress" else "대기 중"))
+            self.closing.wait(15)
+
+    def process(self, source, temporary, ai, port, password, domain, remote):
+        try:
+            if remote:
+                self.follow_actions(domain)
+                return
             phase = "done"
             if domain:
                 output, failures = scan(domain, self.output, lambda step: self.update(step=step))
@@ -220,6 +263,10 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("ZIP 암호 형식이 올바르지 않습니다.")
             folder = meta.get("directory")
             domain = meta.get("domain")
+            runner = meta.get("runner", "local")
+            if runner not in ("local", "actions") or (runner == "actions" and domain is None):
+                raise ValueError("올바른 도메인 실행 위치를 선택하세요.")
+            remote = runner == "actions"
             source = None
             if domain is not None:
                 if folder is not None or size or "name" in meta:
@@ -256,7 +303,7 @@ class Handler(BaseHTTPRequestHandler):
                         stream.write(chunk)
                         remaining -= len(chunk)
             self.server.update(phase="running")
-            worker = Thread(target=self.server.process, args=(source, temporary, ai, port, password, domain), daemon=False)
+            worker = Thread(target=self.server.process, args=(source, temporary, ai, port, password, domain, remote), daemon=remote)
             worker.start()
             temporary = None
         except (ValueError, TypeError, OSError, RuntimeError) as exc:

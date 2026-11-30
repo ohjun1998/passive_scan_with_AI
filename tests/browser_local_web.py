@@ -25,6 +25,16 @@ class BrowserRunTests(unittest.TestCase):
                 page = browser.new_page(viewport={"width": 1280, "height": 850})
                 page.goto(server.origin)
                 expect(page.get_by_role("button", name="실행", exact=True)).to_be_disabled()
+                expect(page.locator("#runner")).to_have_value("actions")
+                with patch("actions_run.credential", return_value="test-only"), patch(
+                    "actions_run.api", side_effect=[{"workflow_run_id": 314}, {"status":"completed","conclusion":"success"}]
+                ) as api:
+                    page.locator("#domain").fill("docs.example")
+                    page.locator("#run").click()
+                    ready = page.get_by_role("link", name="GitHub에서 보고서 받기")
+                    expect(ready).to_have_attribute("href", "https://github.com/ohjun1998/passive_scan_with_AI/actions/runs/314#artifacts")
+                    self.assertEqual(api.call_args_list[0].args[2]["inputs"]["target_domain"], "docs.example")
+                page.locator("#runner").select_option("local")
                 with patch("public_scan.request_json", side_effect=[
                     [{"id":231,"common_name":"docs.example","issuer_name":"Example Certificate Authority"}],
                     {"archived_snapshots":{}}

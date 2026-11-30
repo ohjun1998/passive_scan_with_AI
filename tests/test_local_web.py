@@ -45,7 +45,7 @@ class LocalWebTests(unittest.TestCase):
         deadline = time.monotonic() + 8
         while time.monotonic() < deadline:
             state = self.state()
-            if state["job"]["phase"] in ("done", "partial", "unavailable", "error"):
+            if state["job"]["phase"] in ("done", "partial", "unavailable", "remote_unknown", "error"):
                 return state
             time.sleep(.015)
         self.fail("report worker timed out")
@@ -76,6 +76,29 @@ class LocalWebTests(unittest.TestCase):
         self.assertEqual(self.submit({"name":"input.exe"}, b"x"), 400)
         self.assertEqual(self.submit({"directory":"relative/path"}), 400)
         self.assertEqual(self.submit({"directory":"//other.example/path"}), 400)
+
+    def test_dispatch_uses_exact_target_and_links_to_its_run(self):
+        with patch("actions_run.credential", return_value="test-only"), patch("actions_run.api", side_effect=[
+            {"workflow_run_id": 123}, {"status": "completed", "conclusion": "success"}]) as api:
+            self.assertEqual(self.submit({"domain": "HTTPS://Docs.Example/", "runner": "actions"}), 202)
+            job = self.finish()["job"]
+        self.assertEqual(api.call_args_list[0].args, ("/workflows/passive_recon.yml/dispatches", "test-only",
+            {"ref":"main","inputs":{"target_domain":"docs.example","mode":"collect","screenshots":False}}))
+        self.assertEqual(api.call_args_list[1].args, ("/runs/123", "test-only"))
+        self.assertEqual(job["phase"], "done")
+        self.assertTrue(job["remote_url"].endswith("/actions/runs/123"))
+        self.assertNotIn("test-only", json.dumps(job))
+
+    def test_dispatch_ambiguous_response_and_credentials(self):
+        with patch("actions_run.credential", return_value="test-only"), patch(
+            "actions_run.api", side_effect=ConnectionError()) as api:
+            self.assertEqual(self.submit({"domain":"docs.example","runner":"actions"}), 202)
+            self.assertEqual(self.finish()["job"]["phase"], "remote_unknown")
+            self.assertEqual(api.call_count, 1)
+        with patch("actions_run.credential", side_effect=ValueError("GitHub 로그인 필요")):
+            self.assertEqual(self.submit({"domain":"docs.example","runner":"actions"}), 202)
+            self.assertEqual(self.finish()["job"]["phase"], "error")
+        self.assertEqual(self.submit({"domain":"*.docs.example","runner":"actions"}), 400)
 
     def test_domain_scan_through_to_html(self):
         fixture = [

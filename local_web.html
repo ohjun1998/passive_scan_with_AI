@@ -10,21 +10,22 @@
 header{border-bottom:1px solid var(--border);background:var(--card);backdrop-filter:blur(18px)}.bar,main{max-width:1100px;margin:auto;padding:0 26px}.bar{min-height:73px;display:flex;align-items:center;gap:12px}.mark,.file-icon{display:grid;place-items:center;border-radius:12px}.mark{width:37px;height:37px;background:#2e64e5;color:white}.brand{font-size:1.02rem;letter-spacing:-.025em}.bar small{padding-left:12px;border-left:1px solid var(--border);color:var(--muted)}button,input{font:inherit}button,a{touch-action:manipulation}button{cursor:pointer;color:inherit}.theme,.tab,.select-file,.textbtn{border:1px solid var(--border);background:var(--card);border-radius:9px;padding:6px 12px}.theme{margin-left:auto;min-height:38px}.textbtn{border:0;background:transparent;color:var(--blue);font-size:.875rem;padding:6px}.theme:hover,.select-file:hover{background:var(--tint)}main{padding-top:40px;padding-bottom:40px}h1,h2,h3,p{margin:0}h1{font-size:clamp(1.75rem,3.5vw,2.3rem);letter-spacing:-.07em}h2{font-size:1.05rem;letter-spacing:-.035em}h3{font-size:.94rem}p.help,.subtitle,small,.meta{color:var(--muted)}.subtitle{margin:5px 0 24px}.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(270px,.85fr);gap:18px;align-items:start}.card{border:1px solid var(--border);border-radius:20px;background:var(--card);box-shadow:var(--shadow);min-width:0}.pad{padding:24px}.head,.row,.entry{display:flex;justify-content:space-between;align-items:center;gap:12px}.tabs{display:inline-flex;background:var(--surface);border:1px solid var(--border);padding:3px;border-radius:12px;margin:17px 0;width:max-content}.tab{background:transparent;border:1px solid transparent;color:var(--muted);font-size:.9rem}.tab[aria-pressed=true]{color:var(--text);border-color:var(--border);background:var(--card);box-shadow:0 2px 5px #0000000a}.drop{border:1.5px dashed var(--border);border-radius:14px;background:var(--surface);padding:23px 14px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px}.drop.drag{background:var(--tint);border-color:var(--blue)}.file-icon{width:40px;height:40px;color:var(--blue);background:var(--tint);margin-bottom:4px}.filename{font-weight:640;overflow-wrap:anywhere;max-width:100%}.drop small,.help,.meta{font-size:.85rem}.select-file{font-size:.88rem;margin-top:7px}.field{display:grid;gap:6px;font-size:.9rem;margin-top:12px}.field input{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:10px 12px;width:100%;color:var(--text)}.ai{border-top:1px solid var(--border);margin-top:20px;padding:18px 0}.ai label{display:flex;align-items:center;gap:10px;font-weight:650}.ai input[type=checkbox]{accent-color:#2c63df;width:18px;height:18px;margin:0}.ai .help{margin:4px 0 0 28px}.primary,.open{border:0;border-radius:11px;background:#2c5edd;color:white;font-weight:650;text-decoration:none;min-height:43px;padding:9px 17px}.primary{width:100%}.primary:disabled{opacity:.48;cursor:default}.open{display:inline-flex;align-items:center;justify-content:center;margin-top:16px}.message{color:var(--bad);font-size:.9rem;overflow-wrap:anywhere;margin:8px 0}.status{padding:24px}.status-head{margin:18px 0 9px;display:flex;align-items:center;gap:8px;font-weight:650}.dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}.dot.running,.dot.upload{background:var(--blue)}.dot.done{background:var(--ok)}.dot.partial,.dot.unavailable,.dot.error{background:var(--bad)}.track{height:5px;border-radius:8px;overflow:hidden;background:var(--border);margin:14px 0}.track span{height:100%;width:0;display:block;background:var(--blue)}.track.busy span{width:33%;animation:travel 1.4s infinite alternate ease-in-out}.track.done span{background:var(--ok);width:100%}@keyframes travel{to{transform:translateX(200%)}}.status-info{overflow-wrap:anywhere}.recent{margin-top:18px;padding:20px 24px}.entry{padding:13px 0;border-bottom:1px solid var(--border);font-size:.9rem}.entry:last-child{border:0;padding-bottom:0}.entry a{color:var(--blue);text-underline-offset:3px;white-space:nowrap}.entry p{font-weight:600}.recent .help{padding:18px 0 4px}.meta{font-variant-numeric:tabular-nums}.linklike{color:var(--blue)}.hidden,[hidden]{display:none!important}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 @media(max-width:740px){.bar,main{padding-left:16px;padding-right:16px}.bar{min-height:61px}.bar small{display:none}main{padding-top:23px}.grid{grid-template-columns:minmax(0,1fr);gap:12px}.pad,.status,.recent{padding:18px}.recent{margin-top:12px}.subtitle{margin-bottom:16px}.drop{padding:18px 10px}}
 @media(prefers-reduced-motion:reduce){.track.busy span{animation:none}}
+select{font:inherit;background:var(--surface);color:inherit;padding:10px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:12px;max-width:100%}
 </style>
 </head>
 <body>
 <header><div class="bar"><span class="mark" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="M5 12h4l2-5 3 10 2-5h3"/></svg></span><strong class="brand">Passive Scan with AI</strong><small>로컬 워크스페이스</small><button class="theme" id="theme" type="button">다크 모드</button></div></header>
-<main><h1>Passive Scan 실행</h1><p class="subtitle">도메인을 입력하면 공개 기록을 조회하고 HTML 대시보드를 생성합니다.</p>
+<main><h1>Passive Scan 실행</h1><p class="subtitle">도메인을 입력하면 GitHub Actions에서 공개 기록을 수집하고 HTML 보고서를 생성합니다.</p>
 <div class="grid"><form id="form" class="card pad"><div class="head"><h2>실행 방식</h2><button type="button" class="textbtn" id="sample" hidden>예제 HAR 사용</button></div>
 <div class="tabs" role="group" aria-label="입력 방식"><button class="tab" type="button" id="domainTab" aria-pressed="true">도메인 스캔</button><button class="tab" type="button" id="fileTab" aria-pressed="false">파일</button><button class="tab" type="button" id="folderTab" aria-pressed="false">결과 폴더</button></div>
-<div id="domainArea"><label class="field">대상 도메인<input id="domain" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="example.com"></label><p class="help">입력한 호스트의 공개 인증서 기록과 루트 URL의 Wayback 스냅샷을 조회합니다.</p></div>
+<div id="domainArea"><label class="field">실행 위치<select id="runner"><option value="actions" selected>GitHub Actions</option><option value="local">이 PC</option></select></label><label class="field">대상 도메인<input id="domain" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="example.com"></label><p class="help" id="domainHint">저장소 허용 범위에 등록된 호스트의 공개 URL을 GAU와 Waybackurls로 수집합니다.</p></div>
 <div id="fileArea" hidden><div class="drop" id="drop"><span class="file-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6"/></svg></span><span class="filename" id="filename">파일을 여기에 놓으세요</span><small id="filesize">HAR · 결과 ZIP · HTML · XLSX</small><button class="select-file" type="button" id="pick">파일 선택</button><input id="file" type="file" accept=".har,.zip,.html,.xlsx" hidden></div>
 <label class="field" id="pwField" hidden>ZIP 암호 <input type="password" id="password" autocomplete="off" placeholder="암호가 있는 ZIP만 입력"></label></div>
 <label class="field" id="folderArea" hidden>이 PC의 결과 폴더 경로<input id="folder" type="text" spellcheck="false" placeholder="저장된 결과 폴더의 전체 경로"><span class="help">보고서 폴더 또는 targets.txt와 results 폴더가 있는 작업 경로를 입력하세요.</span></label>
 <div class="ai" id="aiArea" hidden><label><input type="checkbox" id="ai">Halogen AI 검토</label><p class="help">이 PC에 실행 중인 Halogen으로 상태 변화를 검토합니다.</p>
 <label class="field" id="portArea" hidden>Halogen 포트<input type="number" id="port" min="1" max="65535" value="8731"></label></div>
 <p class="message" role="alert" id="error" hidden></p><button id="run" style="margin-top:14px" class="primary" type="submit" disabled>실행</button></form>
-<section class="card status"><h2>실행 상태</h2><div role="status" aria-live="polite"><div class="status-head"><i id="dot" class="dot"></i><span id="phase">대기 중</span></div><div id="track" class="track"><span></span></div><p id="statusInfo" class="status-info help">도메인 또는 저장 자료를 선택한 뒤 실행하세요.</p><a class="open" id="openReport" target="_blank" rel="noopener" hidden>대시보드 열기</a></div></section></div>
+<section class="card status"><h2>실행 상태</h2><div role="status" aria-live="polite"><div class="status-head"><i id="dot" class="dot"></i><span id="phase">대기 중</span></div><div id="track" class="track"><span></span></div><p id="statusInfo" class="status-info help">도메인 또는 저장 자료를 선택한 뒤 실행하세요.</p><a class="open" id="openReport" target="_blank" rel="noopener" hidden>대시보드 열기</a><a class="open" id="openActions" target="_blank" rel="noopener noreferrer" hidden>GitHub 실행 보기</a></div></section></div>
 <section class="card recent"><div class="head"><h2>최근 보고서</h2><span class="meta">최근 10개 실행</span></div><div id="history"><p class="help">목록을 불러오는 중입니다.</p></div></section>
 <noscript>이 화면에서 실행하려면 JavaScript를 켜세요.</noscript></main>
 <script>
@@ -53,11 +54,20 @@ function choose(file){
 function display(job){
   const phase=job.phase||'idle';
   busy=['upload','running'].includes(phase);
-  $('phase').textContent={upload:'파일 전송 중',running:'실행 중',done:'완료',partial:'일부 출처 조회 실패 · 보고서 생성',unavailable:'출처 조회 실패 · 보고서 생성',error:'생성 실패',idle:'대기 중'}[phase];
+  $('phase').textContent={upload:'파일 전송 중',running:'실행 중',done:'완료',partial:'일부 출처 조회 실패 · 보고서 생성',unavailable:'출처 조회 실패 · 보고서 생성',remote_unknown:'GitHub에서 확인',error:'실행 실패',idle:'대기 중'}[phase];
   $('dot').className='dot '+phase;$('track').className='track '+(busy?'busy':phase);
   $('statusInfo').textContent=job.message||(job.step?[job.label,job.step].filter(Boolean).join(' · '):job.label)||'도메인 또는 저장 자료를 선택한 뒤 실행하세요.';
   const href=reportLink(job.url);$('openReport').hidden=!['done','partial','unavailable'].includes(phase)||!href;
   if(href)$('openReport').href=href;else $('openReport').removeAttribute('href');
+  const remote=job.remote_url||'';
+  const runPage=/^https:\/\/github\.com\/ohjun1998\/passive_scan_with_AI\/actions\/runs\/[0-9]+$/.test(remote);
+  const remoteLink=$('openActions');
+  remoteLink.hidden=!runPage&&remote!=='https://github.com/ohjun1998/passive_scan_with_AI/actions/workflows/passive_recon.yml';
+  if(!remoteLink.hidden){
+    const ready=phase==='done'&&runPage;
+    remoteLink.href=remote+(ready?'#artifacts':'');
+    remoteLink.textContent=ready?'GitHub에서 보고서 받기':'GitHub 실행 보기';
+  }else remoteLink.removeAttribute('href');
   updateButton();
 }
 function historyList(rows){
@@ -80,6 +90,9 @@ async function refresh(){
   }catch(e){error(e.message);}
   finally{polling=false;clearTimeout(timer);timer=setTimeout(refresh,busy||sending?800:5000);}
 }
+$('runner').onchange=()=>{$('domainHint').textContent=$('runner').value==='actions'?
+  '저장소 허용 범위에 등록된 호스트의 공개 URL을 GAU와 Waybackurls로 수집합니다.':
+  '이 PC에서 공개 인증서 기록과 루트 URL의 Wayback 스냅샷을 조회합니다.';};
 $('domainTab').onclick=()=>chooseMode('domain');$('domain').oninput=updateButton;
 $('fileTab').onclick=()=>chooseMode('file');$('folderTab').onclick=()=>chooseMode('folder');
 $('folder').oninput=updateButton;$('pick').onclick=()=>$('file').click();$('file').onchange=()=>{choose($('file').files[0]);$('file').value='';};
@@ -94,7 +107,7 @@ $('form').onsubmit=async e=>{
   e.preventDefault();if($('run').disabled)return;error('');
   const fileMode=mode==='file', options={ai:$('ai').checked,port:mode!=='domain'&&$('ai').checked?Number($('port').value):8731};
   if(fileMode){options.name=selected.name;if(!$('pwField').hidden)options.password=$('password').value;}
-  else if(mode==='domain'){options.domain=$('domain').value.trim();options.ai=false;}
+  else if(mode==='domain'){options.domain=$('domain').value.trim();options.runner=$('runner').value;options.ai=false;}
   else options.directory=$('folder').value.trim();
   sending=true;display({phase:fileMode?'upload':'running',label:options.domain||options.name||options.directory});
   try{
