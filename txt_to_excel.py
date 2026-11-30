@@ -10,6 +10,8 @@ import asyncio
 import aiohttp
 import time
 from datetime import datetime
+from pathlib import Path
+from report_dashboard import generate_dashboard
 from urllib.parse import urlparse, parse_qsl
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -197,7 +199,7 @@ def run_duckduckgo_dorking(targets):
             time.sleep(3)
     return results
 
-def build_advanced_excel_report():
+def build_advanced_excel_report(*, include_excel=True):
     print("[+] 초고속 SQLite DB 기반 차분 분석 엔진 가동 중...", flush=True)
 
     targets = []
@@ -796,10 +798,17 @@ def build_advanced_excel_report():
             else: sheet.column_dimensions[col_letter].width = 18
 
     ws_dash.column_dimensions['B'].width = 35
-    wb.save(f'reports/passive_recon_report_{now_str}.xlsx')
+    output = Path("reports") / f"passive_recon_report_{now_str}.html"
+    generate_dashboard(wb, output, targets, js_url_converter.values(), Path("previous_report"))
+    if include_excel:
+        wb.save(output.with_suffix(".xlsx"))
+    wb.close()
     with open(f'reports/postman_collection_{now_str}.json', 'w', encoding='utf-8') as f: json.dump(postman_collection, f, indent=4, ensure_ascii=False)
 
-    print(f"[+] Postman API 및 엑셀 리포트 사출 완료!", flush=True)
+    print(f"[+] HTML 대시보드 생성 완료 · {output}", flush=True)
 
 if __name__ == '__main__':
-    build_advanced_excel_report()
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--excel", action="store_true", help="Excel 호환본도 함께 저장")
+    build_advanced_excel_report(include_excel=parser.parse_args().excel)

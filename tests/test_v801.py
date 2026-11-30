@@ -124,6 +124,7 @@ class ReconRegressionTests(unittest.TestCase):
                 with patch.object(txt_to_excel, "run_duckduckgo_dorking", return_value=[]), patch.object(
                     txt_to_excel, "analyze_all_subdomains", return_value={}):
                     txt_to_excel.build_advanced_excel_report()
+                self.assertTrue(next(Path("reports").glob("passive_recon_report_*.html")).is_file())
                 report = next(Path("reports").glob("*.xlsx"))
                 workbook = load_workbook(report, read_only=True)
                 self.addCleanup(workbook.close)

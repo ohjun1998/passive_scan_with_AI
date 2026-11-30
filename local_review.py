@@ -1,4 +1,4 @@
-"""Generate an offline review inbox from a Passive Scan v8.0.1 workbook."""
+"""Generate an offline review inbox from a completed Passive Scan HTML report or v8.0.1 workbook."""
 import argparse
 from collections import defaultdict
 from contextlib import closing
@@ -60,35 +60,39 @@ def rows(sheet, start, width):
 
 def read_report(path):
     with closing(load_workbook(path, read_only=True, data_only=True)) as wb:
-        if any(name not in wb for name in (CHANGES, REVIEWS)):
-            raise ValueError("v8.0.1 보고서의 Status Changes 또는 Review Queue 시트가 없습니다.")
-        reviews = {url: (state, owner, note, f"{REVIEWS} · {n}행")
-                   for n, (url, state, owner, note) in rows(wb[REVIEWS], 2, 4)}
-        items = {}
-        for n, (url, before, after) in rows(wb[CHANGES], 2, 3):
-            items[url] = Item(url, before, after, "", "", "", [f"{CHANGES} · {n}행"], "", False)
-        for sheet in wb:
-            head = next(sheet.iter_rows(min_row=2, max_row=2, max_col=5, values_only=True), ())
-            if len(head) < 5 or head[3:5] != ("🎯 타겟 절대 경로 (URL)", "🔥 신규여부"):
+        return read_workbook(wb)
+
+
+def read_workbook(wb):
+    if any(name not in wb for name in (CHANGES, REVIEWS)):
+        raise ValueError("v8.0.1 보고서의 Status Changes 또는 Review Queue 시트가 없습니다.")
+    reviews = {url: (state, owner, note, f"{REVIEWS} · {n}행")
+               for n, (url, state, owner, note) in rows(wb[REVIEWS], 2, 4)}
+    items = {}
+    for n, (url, before, after) in rows(wb[CHANGES], 2, 3):
+        items[url] = Item(url, before, after, "", "", "", [f"{CHANGES} · {n}행"], "", False)
+    for sheet in wb:
+        head = next(sheet.iter_rows(min_row=2, max_row=2, max_col=5, values_only=True), ())
+        if len(head) < 5 or head[3:5] != ("🎯 타겟 절대 경로 (URL)", "🔥 신규여부"):
+            continue
+        for n, (_, category, status, url, marker) in rows(sheet, 3, 5):
+            if not url or (url not in items and marker != "🆕 NEW"):
                 continue
-            for n, (_, category, status, url, marker) in rows(sheet, 3, 5):
-                if not url or (url not in items and marker != "🆕 NEW"):
-                    continue
-                ref = f"{sheet.title} · {n}행"
-                if url not in items:
-                    items[url] = Item(url, "", status, "", "", "", [], category, True)
-                items[url].category = category
-                items[url].refs.append(ref)
-        for item in items.values():
-            if item.url in reviews:
-                item.state, item.owner, item.note, ref = reviews[item.url]
-                item.refs.append(ref)
-            else:
-                item.state = "기록 없음"
-        secrets = defaultdict(list)
-        if SECRETS in wb:
-            for n, (result, source, detector, status) in rows(wb[SECRETS], 2, 4):
-                secrets[(source, detector, status)].append((n, result))
+            ref = f"{sheet.title} · {n}행"
+            if url not in items:
+                items[url] = Item(url, "", status, "", "", "", [], category, True)
+            items[url].category = category
+            items[url].refs.append(ref)
+    for item in items.values():
+        if item.url in reviews:
+            item.state, item.owner, item.note, ref = reviews[item.url]
+            item.refs.append(ref)
+        else:
+            item.state = "기록 없음"
+    secrets = defaultdict(list)
+    if SECRETS in wb:
+        for n, (result, source, detector, status) in rows(wb[SECRETS], 2, 4):
+            secrets[(source, detector, status)].append((n, result))
     return list(items.values()), secrets
 
 
@@ -243,23 +247,29 @@ def main(argv=None):
             import tkinter as tk
             from tkinter.filedialog import askopenfilename
         except ImportError:
-            parser.exit(2, "파일 선택기를 사용하려면 python3-tk를 설치하거나 .xlsx 경로를 지정하세요.\n")
+            parser.exit(2, "파일 선택기를 사용하려면 python3-tk를 설치하거나 보고서 경로를 지정하세요.\n")
         try:
             root = tk.Tk()
             root.withdraw()
-            choice = askopenfilename(title="Passive Scan 보고서 선택", filetypes=[("Excel", "*.xlsx")])
+            choice = askopenfilename(title="Passive Scan 보고서 선택", filetypes=[("Passive Scan", "*.html *.xlsx")])
             root.destroy()
         except tk.TclError:
-            parser.exit(2, "화면이 없습니다. 인자로 .xlsx 경로를 지정하세요.\n")
+            parser.exit(2, "화면이 없습니다. 인자로 보고서 경로를 지정하세요.\n")
         if not choice:
             return
         path = Path(choice)
-    if path.suffix.lower() != ".xlsx":
-        parser.error(".xlsx 파일을 선택하세요.")
+    if path.suffix.lower() not in {".xlsx", ".html"}:
+        parser.error("HTML 또는 Excel 보고서를 선택하세요.")
     output = path.with_name(path.stem + "_review.html")
     temp = None
     try:
-        items, secrets = read_report(path)
+        runs = None
+        if path.suffix.lower() == ".html":
+            from report_dashboard import read_dashboard, write_dashboard
+            runs = read_dashboard(path)
+            items = [Item(**record) for record in runs[0]["items"]]
+        else:
+            items, secrets = read_report(path)
         groups = group_items(items)
         suggestions, calls = {}, 0
         if not args.no_ai and any(not item.new for item in items):
@@ -267,10 +277,17 @@ def main(argv=None):
             cache.mkdir(parents=True, exist_ok=True)
             with closing(sqlite3.connect(cache / "review.sqlite3")) as db:
                 suggestions, calls = annotate(groups, db, args.port)
-        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
-            temp = Path(stream.name)
-            stream.write(render(path, groups, secrets, suggestions, calls))
-        temp.replace(output)
+        if runs is not None:
+            runs[0].update(reviewed=True, model_calls=calls, suggestions={
+                item.url: [CHECKS[code] for code in suggestions[key]]
+                for key in suggestions for item in groups[key]
+            })
+            write_dashboard(output, runs)
+        else:
+            with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+                temp = Path(stream.name)
+                stream.write(render(path, groups, secrets, suggestions, calls))
+            temp.replace(output)
     except (OSError, sqlite3.Error, BadZipFile, ValueError) as exc:
         parser.exit(2, f"검토함 생성 실패: {exc}\n")
     finally:

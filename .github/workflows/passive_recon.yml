@@ -741,7 +741,7 @@ jobs:
         path: previous_report/
     - run: cd previous_report && unzip -P "${{ secrets.ACTIONS_CRYPTO_PASSWORD }}" passive_recon_report_secured.zip || true
 
-    - name: 지능형 컬러 엑셀 리포트 제작
+    - name: HTML 통합 대시보드 생성
       run: python -u txt_to_excel.py
 
     - name: 🗂️ 에러 로그 취합 및 최종 리포트 금고 봉인
@@ -753,7 +753,7 @@ jobs:
         cp results/missing_urls_*.txt reports/logs/ 2>/dev/null || true
         
         cd reports
-        zip -r -P "${{ secrets.ACTIONS_CRYPTO_PASSWORD }}" passive_recon_report_secured.zip passive_recon_report_*.xlsx recon_history.db postman_collection_*.json new_subdomains.txt screenshot_report/ logs/ || true
+        zip -r -P "${{ secrets.ACTIONS_CRYPTO_PASSWORD }}" passive_recon_report_secured.zip passive_recon_report_*.html recon_history.db postman_collection_*.json new_subdomains.txt screenshot_report/ logs/
 
     - name: 깃허브 아티팩트에 저장
       uses: actions/upload-artifact@v4
