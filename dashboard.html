@@ -385,7 +385,7 @@ function inventoryPanel(site) {
   return '<details class="coverage-state"><summary>발견한 화면 요소 '+escape(inv.visible_controls)+'개 · 기능과 연결되지 않은 요소 '+inv.unmatched.length+'개</summary>'+
     '<p>'+ref+(inv.truncated?' · 일부 화면에서 표시 요소 수집 한도 도달':'')+'</p>'+
     (seen?'<h4>대조 목록과 일치한 요소</h4><ul>'+seen+'</ul>':'')+
-    (groups?'<h4>AI가 묶은 추가 후보</h4><p>표시 이름을 바탕으로 분류했으며, 이 후보의 실행 결과는 없습니다.</p><ul>'+groups+'</ul>':'')+
+    (groups?'<h4>AI가 묶은 추가 후보</h4><p>표시 이름을 바탕으로 한 AI 분류입니다. 배너 닫기처럼 다른 기능에서 사용한 요소도 포함됩니다. 독립적으로 확인한 기능은 위의 점검 범위에서 볼 수 있습니다.</p><ul>'+groups+'</ul>':'')+
     (inv.group_error?'<p>'+escape(inv.group_error)+'</p>':'')+
     (unclassified?'<h4>기능과 연결되지 않은 요소와 관찰 위치</h4><ul>'+unclassified+'</ul>':'')+'</details>';
 }

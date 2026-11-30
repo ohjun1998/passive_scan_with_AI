@@ -52,6 +52,8 @@ def catalog(path):
     loopback = u.hostname in ("localhost","127.0.0.1","::1") or u.hostname.endswith(".localhost")
     if not loopback and u.scheme != "https":
         raise ValueError("로컬 실습 이외의 실행 환경은 HTTPS가 필요합니다.")
+    if type(c.get("request_limit",160)) is not int or not 1 <= c.get("request_limit",160) <= 300:
+        raise ValueError("카탈로그 요청 예산은 1~300입니다.")
     shared = c.get("resources", [])
     if not isinstance(shared, list):
         raise ValueError("resources는 조회 확인된 경로 목록이어야 합니다.")
@@ -396,14 +398,16 @@ async def exercise(c, provider, model, port, limit, progress):
             "stop":gate.stop,"sent":gate.sent,"features":results,"origin":c["origin"]}
 
 
-def run(catalog_file, output, provider="chatgpt", port=8731, model=None, limit=160, progress=print):
+def run(catalog_file, output, provider="chatgpt", port=8731, model=None, limit=None, progress=print):
     if provider not in ("chatgpt", "local", "openai", "catalog") or not 1 <= port <= 65535:
         raise ValueError("모델 공급자와 포트를 확인하세요.")
-    if not 1<=limit<=300:
-        raise ValueError("요청 예산은 1~300입니다.")
     from local_run import run as build_report
     from tempfile import TemporaryDirectory
     c=catalog(catalog_file)
+    if limit is None:
+        limit=c.get("request_limit",160)
+    if type(limit) is not int or not 1<=limit<=300:
+        raise ValueError("요청 예산은 1~300입니다.")
     if provider == "chatgpt":
         if model and model != chatgpt_qa.MODEL:
             raise ValueError("구독 모드 모델은 gpt-6.2-sol입니다.")
@@ -435,7 +439,7 @@ if __name__=="__main__":
     p.add_argument("--provider",choices=("chatgpt","local","openai","catalog"),default="chatgpt")
     p.add_argument("--model")
     p.add_argument("--port",type=int,default=8731)
-    p.add_argument("--limit",type=int,default=160)
+    p.add_argument("--limit",type=int,help="앱의 등록된 요청 예산을 재지정합니다 (1~300).")
     a=p.parse_args()
     report=run(a.catalog,a.output,a.provider,a.port,a.model,a.limit)
     print(report)

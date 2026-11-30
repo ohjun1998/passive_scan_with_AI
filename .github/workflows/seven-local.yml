@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [loop]
+        app: [juice, dvbank, vulnbank, oops, benchmark, vulnerableapp, loop]
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }

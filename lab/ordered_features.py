@@ -20,7 +20,7 @@ profile['features']=[features[k] for k in order]
 started=datetime.now(timezone.utc).isoformat(timespec='seconds')
 with TemporaryDirectory() as tmp:
     path=Path(tmp)/'approved.json';path.write_text(json.dumps(profile),encoding='utf-8')
-    report=feature_walk.run(path,root/'results',provider='catalog',limit=300)
+    report=feature_walk.run(path,root/'results',provider='catalog')
 runs=read_dashboard(report);w=runs[0]['featureWalk']
 assert [f['id'] for f in w['features']]==order
 w['started']=started;w['finished']=datetime.now(timezone.utc).isoformat(timespec='seconds')

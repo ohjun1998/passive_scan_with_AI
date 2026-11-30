@@ -97,7 +97,8 @@
       ],
       "requests": [
         "/api/products/search?q=sourdough",
-        "/products/search?q=sourdough"
+        "/products/search?q=sourdough",
+        "/_next/static/chunks/app/products/%5Bid%5D/page-306aa208fe2fd428.js"
       ],
       "business": [
         "/api/products/search"
@@ -281,5 +282,6 @@
       ],
       "basis": "회원 주문 화면"
     }
-  ]
+  ],
+  "request_limit": 280
 }
