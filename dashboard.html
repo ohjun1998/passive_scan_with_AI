@@ -207,7 +207,7 @@ td,th{padding:11px 12px}
 
 .gallery-card img{display:block;width:100%;height:165px;object-fit:contain;background:var(--bg)}
 .detail-line>span:last-child{overflow-wrap:anywhere;min-width:0;text-align:right}.handoff{padding:12px 18px;border-top:1px solid var(--line)}.handoff textarea{width:100%;background:var(--panel-solid);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px}.summary-select{margin:12px 0}.detail-url img{width:100%;height:auto}.dashboard-grid{align-items:stretch}
-.feature-site{margin:16px 0}.feature-site p,.feature-group small{color:var(--muted);overflow-wrap:anywhere}.feature-group{padding:10px 0;border-top:1px solid var(--line)}.feature-group summary{cursor:pointer;overflow-wrap:anywhere}.feature-group small{margin-inline-start:12px}.exchange{margin:8px 0 0 12px;padding:8px;border:1px solid var(--line);border-radius:8px}.exchange pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}.exchange h5{margin:10px 0 2px}.exchange p{margin:6px 0}
+.feature-site,.feature-review{margin:16px 0}.feature-site p,.feature-group small{color:var(--muted);overflow-wrap:anywhere}.feature-group{padding:10px 0;border-top:1px solid var(--line)}.feature-group summary{cursor:pointer;overflow-wrap:anywhere}.feature-group small{margin-inline-start:12px}.exchange{margin:8px 0 0 12px;padding:8px;border:1px solid var(--line);border-radius:8px}.exchange pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}.exchange h5{margin:10px 0 2px}.exchange p{margin:6px 0}
 </style>
 </head>
 <body>
@@ -349,7 +349,7 @@ function featureOverview() {
   const sites=featureRuns(), all=sites.flatMap(s=>s.features);
   const rows=all.flatMap(f=>f.rows);
   const summary=run.featureReport;
-  const modelSummary=summary?'<article class="panel panel-pad feature-site"><h3>실행 결과 검토</h3><p>'+
+  const modelSummary=summary?'<article class="panel panel-pad feature-review"><h3>실행 결과 검토</h3><p>'+
     escape(summary.model)+' · '+escape(summary.effort)+' · '+escape(summary.source)+'</p>'+
     summary.notes.map(note=>'<p>'+escape(note)+'</p>').join('')+'</article>':'';
   const panels=sites.map(site=>{
