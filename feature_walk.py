@@ -16,6 +16,7 @@ from urllib.parse import unquote, urlsplit
 from urllib.request import build_opener, ProxyHandler, Request
 from uuid import uuid4
 
+import chatgpt_qa
 from local_review import MODEL, NoRedirect
 from report_dashboard import write_dashboard, read_dashboard
 
@@ -88,6 +89,8 @@ class InvalidSelection(ValueError):
 
 
 def pick(provider, model, port, remaining, previous_count):
+    if provider == "chatgpt":
+        return chatgpt_qa.choose(PROMPT, remaining, previous_count)
     if provider == "catalog":
         return remaining[0]["id"]
     headers = {"Content-Type":"application/json"}
@@ -215,15 +218,7 @@ async def exercise(c, provider, model, port, limit, progress):
     results=[]
     calls=0
     async with async_playwright() as pw:
-        chrome = shutil.which("google-chrome") or shutil.which("chromium")
-        if not chrome and not Path(pw.chromium.executable_path).exists():
-            progress("첫 실행용 Chromium 설치 중")
-            installer=await asyncio.create_subprocess_exec(sys.executable,"-m","playwright","install","chromium")
-            if await installer.wait():
-                raise RuntimeError("Chromium 설치 실패. 설치 로그를 확인하세요.")
-        browser=await pw.chromium.launch(executable_path=chrome or pw.chromium.executable_path,
-            args=["--proxy-server=http://127.0.0.1:9","--proxy-bypass-list=<-loopback>","--disable-quic",
-                  "--force-webrtc-ip-handling-policy=disable_non_proxied_udp","--disable-background-networking"])
+        browser = None
         try:
             while remaining and not gate.stop:
                 progress("다음 조회 기능 선택 중")
@@ -242,12 +237,22 @@ async def exercise(c, provider, model, port, limit, progress):
                         reason = f"HTTP {exc.code}"
                     elif isinstance(exc, (URLError, ConnectionError)):
                         reason = "모델 서버 연결 실패"
-                    elif isinstance(exc, InvalidSelection) or (provider == "openai" and not os.getenv("OPENAI_API_KEY")):
+                    elif isinstance(exc, (InvalidSelection, chatgpt_qa.SubscriptionError)) or (provider == "openai" and not os.getenv("OPENAI_API_KEY")):
                         reason = str(exc)
                     else:
                         reason = type(exc).__name__
                     gate.stop = "모델 선택 실패 · " + reason
                     break
+                if browser is None:
+                    chrome = shutil.which("google-chrome") or shutil.which("chromium")
+                    if not chrome and not Path(pw.chromium.executable_path).exists():
+                        progress("첫 실행용 Chromium 설치 중")
+                        installer=await asyncio.create_subprocess_exec(sys.executable,"-m","playwright","install","chromium")
+                        if await installer.wait():
+                            raise RuntimeError("Chromium 설치 실패. 설치 로그를 확인하세요.")
+                    browser=await pw.chromium.launch(executable_path=chrome or pw.chromium.executable_path,
+                        args=["--proxy-server=http://127.0.0.1:9","--proxy-bypass-list=<-loopback>","--disable-quic",
+                              "--force-webrtc-ip-handling-policy=disable_non_proxied_udp","--disable-background-networking"])
                 feature=next(f for f in remaining if f["id"]==key)
                 remaining.remove(feature)
                 progress(feature["name"]+" 실행 중")
@@ -300,19 +305,25 @@ async def exercise(c, provider, model, port, limit, progress):
                     result["state"]="중단"
             results.extend({"id":f["id"],"name":f["name"],"state":"미실행","rows":[]} for f in remaining)
         finally:
-            await browser.close()
-    return {"name":c.get("name", c["origin"]), "provider":provider,"model":model if provider!="catalog" else "등록 순서","calls":calls,
+            if browser is not None:
+                await browser.close()
+    metadata = {"reasoning_effort": chatgpt_qa.EFFORT, "auth": "ChatGPT 구독"} if provider == "chatgpt" else {}
+    return {**metadata, "name":c.get("name", c["origin"]), "provider":provider,"model":model if provider!="catalog" else "등록 순서","calls":calls,
             "stop":gate.stop,"sent":gate.sent,"features":results,"origin":c["origin"]}
 
 
-def run(catalog_file, output, provider="local", port=8731, model=None, limit=160, progress=print):
-    if provider not in ("local", "openai", "catalog") or not 1 <= port <= 65535:
+def run(catalog_file, output, provider="chatgpt", port=8731, model=None, limit=160, progress=print):
+    if provider not in ("chatgpt", "local", "openai", "catalog") or not 1 <= port <= 65535:
         raise ValueError("모델 공급자와 포트를 확인하세요.")
     if not 1<=limit<=300:
         raise ValueError("요청 예산은 1~300입니다.")
     from local_run import run as build_report
     from tempfile import TemporaryDirectory
     c=catalog(catalog_file)
+    if provider == "chatgpt":
+        if model and model != chatgpt_qa.MODEL:
+            raise ValueError("구독 모드 모델은 gpt-6.2-sol입니다.")
+        model = chatgpt_qa.MODEL
     model=model or (os.getenv("OPENAI_MODEL","gpt-4.1-mini") if provider=="openai" else os.getenv("LOCAL_AI_MODEL",MODEL))
     data=asyncio.run(exercise(c,provider,model,port,limit,progress))
     entries=[{"request":{"url":c["origin"]+row["path"]},"response":{"status":row["status"]}}
@@ -337,7 +348,7 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("catalog",type=Path)
     p.add_argument("--output",type=Path,default=Path.home()/"PassiveScanReports")
-    p.add_argument("--provider",choices=("local","openai","catalog"),default="local")
+    p.add_argument("--provider",choices=("chatgpt","local","openai","catalog"),default="chatgpt")
     p.add_argument("--model")
     p.add_argument("--port",type=int,default=8731)
     p.add_argument("--limit",type=int,default=160)

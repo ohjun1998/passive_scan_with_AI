@@ -1,0 +1,68 @@
+"""Choose one reviewed QA journey using a ChatGPT-authenticated Codex CLI."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+
+MODEL = "gpt-6.2-sol"
+EFFORT = "ultra"
+
+
+class SubscriptionError(ValueError):
+    """Failure to obtain a decision using the selected subscription model."""
+
+
+def choose(prompt, features, completed):
+    executable = shutil.which("codex.exe") or shutil.which("codex")
+    if not executable:
+        raise SubscriptionError("Codex CLI를 설치하고 codex login으로 ChatGPT에 로그인하세요.")
+    env = os.environ.copy()
+    for name in ("OPENAI_API_KEY", "CODEX_API_KEY"):
+        env.pop(name, None)
+    try:
+        status = subprocess.run([executable, "login", "status"], capture_output=True,
+                                encoding="utf-8", errors="replace", timeout=15, env=env)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise SubscriptionError("Codex 로그인 상태를 확인할 수 없습니다.") from error
+    if status.returncode or "logged in using chatgpt" not in (status.stdout + status.stderr).lower():
+        raise SubscriptionError("codex login에서 ChatGPT 계정으로 로그인하세요.")
+
+    ids = [feature["id"] for feature in features]
+    schema = {"type":"object", "properties":{"next":{"type":"string","enum":ids}},
+              "required":["next"], "additionalProperties":False}
+    facts = {"remaining":[{"id":f["id"],"name":f["name"]} for f in features], "completed_count":completed}
+    with TemporaryDirectory(prefix="passive-qa-model-") as temp:
+        directory = Path(temp)
+        (directory / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+        args = [executable, "exec", "--ignore-user-config", "--ephemeral", "--skip-git-repo-check",
+                "--sandbox", "read-only", "--disable", "shell_tool", "--disable", "apps",
+                "-c", 'forced_login_method="chatgpt"', "-c", 'web_search="disabled"',
+                "-c", f'model_reasoning_effort="{EFFORT}"', "--model", MODEL,
+                "--output-schema", "schema.json", "--output-last-message", "choice.json", "-"]
+        try:
+            result = subprocess.run(args, input=prompt+"\n"+json.dumps(facts, ensure_ascii=False),
+                                    cwd=directory, env=env, capture_output=True, timeout=240,
+                                    encoding="utf-8", errors="replace")
+        except subprocess.TimeoutExpired as error:
+            raise SubscriptionError("구독 모델 응답 대기 시간 240초를 초과했습니다.") from error
+        except OSError as error:
+            raise SubscriptionError("Codex CLI를 시작할 수 없습니다.") from error
+        if result.returncode:
+            reason = (result.stderr + result.stdout).lower()
+            if "read-only file system" in reason:
+                raise SubscriptionError("Codex 실행 환경이 읽기 전용이라 구독 모델을 시작할 수 없습니다.")
+            if "limit" in reason or "quota" in reason:
+                raise SubscriptionError("Codex 사용 한도를 확인하세요.")
+            raise SubscriptionError("Codex 모델 호출 실패. CLI 버전, 모델 접근 권한과 네트워크를 확인하세요.")
+        output = directory / "choice.json"
+        try:
+            if output.stat().st_size > 4096:
+                raise ValueError("oversized")
+            decision = json.loads(output.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            raise SubscriptionError("구독 모델의 선택 결과를 읽을 수 없습니다.") from error
+        if not isinstance(decision, dict) or decision.get("next") not in ids:
+            raise SubscriptionError("구독 모델이 남은 조회 기능 목록 밖의 값을 반환했습니다.")
+        return decision["next"]
