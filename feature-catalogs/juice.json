@@ -138,7 +138,7 @@
         {
           "role": "button",
           "name": "Click for more information about the product",
-          "contains_text": "Apple Juice (1000ml)"
+          "exact_descendant": "Apple Juice (1000ml)"
         }
       ],
       "requests": [

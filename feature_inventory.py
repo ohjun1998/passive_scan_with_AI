@@ -1,4 +1,5 @@
 """Inventory visible UI controls and reconcile them with reviewed feature names."""
+import http.client
 import re
 import unicodedata
 
@@ -11,7 +12,7 @@ VISIBLE_CONTROLS = """() => {
     const role=el.getAttribute('role') || ({A:'link',BUTTON:'button',SUMMARY:'button',SELECT:'select',INPUT:el.type==='submit'?'button':'input'})[el.tagName];
     const labelled=el.getAttribute('aria-labelledby')?.split(/\\s+/).map(id=>document.getElementById(id)?.textContent||'').join(' ');
     const label=el.getAttribute('aria-label') || labelled || el.labels?.[0]?.textContent || el.getAttribute('placeholder') ||
-       (el.tagName==='INPUT'?'':el.innerText) || el.querySelector('img[alt]')?.alt || el.title;
+       (['INPUT','SELECT'].includes(el.tagName)?'':el.innerText) || el.querySelector('img[alt]')?.alt || el.title || (el.tagName==='SELECT'?'선택 목록':'');
     if(!label || !role) continue;
     let name=label.trim().split('\\n').map(s=>s.trim()).filter(Boolean)[0]?.slice(0,96);
     if(!name) continue;
@@ -118,6 +119,8 @@ def validate_groups(answer, indices):
             raise ValueError("잘못된 UI 분류")
         used.update(ids)
         groups.append({"name":g["name"],"state":g["state"],"indices":ids})
+    if used != set(indices):
+        raise ValueError("분류에서 빠진 화면 요소가 있습니다.")
     return groups
 
 
@@ -131,7 +134,7 @@ def group_controls(inventory, provider, model, port, request):
             reply = request(provider,model,port,GROUP_PROMPT,batch,GROUP_SCHEMA,2200)
             checked = validate_groups(reply,batch)
             groups.extend(checked)
-        except (KeyError, TypeError, ValueError, OSError, IndexError):
+        except (KeyError, TypeError, ValueError, OSError, IndexError, http.client.HTTPException):
             inventory["group_error"] = "일부 요소의 AI 분류를 완료하지 못했습니다. 관측 원본을 확인하세요."
             break
     inventory["groups"] = groups

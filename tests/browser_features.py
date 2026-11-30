@@ -67,7 +67,7 @@ class FeatureBrowserTests(unittest.TestCase):
             profile = {
                 "read_only":True, "name":"QA example", "origin":f"http://127.0.0.1:{site.server_port}",
                 "features":[
-                    {"id":"detail","name":"상품 상세","open":"/catalog","requests":["/detail"],
+                    {"id":"detail","name":"상품 상세","labels":["Details"],"open":"/catalog","requests":["/detail"],
                      "click":[{"within":"navigation","role":"link","name":"Details"}],"expect_text":"Product detail"},
                     {"id":"busy","name":"한도 응답","open":"/busy","expect_title":"Busy"},
                     {"id":"later","name":"다음 기능","open":"/later","expect_title":"Later"}
@@ -89,7 +89,9 @@ class FeatureBrowserTests(unittest.TestCase):
                     ui.locator("#openReport").click()
                 report = popup.value
                 expect(report.get_by_role("heading", name="기능별 요청·응답")).to_be_visible()
-                report.locator(".feature-group summary").first.click()
+                expect(report.get_by_role("heading",name="기능 점검 범위")).to_be_visible()
+                report.locator(".coverage-state summary").filter(has_text="실행 확인").first.click()
+                report.get_by_role("button",name="동작과 통신 열기").first.click()
                 expect(report.locator(".exchange summary").filter(has_text="GET /detail")).to_have_count(1)
                 browser.close()
             data = read_dashboard(next((folder/"reports").glob("*/dashboard.html")))[0]["featureWalk"]
@@ -97,6 +99,8 @@ class FeatureBrowserTests(unittest.TestCase):
             self.assertEqual(data["stop"],"HTTP 429 수신")
             self.assertEqual(site.received,["/catalog","/detail","/busy"])
             self.assertEqual(data["sent"],3)
+            self.assertTrue(next(x for x in data["inventory"]["items"] if x["id"]=="detail")["observed"])
+            self.assertEqual(data["features"][0]["actions"],["화면 열기","Details 클릭"])
             self.assertEqual(data["calls"],len(site.prompts))
             self.assertEqual(set(site.prompts[0]),{"remaining","completed_count"})
             rows=data["features"][0]["rows"]

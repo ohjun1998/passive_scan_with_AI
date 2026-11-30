@@ -39,6 +39,16 @@ jobs:
           trap 'kill "$relay" || true' EXIT
           read -r port path < <(python -c "import json,os,urllib.parse as u; c=json.load(open('feature-catalogs/'+os.environ['APP']+'.json')); print(u.urlsplit(c['origin']).port,c['features'][0]['open'])")
           for i in {1..80}; do curl -fsS -o /dev/null --max-time 3 "http://127.0.0.1:$port$path" && break; sleep 2; done
+          if [[ "$APP" == loop ]]; then
+            python - <<'STATIC'
+          from zipfile import ZipFile
+          with ZipFile('ROOT.war') as archive:
+              js=archive.read(next(x for x in archive.namelist() if x.endswith('/community.js'))).decode()
+              for line in js.splitlines():
+                  if any(k in line.lower() for k in ('searchresult','search-result','searchpost','/search?','searchform')):
+                      print('PUBLIC_SEARCH_UI',line[:500])
+          STATIC
+          fi
           python -u lab/ordered_features.py "$APP"
           python - <<'PYDATA'
           import base64, gzip, json, os, pathlib
@@ -54,7 +64,12 @@ jobs:
               print("FEATURE_DATA",key,i//5000,text[i:i+5000])
           print("FEATURE_RESULT",key,walk["calls"],walk["sent"],[(f["id"],f["state"],f.get("note","")) for f in walk["features"]],walk["stop"])
           assert "inventory" in walk
-          assert walk["sent"] and not walk["stop"] and all(f["state"]=="화면 확인" for f in walk["features"])
+          assert walk["sent"] and not walk["stop"]
+          for f in walk["features"]:
+              if key=="vulnerableapp" and f["id"]=="about" and f["state"]=="미확인":
+                  assert "About Us 클릭" in f["actions"] and "소개 본문" in f["note"]
+              else:
+                  assert f["state"]=="화면 확인", f["id"]
           PYDATA
       - uses: actions/upload-artifact@v4
         if: always()

@@ -87,7 +87,7 @@ def catalog(path):
                 raise ValueError("제품 링크에는 확인할 상품 표시 이름이 필요합니다.")
             if step.get("role") not in ("link","button","tab","menuitem","textbox","searchbox") or not isinstance(step.get("name",""),str) or len(step.get("name",""))>100 or not any(step.get(x) for x in ("name","placeholder","contains_text","unique_role")):
                 raise ValueError("클릭할 요소의 역할과 표시 이름이 필요합니다.")
-        if not any(isinstance(f.get(k),str) and f[k].strip() for k in ("expect_title","expect_text","expect_url","expect_heading")):
+        if not any(isinstance(f.get(k),str) and f[k].strip() for k in ("expect_title","expect_text","expect_url","expect_heading","expect_excerpt")):
             raise ValueError("완료를 확인할 제목, 표시 문구 또는 URL을 지정하세요.")
     return c
 
@@ -313,6 +313,8 @@ async def exercise(c, provider, model, port, limit, progress):
                             control = area.get_by_role(step["role"], name=step.get("name") or None, exact=True)
                         if step.get("contains_text"):
                             control = control.filter(has_text=step["contains_text"])
+                        if step.get("exact_descendant"):
+                            control = control.filter(has=page.get_by_text(step["exact_descendant"], exact=True))
                         if step.get("optional") and not await control.is_visible():
                             continue
                         if step.get("product_link"):
@@ -338,6 +340,11 @@ async def exercise(c, provider, model, port, limit, progress):
                     if not gate.stop:
                         if "expect_text" in feature:
                             await page.get_by_text(feature["expect_text"],exact=True).first.wait_for(state="visible", timeout=30000)
+                        if "expect_excerpt" in feature:
+                            try:
+                                await page.get_by_text(feature["expect_excerpt"], exact=False).first.wait_for(state="visible", timeout=8000)
+                            except BrowserError:
+                                raise ValueError(feature.get("missing_result", "기대했던 결과 문구가 표시되지 않았습니다.")) from None
                         if "expect_hidden" in feature:
                             await page.get_by_text(feature["expect_hidden"], exact=True).first.wait_for(state="hidden")
                         if "expect_heading" in feature:

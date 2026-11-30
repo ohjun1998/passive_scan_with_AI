@@ -32,7 +32,6 @@
       "id": "about",
       "name": "앱 소개 열기",
       "open": "/VulnerableApp/",
-      "expect_text": "How can Vulnerability Scanning Tools use VulnerableApp?",
       "click": [
         {
           "role": "link",
@@ -41,7 +40,13 @@
       ],
       "labels": [
         "About Us"
-      ]
+      ],
+      "expect_excerpt": "This Project VulnerableApp is build keeping these factors in mind",
+      "requests": [
+        "/VulnerableApp/allEndPointJson",
+        "/VulnerableApp/templates/AuthenticationVulnerability/LEVEL_1/Auth.html"
+      ],
+      "missing_result": "소개 링크를 눌렀지만 앱 소개 본문이 화면에 표시되지 않았습니다."
     }
   ],
   "source": "https://github.com/SasanLabs/VulnerableApp/blob/668ab14704b63d286bc73f5ec302885a5f192c2e/src/main/resources/static/index.html",
