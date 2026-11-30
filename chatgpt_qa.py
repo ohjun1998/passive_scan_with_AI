@@ -14,7 +14,7 @@ class SubscriptionError(ValueError):
     """Failure to obtain a decision using the selected subscription model."""
 
 
-def choose(prompt, features, completed):
+def infer(prompt, facts, schema):
     executable = shutil.which("codex.exe") or shutil.which("codex")
     if not executable:
         raise SubscriptionError("Codex CLI를 설치하고 codex login으로 ChatGPT에 로그인하세요.")
@@ -29,10 +29,6 @@ def choose(prompt, features, completed):
     if status.returncode or "logged in using chatgpt" not in (status.stdout + status.stderr).lower():
         raise SubscriptionError("codex login에서 ChatGPT 계정으로 로그인하세요.")
 
-    ids = [feature["id"] for feature in features]
-    schema = {"type":"object", "properties":{"next":{"type":"string","enum":ids}},
-              "required":["next"], "additionalProperties":False}
-    facts = {"remaining":[{"id":f["id"],"name":f["name"]} for f in features], "completed_count":completed}
     with TemporaryDirectory(prefix="passive-qa-model-") as temp:
         directory = Path(temp)
         (directory / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
@@ -58,11 +54,20 @@ def choose(prompt, features, completed):
             raise SubscriptionError("Codex 모델 호출 실패. CLI 버전, 모델 접근 권한과 네트워크를 확인하세요.")
         output = directory / "choice.json"
         try:
-            if output.stat().st_size > 4096:
+            if output.stat().st_size > 65536:
                 raise ValueError("oversized")
             decision = json.loads(output.read_text(encoding="utf-8"))
         except (OSError, ValueError) as error:
             raise SubscriptionError("구독 모델의 선택 결과를 읽을 수 없습니다.") from error
-        if not isinstance(decision, dict) or decision.get("next") not in ids:
-            raise SubscriptionError("구독 모델이 남은 조회 기능 목록 밖의 값을 반환했습니다.")
-        return decision["next"]
+        return decision
+
+
+def choose(prompt, features, completed):
+    ids = [feature["id"] for feature in features]
+    schema = {"type":"object", "properties":{"next":{"type":"string","enum":ids}},
+              "required":["next"], "additionalProperties":False}
+    facts = {"remaining":[{k:f[k] for k in ("id","name","visible_labels") if k in f} for f in features], "completed_count":completed}
+    decision = infer(prompt, facts, schema)
+    if not isinstance(decision, dict) or decision.get("next") not in ids:
+        raise SubscriptionError("구독 모델이 남은 조회 기능 목록 밖의 값을 반환했습니다.")
+    return decision["next"]

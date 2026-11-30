@@ -78,9 +78,16 @@ def catalog(path):
         for step in steps:
             if step.get("within") not in (None, "navigation", "dialog", "main") or type(step.get("optional", False)) is not bool:
                 raise ValueError("클릭할 화면 영역 또는 선택 단계를 확인하세요.")
-            if step.get("role") not in ("link","button","tab","menuitem") or not isinstance(step.get("name"),str) or not 1<=len(step["name"])<=100:
+            kind = step.get("kind", "click")
+            if kind not in ("click","fill","enter") or (kind in ("fill","enter") and step.get("role") not in ("textbox","searchbox")):
+                raise ValueError("조회 동작 종류를 확인하세요.")
+            if kind == "fill" and not re.fullmatch(r"[\w][\w -]{0,59}",step.get("value","")):
+                raise ValueError("검색 예시에는 고정된 일반 단어만 사용하세요.")
+            if step.get("product_link") and (step.get("role") != "link" or not step.get("contains_text")):
+                raise ValueError("제품 링크에는 확인할 상품 표시 이름이 필요합니다.")
+            if step.get("role") not in ("link","button","tab","menuitem","textbox","searchbox") or not isinstance(step.get("name",""),str) or len(step.get("name",""))>100 or not any(step.get(x) for x in ("name","placeholder","contains_text","unique_role")):
                 raise ValueError("클릭할 요소의 역할과 표시 이름이 필요합니다.")
-        if not any(isinstance(f.get(k),str) and f[k].strip() for k in ("expect_title","expect_text","expect_url")):
+        if not any(isinstance(f.get(k),str) and f[k].strip() for k in ("expect_title","expect_text","expect_url","expect_heading")):
             raise ValueError("완료를 확인할 제목, 표시 문구 또는 URL을 지정하세요.")
     return c
 
@@ -94,6 +101,19 @@ def pick(provider, model, port, remaining, previous_count):
         return chatgpt_qa.choose(PROMPT, remaining, previous_count)
     if provider == "catalog":
         return remaining[0]["id"]
+    facts = {"remaining":remaining, "completed_count":previous_count}
+    valid_ids = [f["id"] for f in remaining]
+    schema = {"type":"object","properties":{"next":{"type":"string","enum":valid_ids}},
+                  "required":["next"],"additionalProperties":False}
+    key = model_json(provider, model, port, PROMPT, facts, schema, 96)["next"]
+    if key not in {f["id"] for f in remaining}:
+        raise InvalidSelection("모델이 남은 목록에 없는 기능을 선택했습니다.")
+    return key
+
+
+def model_json(provider, model, port, prompt, facts, schema, tokens):
+    if provider == "chatgpt":
+        return chatgpt_qa.infer(prompt, facts, schema)
     headers = {"Content-Type":"application/json"}
     if provider == "openai":
         token = os.environ.get("OPENAI_API_KEY")
@@ -105,14 +125,10 @@ def pick(provider, model, port, remaining, previous_count):
         endpoint = f"http://127.0.0.1:{int(port)}/v1/chat/completions"
     else:
         raise ValueError("모델 공급자를 확인하세요.")
-    facts = {"remaining":[{"id":f["id"],"name":f["name"]} for f in remaining], "completed_count":previous_count}
-    body = {"model":model, "messages":[{"role":"system","content":PROMPT},
-            {"role":"user","content":json.dumps(facts,ensure_ascii=False)}], "max_tokens":96,
-            "temperature":0, "response_format":{"type":"json_object"}}
-    valid_ids = [f["id"] for f in remaining]
-    body["response_format"] = {"type":"json_schema","json_schema":{"name":"feature_choice","strict":True,
-        "schema":{"type":"object","properties":{"next":{"type":"string","enum":valid_ids}},
-                  "required":["next"],"additionalProperties":False}}}
+    body = {"model":model,"messages":[{"role":"system","content":prompt},
+            {"role":"user","content":json.dumps(facts,ensure_ascii=False)}],"temperature":0,
+            "max_tokens":tokens,"response_format":{"type":"json_schema","json_schema":{
+                "name":"ui_result","strict":True,"schema":schema}}}
     def request_choice():
         req = Request(endpoint,data=json.dumps(body).encode(),headers=headers)
         with build_opener(ProxyHandler({}),NoRedirect()).open(req, timeout=90) as response:
@@ -124,10 +140,7 @@ def pick(provider, model, port, remaining, previous_count):
             raise
         body["response_format"] = {"type":"json_object"}
         answer = request_choice()
-    key = json.loads(answer["choices"][0]["message"]["content"])["next"]
-    if key not in {f["id"] for f in remaining}:
-        raise InvalidSelection("모델이 남은 목록에 없는 기능을 선택했습니다.")
-    return key
+    return json.loads(answer["choices"][0]["message"]["content"])
 
 
 def exchange(origin, path, method, accept):
@@ -169,6 +182,7 @@ class Gate:
         label=feature["id"]
         row={"id":f"{label}-{len(rows)+1:03d}","method":req.method,
              "path":path.partition("?")[0] if local else "(다른 출처)", "type":req.resource_type, "action":feature["action"]}
+        row["traffic"]=feature_inventory.traffic_kind(req.method,parts.path,req.resource_type,feature)
         rows.append(row)
         async with self.serial:
             denied = self.stop
@@ -209,6 +223,13 @@ class Gate:
                 await route.abort()
 
 
+async def settle(page, browser_error):
+    try:
+        await page.wait_for_load_state("networkidle", timeout=60000)
+    except browser_error:
+        pass
+
+
 async def exercise(c, provider, model, port, limit, progress):
     try:
         from playwright.async_api import async_playwright, Error as BrowserError
@@ -226,10 +247,15 @@ async def exercise(c, provider, model, port, limit, progress):
                 progress("다음 조회 기능 선택 중")
                 try:
                     for attempt in range(2):
-                        if provider != "catalog":
-                            calls += 1
                         try:
-                            key = await asyncio.to_thread(pick, provider, model, port, remaining, len(results))
+                            # Open the explicitly configured home first so selection has real UI evidence.
+                            if not results and any(f["id"]=="home" for f in remaining):
+                                key = "home"
+                            else:
+                                if provider != "catalog":
+                                    calls += 1
+                                options = feature_inventory.model_options(remaining, ui_inventory)
+                                key = await asyncio.to_thread(pick, provider, model, port, options, len(results))
                             break
                         except InvalidSelection:
                             if attempt:
@@ -260,7 +286,7 @@ async def exercise(c, provider, model, port, limit, progress):
                 progress(feature["name"]+" 실행 중")
                 rows=[]
                 result={"id":key,"name":feature["name"],"state":"미확인","rows":rows}
-                action = {"id":key, "action":"화면 열기"}
+                action = {"id":key, "action":"화면 열기", "business":set(feature.get("business", []))}
                 result["actions"] = []
                 results.append(result)
                 paths=set(c.get("resources",[]))|set(feature.get("requests",[]))|{feature["open"]}
@@ -274,21 +300,48 @@ async def exercise(c, provider, model, port, limit, progress):
                     if not response or not 200<=response.status<300:
                         raise ValueError("등록한 화면이 열리지 않았습니다.")
                     result["actions"].append("화면 열기")
+                    if feature.get("click"):
+                        await settle(page, BrowserError)
                     await feature_inventory.observe(page, ui_inventory, key, "화면 열기")
                     for step in feature.get("click",[]):
                         if gate.stop:
                             break
                         area = page.get_by_role(step["within"]) if step.get("within") else page
-                        control = area.get_by_role(step["role"], name=step["name"], exact=True)
+                        if "placeholder" in step:
+                            control = area.get_by_placeholder(step["placeholder"], exact=True)
+                        else:
+                            control = area.get_by_role(step["role"], name=step.get("name") or None, exact=True)
+                        if step.get("contains_text"):
+                            control = control.filter(has_text=step["contains_text"])
                         if step.get("optional") and not await control.is_visible():
                             continue
-                        action["action"] = step["name"] + " 클릭"
-                        await control.click()
+                        if step.get("product_link"):
+                            # Bind a single public product shown in the reviewed search result.
+                            href = await control.get_attribute("href")
+                            if not href or not re.fullmatch(r"/products/c[a-z0-9]{24}",href):
+                                raise ValueError("상품 링크가 검토된 상세 경로와 다릅니다.")
+                            paths.add(href)
+                        label = step.get("label") or step.get("name") or step.get("placeholder") or step.get("contains_text")
+                        kind = step.get("kind","click")
+                        action["action"] = label + {"fill":" 입력", "enter":" 검색 실행", "click":" 클릭"}[kind]
+                        if kind == "fill":
+                            await control.fill(step["value"])
+                        elif kind == "enter":
+                            await control.press("Enter")
+                        else:
+                            await control.click()
                         result["actions"].append(action["action"])
+                        if step.get("expect"):
+                            await page.get_by_text(step["expect"], exact=True).first.wait_for(state="visible", timeout=25000)
+                        await settle(page, BrowserError)
                         await feature_inventory.observe(page, ui_inventory, key, action["action"])
                     if not gate.stop:
                         if "expect_text" in feature:
-                            await page.get_by_text(feature["expect_text"],exact=True).first.wait_for(state="visible")
+                            await page.get_by_text(feature["expect_text"],exact=True).first.wait_for(state="visible", timeout=30000)
+                        if "expect_hidden" in feature:
+                            await page.get_by_text(feature["expect_hidden"], exact=True).first.wait_for(state="hidden")
+                        if "expect_heading" in feature:
+                            await page.get_by_role("heading", name=feature["expect_heading"], exact=True).first.wait_for(state="visible", timeout=30000)
                         if "expect_title" in feature:
                             await page.wait_for_function("(t) => document.title.toLowerCase().includes(t.toLowerCase())",
                                                          arg=feature["expect_title"], timeout=15000)
@@ -313,7 +366,10 @@ async def exercise(c, provider, model, port, limit, progress):
             if browser is not None:
                 await browser.close()
     metadata = {"reasoning_effort": chatgpt_qa.EFFORT, "auth": "ChatGPT 구독"} if provider == "chatgpt" else {}
-    return {**metadata, "inventory":feature_inventory.reconcile(c, results, ui_inventory), "name":c.get("name", c["origin"]), "provider":provider,"model":model if provider!="catalog" else "등록 순서","calls":calls,
+    inventory = feature_inventory.reconcile(c, results, ui_inventory)
+    if not gate.stop and provider != "catalog" and inventory["unmatched"]:
+        await asyncio.to_thread(feature_inventory.group_controls, inventory, provider, model, port, model_json)
+    return {**metadata, "inventory":inventory, "name":c.get("name", c["origin"]), "provider":provider,"model":model if provider!="catalog" else "등록 순서","calls":calls,
             "stop":gate.stop,"sent":gate.sent,"features":results,"origin":c["origin"]}
 
 

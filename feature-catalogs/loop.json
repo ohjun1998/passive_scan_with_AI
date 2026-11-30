@@ -19,13 +19,150 @@
       "requests": [
         "/api/auth/me",
         "/api/community/vuln/posts"
+      ],
+      "labels": [
+        "LOOP"
       ]
     },
     {
       "id": "public-posts",
       "name": "공개 게시글 목록 보기",
       "open": "/api/community/vuln/posts",
-      "expect_url": "/api/community/vuln/posts"
+      "expect_url": "/api/community/vuln/posts",
+      "labels": [
+        "전체 글"
+      ]
+    },
+    {
+      "id": "filter-board",
+      "name": "보안 게시판으로 필터링",
+      "open": "/",
+      "expect_text": "보안 게시판 운영 원칙",
+      "expect_hidden": "처음 오신 분들을 위한 커뮤니티 안내",
+      "click": [
+        {
+          "role": "button",
+          "name": "보안 게시판"
+        }
+      ],
+      "requests": [
+        "/api/auth/me",
+        "/api/community/vuln/posts"
+      ],
+      "business": [
+        "/api/community/vuln/posts"
+      ],
+      "labels": [
+        "보안 게시판"
+      ]
+    },
+    {
+      "id": "search-posts",
+      "name": "공개 게시글 제목 검색",
+      "open": "/",
+      "expect_text": "처음 오신 분들을 위한 커뮤니티 안내",
+      "expect_hidden": "보안 게시판 운영 원칙",
+      "click": [
+        {
+          "kind": "fill",
+          "role": "textbox",
+          "placeholder": "게시글 검색",
+          "value": "커뮤니티",
+          "label": "게시글 검색어"
+        },
+        {
+          "role": "button",
+          "name": "검색"
+        }
+      ],
+      "labels": [
+        "게시글 검색",
+        "검색"
+      ],
+      "requests": [
+        "/api/auth/me",
+        "/api/community/vuln/posts",
+        "/api/community/vuln/search?q=%EC%BB%A4%EB%AE%A4%EB%8B%88%ED%8B%B0"
+      ],
+      "business": [
+        "/api/community/vuln/search"
+      ]
+    }
+  ],
+  "source": "https://github.com/ohjun1998/burp-workbench-kr/blob/1f3534e55d4dd99536b8e5e9a80b4e88e3863ab9/project/burp-development-workspace/community-security-lab/dist/ROOT.war",
+  "reference": [
+    {
+      "id": "home",
+      "name": "커뮤니티 홈 열기",
+      "state": "미실행",
+      "labels": [
+        "LOOP"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "public-posts",
+      "name": "공개 게시글 목록 보기",
+      "state": "미실행",
+      "labels": [
+        "전체 글"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "filter-board",
+      "name": "보안 게시판으로 필터링",
+      "state": "미실행",
+      "labels": [
+        "보안 게시판"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "write",
+      "name": "게시글 작성",
+      "state": "상태 변경 제외",
+      "labels": [
+        "글쓰기"
+      ],
+      "basis": "게시글 생성 기능"
+    },
+    {
+      "id": "mail",
+      "name": "쪽지함 열람",
+      "state": "로그인 필요",
+      "labels": [
+        "쪽지함"
+      ],
+      "basis": "회원 전용 쪽지함"
+    },
+    {
+      "id": "profile",
+      "name": "내 프로필 열람",
+      "state": "로그인 필요",
+      "labels": [
+        "내 프로필"
+      ],
+      "basis": "개인 프로필은 인증 필요"
+    },
+    {
+      "id": "signup",
+      "name": "회원가입 제출",
+      "state": "상태 변경 제외",
+      "labels": [
+        "회원가입"
+      ],
+      "basis": "신규 계정 생성"
+    },
+    {
+      "id": "search-posts",
+      "name": "공개 게시글 제목 검색",
+      "state": "미실행",
+      "labels": [
+        "게시글 검색",
+        "검색"
+      ],
+      "basis": "공개 메뉴와 화면 요소 대조"
     }
   ]
 }

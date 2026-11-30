@@ -23,7 +23,66 @@
         "/VulnerableApp/allEndPointJson",
         "/VulnerableApp/templates/AuthenticationVulnerability/LEVEL_1/Auth.html"
       ],
-      "expect_text": "About Us"
+      "expect_text": "About Us",
+      "labels": [
+        "Home"
+      ]
+    },
+    {
+      "id": "about",
+      "name": "앱 소개 열기",
+      "open": "/VulnerableApp/",
+      "expect_text": "How can Vulnerability Scanning Tools use VulnerableApp?",
+      "click": [
+        {
+          "role": "link",
+          "name": "About Us"
+        }
+      ],
+      "labels": [
+        "About Us"
+      ]
+    }
+  ],
+  "source": "https://github.com/SasanLabs/VulnerableApp/blob/668ab14704b63d286bc73f5ec302885a5f192c2e/src/main/resources/static/index.html",
+  "reference": [
+    {
+      "id": "home",
+      "name": "연습 항목 안내 열기",
+      "state": "미실행",
+      "labels": [
+        "Home"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "about",
+      "name": "앱 소개 열기",
+      "state": "미실행",
+      "labels": [
+        "About Us"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "challenge",
+      "name": "연습 모드 선택",
+      "state": "영향 미확인",
+      "labels": [
+        "Challenge",
+        "Learn Security"
+      ],
+      "basis": "교육 모드 전환 및 후속 동작 영향 미확인"
+    },
+    {
+      "id": "scanner",
+      "name": "스캐너 실습 실행",
+      "state": "영향 미확인",
+      "labels": [
+        "Test Scanner",
+        "Scanner"
+      ],
+      "basis": "일반 조회에 포함되지 않는 실습"
     }
   ]
 }

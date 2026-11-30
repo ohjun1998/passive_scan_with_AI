@@ -1,5 +1,5 @@
 import asyncio, subprocess, sys
-ports={"juice":(24800,3000),"dvbank":(24807,80),"vulnbank":(24804,5000),"benchmark":(24801,8080),"loop":(24808,8080),"oops":(24802,3000),"vulnerableapp":(24803,9090)}
+ports={"juice":(24800,3000),"dvbank":(24807,80),"vulnbank":(24804,5000),"benchmark":(24801,8080),"loop":(24808,8080),"oops":(3000,3000),"vulnerableapp":(24803,9090)}
 async def serve(key):
     port, internal=ports[key]
     ip=subprocess.check_output(["docker","inspect","-f",'{{(index .NetworkSettings.Networks "passive-lab").IPAddress}}',"site"],text=True).strip()
