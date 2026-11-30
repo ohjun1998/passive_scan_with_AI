@@ -64,5 +64,6 @@
       ],
       "basis": "정적 안내와 구분되는 실습 실행"
     }
-  ]
+  ],
+  "baseline": "benchmark"
 }
