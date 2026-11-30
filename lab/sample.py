@@ -9,7 +9,7 @@ from playwright.async_api import async_playwright
 APP = {
     "juice": (3000, 24800, "http", "/"), "vulnbank": (5000, 24804, "http", "/"),
     "dvbank": (80, 24807, "http", "/"), "oops": (3000, 24802, "http", "/"),
-    "benchmark": (8443, 24801, "https", "/benchmark/"), "vulnerableapp": (9090, 24803, "http", "/VulnerableApp/"),
+    "benchmark": (8080, 24801, "http", "/benchmark/"), "vulnerableapp": (9090, 24803, "http", "/VulnerableApp/"),
     "loop": (8080, 24808, "http", "/"),
 }
 def clean(url):

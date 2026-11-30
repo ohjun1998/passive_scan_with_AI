@@ -57,7 +57,22 @@ EOF
   docker exec backend python -c "import socket; socket.create_connection(('127.0.0.1', 5000),5).close()"
   ;;
 benchmark)
-  run_app owasp/benchmark
+  fetch_src OWASP-Benchmark/BenchmarkJava bc5ffeb09fb18ab039806d84ca1f718c2e332c54
+  (cd source && JAVA_HOME="$JAVA_HOME_17_X64" PATH="$JAVA_HOME_17_X64/bin:$PATH" mvn -B -ntp -DskipTests -Dspotless.skip=true package > "$RUNNER_TEMP/benchmark-build.log" 2>&1) || { tail -65 "$RUNNER_TEMP/benchmark-build.log"; exit 1; }
+  mkdir -p bench/db
+  cp -r source/target/benchmark bench/app
+  curl -fsSL https://raw.githubusercontent.com/ohjun1998/burp-workbench-kr/1f3534e55d4dd99536b8e5e9a80b4e88e3863ab9/audit/simple-retest/java-sites/benchmark-entrypoint.sh -o bench/start.sh
+  python - <<'XML'
+import xml.etree.ElementTree as E
+tree=E.parse("source/src/config/local/server.xml")
+tree.getroot().set("port","-1")
+node=tree.getroot().find("./Service/Connector")
+node.attrib.clear()
+node.attrib.update(address="0.0.0.0",port="8080",protocol="HTTP/1.1",connectionTimeout="20000")
+tree.write("bench/server.xml",encoding="utf-8",xml_declaration=True)
+XML
+  hsql=$(ls "$PWD"/bench/app/WEB-INF/lib/hsqldb-*.jar | head -1)
+  run_app -w /runtime -v "$PWD/bench:/runtime" -v "$PWD/bench/app:/app" -v "$PWD/bench/app:/usr/local/tomcat/webapps/benchmark" -v "$PWD/bench/server.xml:/usr/local/tomcat/conf/server.xml:ro" -v "$hsql:/usr/local/tomcat/lib/$(basename "$hsql"):ro" tomcat@sha256:baafc39d5598aac501d7b5e0d25ea0db46c1736fe598b2232e76c3de4ddbacac /bin/bash /runtime/start.sh
   ;;
 vulnerableapp)
   if docker pull sasanlabs/owasp-vulnerableapp:2.1.0; then
