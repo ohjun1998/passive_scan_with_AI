@@ -64,7 +64,7 @@ class BrowserRunTests(unittest.TestCase):
                 with ZipFile(archive, "w") as bundle:
                     bundle.writestr("passive_recon_report_20261130_2100.xlsx", workbook.getvalue())
                     bundle.writestr("screenshot_report/images/sample.png", base64.b64decode(
-                        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a12kAAAAASUVORK5CYII="))
+                        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMoX6UEAALfAUT+fLylAAAAAElFTkSuQmCC"))
                 page.locator("#fileTab").click()
                 page.locator("#file").set_input_files({"name":"결과.zip","mimeType":"application/zip",
                                                        "buffer":archive.getvalue()})
@@ -77,7 +77,7 @@ class BrowserRunTests(unittest.TestCase):
                 report.locator("#openMenu").click()
                 report.locator('#navigation [data-view="gallery"]').click()
                 expect(report.locator(".gallery-card img")).to_be_visible()
-                report.wait_for_function("document.querySelector('.gallery-card img')?.naturalWidth === 1")
+                expect(report.locator(".gallery-card img")).to_have_js_property("naturalWidth", 1)
                 browser.close()
             finally:
                 server.shutdown()
