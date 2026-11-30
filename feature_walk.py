@@ -9,7 +9,9 @@ import os
 from pathlib import Path
 import re
 import shutil
+import sys
 import time
+from urllib.error import HTTPError, URLError
 from urllib.parse import unquote, urlsplit
 from urllib.request import build_opener, ProxyHandler, Request
 from uuid import uuid4
@@ -72,6 +74,8 @@ def catalog(path):
         if not isinstance(steps,list) or len(steps)>8:
             raise ValueError("기능별 클릭은 최대 8단계입니다.")
         for step in steps:
+            if step.get("within") not in (None, "navigation", "dialog", "main") or type(step.get("optional", False)) is not bool:
+                raise ValueError("클릭할 화면 영역 또는 선택 단계를 확인하세요.")
             if step.get("role") not in ("link","button","tab","menuitem") or not isinstance(step.get("name"),str) or not 1<=len(step["name"])<=100:
                 raise ValueError("클릭할 요소의 역할과 표시 이름이 필요합니다.")
         if not any(isinstance(f.get(k),str) and f[k].strip() for k in ("expect_title","expect_text","expect_url")):
@@ -79,7 +83,11 @@ def catalog(path):
     return c
 
 
-def pick(provider, model, port, remaining, history):
+class InvalidSelection(ValueError):
+    pass
+
+
+def pick(provider, model, port, remaining, previous_count):
     if provider == "catalog":
         return remaining[0]["id"]
     headers = {"Content-Type":"application/json"}
@@ -93,16 +101,28 @@ def pick(provider, model, port, remaining, history):
         endpoint = f"http://127.0.0.1:{int(port)}/v1/chat/completions"
     else:
         raise ValueError("모델 공급자를 확인하세요.")
-    facts = {"remaining":[{"id":f["id"],"name":f["name"]} for f in remaining], "completed":history}
+    facts = {"remaining":[{"id":f["id"],"name":f["name"]} for f in remaining], "completed_count":previous_count}
     body = {"model":model, "messages":[{"role":"system","content":PROMPT},
             {"role":"user","content":json.dumps(facts,ensure_ascii=False)}], "max_tokens":96,
             "temperature":0, "response_format":{"type":"json_object"}}
-    req = Request(endpoint,data=json.dumps(body).encode(),headers=headers)
-    with build_opener(ProxyHandler({}),NoRedirect()).open(req, timeout=90) as response:
-        answer = json.loads(response.read(32769))
+    valid_ids = [f["id"] for f in remaining]
+    body["response_format"] = {"type":"json_schema","json_schema":{"name":"feature_choice","strict":True,
+        "schema":{"type":"object","properties":{"next":{"type":"string","enum":valid_ids}},
+                  "required":["next"],"additionalProperties":False}}}
+    def request_choice():
+        req = Request(endpoint,data=json.dumps(body).encode(),headers=headers)
+        with build_opener(ProxyHandler({}),NoRedirect()).open(req, timeout=90) as response:
+            return json.loads(response.read(32769))
+    try:
+        answer = request_choice()
+    except HTTPError as error:
+        if provider != "local" or error.code not in (400, 422):
+            raise
+        body["response_format"] = {"type":"json_object"}
+        answer = request_choice()
     key = json.loads(answer["choices"][0]["message"]["content"])["next"]
     if key not in {f["id"] for f in remaining}:
-        raise ValueError("모델이 등록되지 않은 기능을 선택했습니다.")
+        raise InvalidSelection("모델이 남은 목록에 없는 기능을 선택했습니다.")
     return key
 
 
@@ -186,25 +206,47 @@ class Gate:
 
 
 async def exercise(c, provider, model, port, limit, progress):
-    from playwright.async_api import async_playwright, Error as BrowserError
+    try:
+        from playwright.async_api import async_playwright, Error as BrowserError
+    except ImportError:
+        raise RuntimeError("기능 실사용에는 requirements-web.txt 설치가 필요합니다.") from None
     gate=Gate(c["origin"],limit,c.get("static_roots", ()))
     remaining=c["features"].copy()
     results=[]
     calls=0
     async with async_playwright() as pw:
-        browser=await pw.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"),
+        chrome = shutil.which("google-chrome") or shutil.which("chromium")
+        if not chrome and not Path(pw.chromium.executable_path).exists():
+            progress("첫 실행용 Chromium 설치 중")
+            installer=await asyncio.create_subprocess_exec(sys.executable,"-m","playwright","install","chromium")
+            if await installer.wait():
+                raise RuntimeError("Chromium 설치 실패. 설치 로그를 확인하세요.")
+        browser=await pw.chromium.launch(executable_path=chrome or pw.chromium.executable_path,
             args=["--proxy-server=http://127.0.0.1:9","--proxy-bypass-list=<-loopback>","--disable-quic",
                   "--force-webrtc-ip-handling-policy=disable_non_proxied_udp","--disable-background-networking"])
         try:
             while remaining and not gate.stop:
                 progress("다음 조회 기능 선택 중")
-                if provider!="catalog":
-                    calls+=1
                 try:
-                    key=await asyncio.to_thread(pick,provider,model,port,remaining,
-                                            [{"id":r["id"],"result":r["state"]} for r in results])
+                    for attempt in range(2):
+                        if provider != "catalog":
+                            calls += 1
+                        try:
+                            key = await asyncio.to_thread(pick, provider, model, port, remaining, len(results))
+                            break
+                        except InvalidSelection:
+                            if attempt:
+                                raise
                 except (OSError,ValueError,KeyError,IndexError,TypeError,http.client.HTTPException) as exc:
-                    gate.stop="모델 선택 실패 · "+type(exc).__name__
+                    if isinstance(exc, HTTPError):
+                        reason = f"HTTP {exc.code}"
+                    elif isinstance(exc, (URLError, ConnectionError)):
+                        reason = "모델 서버 연결 실패"
+                    elif isinstance(exc, InvalidSelection) or (provider == "openai" and not os.getenv("OPENAI_API_KEY")):
+                        reason = str(exc)
+                    else:
+                        reason = type(exc).__name__
+                    gate.stop = "모델 선택 실패 · " + reason
                     break
                 feature=next(f for f in remaining if f["id"]==key)
                 remaining.remove(feature)
@@ -225,12 +267,17 @@ async def exercise(c, provider, model, port, limit, progress):
                     for step in feature.get("click",[]):
                         if gate.stop:
                             break
-                        await page.get_by_role(step["role"],name=step["name"],exact=True).click()
+                        area = page.get_by_role(step["within"]) if step.get("within") else page
+                        control = area.get_by_role(step["role"], name=step["name"], exact=True)
+                        if step.get("optional") and not await control.is_visible():
+                            continue
+                        await control.click()
                     if not gate.stop:
                         if "expect_text" in feature:
                             await page.get_by_text(feature["expect_text"],exact=True).first.wait_for(state="visible")
-                        if "expect_title" in feature and feature["expect_title"].casefold() not in (await page.title()).casefold():
-                            raise ValueError("화면 제목 불일치")
+                        if "expect_title" in feature:
+                            await page.wait_for_function("(t) => document.title.toLowerCase().includes(t.toLowerCase())",
+                                                         arg=feature["expect_title"], timeout=15000)
                         if "expect_url" in feature and page.url!=c["origin"]+feature["expect_url"]:
                             raise ValueError("화면 주소 불일치")
                         try:
@@ -249,7 +296,7 @@ async def exercise(c, provider, model, port, limit, progress):
             results.extend({"id":f["id"],"name":f["name"],"state":"미실행","rows":[]} for f in remaining)
         finally:
             await browser.close()
-    return {"provider":provider,"model":model if provider!="catalog" else "등록 순서","calls":calls,
+    return {"name":c.get("name", c["origin"]), "provider":provider,"model":model if provider!="catalog" else "등록 순서","calls":calls,
             "stop":gate.stop,"sent":gate.sent,"features":results,"origin":c["origin"]}
 
 

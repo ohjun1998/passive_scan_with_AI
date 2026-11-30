@@ -19,7 +19,11 @@
       "id": "home",
       "name": "연습 항목 안내 열기",
       "open": "/VulnerableApp/",
-      "expect_title": "Vulnerable App"
+      "requests": [
+        "/VulnerableApp/allEndPointJson",
+        "/VulnerableApp/templates/AuthenticationVulnerability/LEVEL_1/Auth.html"
+      ],
+      "expect_text": "About Us"
     }
   ]
 }

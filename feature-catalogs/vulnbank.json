@@ -22,8 +22,15 @@
       "open": "/",
       "click": [
         {
+          "role": "button",
+          "name": "Remind me later",
+          "within": "dialog",
+          "optional": true
+        },
+        {
           "role": "link",
-          "name": "Features"
+          "name": "Features",
+          "within": "navigation"
         }
       ],
       "expect_url": "/#features"
