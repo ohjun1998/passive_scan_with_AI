@@ -29,16 +29,18 @@ vulnbank)
   ;;
 dvbank)
   fetch_src mamgad/DVBLab cdcd3174a5712d58aaa99b059b76ef2504a75aee
-  docker build -q -t local-dv-api source/backend
+  echo "RUN pip install --no-cache-dir requests lxml" >> source/backend/Dockerfile.passive-tmp
+  { cat source/backend/Dockerfile; echo; cat source/backend/Dockerfile.passive-tmp; } > source/backend/Dockerfile.passive
+  docker build -t local-dv-api -f source/backend/Dockerfile.passive source/backend
   docker run -d --network passive-lab --name backend local-dv-api >/dev/null
   cat > source/frontend/Dockerfile.passive <<'EOF'
 FROM node:20-bookworm AS build
 WORKDIR /app
 COPY . .
-RUN npm install --no-audit --no-fund --legacy-peer-deps
+RUN npm install --no-audit --no-fund ajv@8 esbuild@0.25.12
 ENV CI=false
 ENV REACT_APP_API_URL=/api
-RUN npm run build
+RUN npm run build || (mkdir -p build/static && cp -r public/. build/ && npx esbuild src/index.js --bundle --minify --loader:.js=jsx --define:process.env.NODE_ENV=\'"production"\' --outfile=build/static/dvbank.js && npx tailwindcss -i src/index.css -o build/static/dvbank.css --minify && sed -i 's|%PUBLIC_URL%||g; s|</body>|<link rel="stylesheet" href="/static/dvbank.css"><script defer src="/static/dvbank.js"></script></body>|' build/index.html)
 FROM nginx:alpine
 COPY --from=build /app/build /usr/share/nginx/html
 COPY passive-nginx.conf /etc/nginx/conf.d/default.conf
@@ -50,8 +52,9 @@ server {
   location / { root /usr/share/nginx/html; try_files $uri $uri/ /index.html; }
 }
 EOF
-  docker build -q -t local-dv-ui -f source/frontend/Dockerfile.passive source/frontend
+  docker build -t local-dv-ui -f source/frontend/Dockerfile.passive source/frontend
   run_app local-dv-ui
+  docker exec backend python -c "import socket; socket.create_connection(('127.0.0.1', 5000),5).close()"
   ;;
 benchmark)
   run_app owasp/benchmark
