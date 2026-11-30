@@ -47,13 +47,182 @@
         "/rest/admin/application-version",
         "/rest/admin/application-configuration",
         "/api/Quantitys/"
+      ],
+      "labels": [
+        "Back to homepage"
       ]
     },
     {
       "id": "language-list",
       "name": "지원 언어 목록 보기",
       "open": "/rest/languages",
-      "expect_url": "/rest/languages"
+      "expect_url": "/rest/languages",
+      "labels": []
+    },
+    {
+      "id": "search",
+      "name": "상품명 검색",
+      "open": "/",
+      "expect_text": "Apple Juice (1000ml)",
+      "expect_hidden": "Banana Juice (1000ml)",
+      "click": [
+        {
+          "role": "button",
+          "name": "Close Welcome Banner",
+          "optional": true
+        },
+        {
+          "role": "button",
+          "name": "Open search"
+        },
+        {
+          "kind": "fill",
+          "role": "textbox",
+          "unique_role": true,
+          "label": "상품 검색어",
+          "value": "Apple"
+        },
+        {
+          "kind": "enter",
+          "role": "textbox",
+          "unique_role": true,
+          "label": "Apple",
+          "expect": "Apple Juice (1000ml)"
+        }
+      ],
+      "requests": [
+        "/rest/products/search?q=",
+        "/rest/products/search",
+        "/rest/languages",
+        "/assets/i18n/en.json",
+        "/rest/admin/application-version",
+        "/rest/admin/application-configuration",
+        "/api/Quantitys/"
+      ],
+      "business": [
+        "/rest/products/search"
+      ],
+      "labels": [
+        "Open search"
+      ]
+    },
+    {
+      "id": "details",
+      "name": "검색 결과에서 사과 주스 상세 열기",
+      "open": "/",
+      "expect_heading": "Apple Juice (1000ml)",
+      "click": [
+        {
+          "role": "button",
+          "name": "Close Welcome Banner",
+          "optional": true
+        },
+        {
+          "role": "button",
+          "name": "Open search"
+        },
+        {
+          "kind": "fill",
+          "role": "textbox",
+          "unique_role": true,
+          "label": "상품 검색어",
+          "value": "Apple"
+        },
+        {
+          "kind": "enter",
+          "role": "textbox",
+          "unique_role": true,
+          "label": "Apple",
+          "expect": "Apple Juice (1000ml)"
+        },
+        {
+          "role": "button",
+          "name": "Click for more information about the product",
+          "exact_descendant": "Apple Juice (1000ml)"
+        }
+      ],
+      "requests": [
+        "/rest/products/search?q=",
+        "/rest/products/search",
+        "/rest/languages",
+        "/assets/i18n/en.json",
+        "/rest/admin/application-version",
+        "/rest/admin/application-configuration",
+        "/api/Quantitys/",
+        "/rest/products/1/reviews"
+      ],
+      "business": [
+        "/rest/products/search",
+        "/rest/products/1/reviews"
+      ],
+      "labels": [
+        "Click for more information about the product"
+      ]
+    }
+  ],
+  "source": "https://github.com/juice-shop/juice-shop/blob/v20.3.0/frontend/src/app",
+  "reference": [
+    {
+      "id": "home",
+      "name": "상품 카탈로그 열기",
+      "state": "미실행",
+      "labels": [
+        "Back to homepage"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "language-list",
+      "name": "지원 언어 목록 보기",
+      "state": "미실행",
+      "labels": [],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "search",
+      "name": "상품명 검색",
+      "state": "미실행",
+      "labels": [
+        "Open search"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "details",
+      "name": "검색 결과에서 사과 주스 상세 열기",
+      "state": "미실행",
+      "labels": [
+        "Click for more information about the product"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "basket",
+      "name": "장바구니 상품 담기",
+      "state": "상태 변경 제외",
+      "labels": [
+        "Add to Basket",
+        "Add to cart"
+      ],
+      "basis": "사용자 장바구니 변경"
+    },
+    {
+      "id": "write-review",
+      "name": "상품 리뷰 작성",
+      "state": "상태 변경 제외",
+      "labels": [
+        "Send the review"
+      ],
+      "basis": "상품 리뷰 생성"
+    },
+    {
+      "id": "order",
+      "name": "주문 내역",
+      "state": "로그인 필요",
+      "labels": [
+        "Go to order history"
+      ],
+      "basis": "계정 전용 주문 기록"
     }
   ]
 }

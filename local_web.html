@@ -23,7 +23,7 @@ select{font:inherit;background:var(--surface);color:inherit;padding:10px 12px;bo
 <label class="field">실행할 앱<select id="featureCatalog"><option value="">앱 선택</option></select></label>
 <label class="field">기능 선택 방식<select id="featureProvider"><option value="chatgpt" selected>ChatGPT 구독 · GPT-6.2 Sol (ultra)</option><option value="local">로컬 AI</option><option value="openai">OpenAI GPT</option><option value="catalog">등록 순서</option></select></label>
 <label class="field" id="featurePortField" hidden>로컬 AI 포트<input id="featurePort" type="number" min="1" max="65535" value="8731"></label>
-<p class="help" id="featureHint">이 PC의 Codex 로그인으로 GPT-6.2 Sol을 ultra 강도로 호출합니다.</p></div>
+<p class="help" id="featureHint">GPT-6.2 Sol ultra에 기능 ID와 화면 요소의 표시 이름·역할을 보내 조회 순서와 추가 후보를 정리합니다.</p></div>
 <div id="fileArea" hidden><div class="drop" id="drop"><span class="file-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6"/></svg></span><span class="filename" id="filename">파일을 여기에 놓으세요</span><small id="filesize">HAR · 결과 ZIP · HTML · XLSX</small><button class="select-file" type="button" id="pick">파일 선택</button><input id="file" type="file" accept=".har,.zip,.html,.xlsx" hidden></div>
 <label class="field" id="pwField" hidden>ZIP 암호 <input type="password" id="password" autocomplete="off" placeholder="암호가 있는 ZIP만 입력"></label></div>
 <label class="field" id="folderArea" hidden>이 PC의 결과 폴더 경로<input id="folder" type="text" spellcheck="false" placeholder="저장된 결과 폴더의 전체 경로"><span class="help">보고서 폴더 또는 targets.txt와 results 폴더가 있는 작업 경로를 입력하세요.</span></label>
@@ -101,7 +101,7 @@ $('runner').onchange=()=>{$('domainHint').textContent=$('runner').value==='actio
   '이 PC에서 공개 인증서 기록과 루트 URL의 Wayback 스냅샷을 조회합니다.';};
 $('featureTab').onclick=()=>chooseMode('feature');$('featureCatalog').onchange=updateButton;
 $('featureProvider').onchange=()=>{$('featurePortField').hidden=$('featureProvider').value!=='local';
-  $('featureHint').textContent=$('featureProvider').value==='chatgpt'?'이 PC의 Codex 로그인으로 GPT-6.2 Sol을 ultra 강도로 호출합니다.':$('featureProvider').value==='openai'?'OpenAI에 남은 기능의 이름·ID와 완료 건수를 보냅니다. 서버의 OPENAI_API_KEY를 사용합니다.':'실행 중인 앱에서 조회 기능을 사용하고 요청·응답을 기능별로 묶습니다.';};
+  $('featureHint').textContent=$('featureProvider').value==='chatgpt'?'GPT-6.2 Sol ultra에 기능 ID와 화면 요소의 표시 이름·역할을 보내 조회 순서와 추가 후보를 정리합니다.':$('featureProvider').value==='openai'?'OpenAI에 기능 ID, 화면에서 관찰한 표시 이름·역할과 완료 건수를 보냅니다. 서버의 OPENAI_API_KEY를 사용합니다.':'실행 중인 앱에서 조회 기능을 사용하고 요청·응답을 기능별로 묶습니다.';};
 $('domainTab').onclick=()=>chooseMode('domain');$('domain').oninput=updateButton;
 $('fileTab').onclick=()=>chooseMode('file');$('folderTab').onclick=()=>chooseMode('folder');
 $('folder').oninput=updateButton;$('pick').onclick=()=>$('file').click();$('file').onchange=()=>{choose($('file').files[0]);$('file').value='';};

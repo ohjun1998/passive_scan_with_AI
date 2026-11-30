@@ -17,5 +17,53 @@
       "expect_title": "DVBank Lab",
       "expect_text": "VulnerableBank Login"
     }
+  ],
+  "source": "https://github.com/mamgad/DVBLab/blob/cdcd3174a5712d58aaa99b059b76ef2504a75aee/frontend/src/App.js",
+  "reference": [
+    {
+      "id": "home",
+      "name": "로그인 양식 보기",
+      "state": "미실행",
+      "labels": [],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "transactions",
+      "name": "거래 내역",
+      "state": "로그인 필요",
+      "labels": [],
+      "basis": "인증 후 TransactionList 컴포넌트 표시"
+    },
+    {
+      "id": "transfer",
+      "name": "계좌 이체",
+      "state": "상태 변경 제외",
+      "labels": [],
+      "basis": "인증 후 이체 양식으로 거래 생성"
+    },
+    {
+      "id": "avatar",
+      "name": "프로필 사진 변경",
+      "state": "상태 변경 제외",
+      "labels": [],
+      "basis": "AvatarUpload 컴포넌트에서 계정 정보 변경"
+    },
+    {
+      "id": "password",
+      "name": "비밀번호 변경",
+      "state": "상태 변경 제외",
+      "labels": [],
+      "basis": "PasswordUpdate 컴포넌트에서 인증 정보 변경"
+    },
+    {
+      "id": "login",
+      "name": "로그인 제출",
+      "state": "상태 변경 제외",
+      "labels": [
+        "Login",
+        "Sign In"
+      ],
+      "basis": "인증 세션 생성"
+    }
   ]
 }

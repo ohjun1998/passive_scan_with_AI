@@ -208,7 +208,7 @@ td,th{padding:11px 12px}
 .gallery-card img{display:block;width:100%;height:165px;object-fit:contain;background:var(--bg)}
 .detail-line>span:last-child{overflow-wrap:anywhere;min-width:0;text-align:right}.handoff{padding:12px 18px;border-top:1px solid var(--line)}.handoff textarea{width:100%;background:var(--panel-solid);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px}.summary-select{margin:12px 0}.detail-url img{width:100%;height:auto}.dashboard-grid{align-items:stretch}
 .feature-site,.feature-review{margin:16px 0}.feature-site p,.feature-group small{color:var(--muted);overflow-wrap:anywhere}.feature-group{padding:10px 0;border-top:1px solid var(--line)}.feature-group summary{cursor:pointer;overflow-wrap:anywhere}.feature-group small{margin-inline-start:12px}.exchange{margin:8px 0 0 12px;padding:8px;border:1px solid var(--line);border-radius:8px}.exchange pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}.exchange h5{margin:10px 0 2px}.exchange p{margin:6px 0}
-</style>
+.coverage-state,.action-evidence{margin:12px 0;border-top:1px solid var(--line);padding-top:8px}.coverage-state summary{cursor:pointer}.coverage-item{margin:12px}.coverage-state li,.action-evidence{overflow-wrap:anywhere}.action-evidence h4{margin:10px 0 2px}</style>
 </head>
 <body>
 <div id="overlay" class="overlay" ></div>
@@ -342,9 +342,65 @@ function exchangeDetail(row) {
   const outcome=received?'HTTP '+row.status:row.state==='blocked'?'전송 전 차단':'전송 오류';
   const request=received?'<pre>'+httpHeaders(row.request_headers)+'</pre>':'';
   const response=received?'<h5>응답</h5><pre>'+httpHeaders(row.headers)+'</pre><p>'+escape(row.bytes)+' 바이트 · '+escape(row.ms)+' ms</p><p class="mono">SHA-256 '+escape(row.sha256)+'</p>':'<p>수신한 응답 없음</p>';
-  return '<details class="exchange"><summary>'+badge(outcome)+' <code>'+escape(row.method)+' '+escape(row.path)+'</code></summary>'+
+  return '<details class="exchange"><summary>'+badge(outcome)+(row.traffic?' '+badge(row.traffic):'')+' <code>'+escape(row.method)+' '+escape(row.path)+'</code></summary>'+
     '<p>'+escape(row.id)+' · '+escape(row.type)+(row.action?' · '+escape(row.action):'')+'</p>'+request+response+(row.note?'<p>'+escape(row.note)+'</p>':'')+'</details>';
 }
+function coveragePanel(sites) {
+  const measured=sites.filter(s=>s.inventory);
+  if(!measured.length) return '';
+  const entries=measured.flatMap(s=>s.inventory.items.map(e=>({site:s,entry:e})));
+  const states=['실행 확인','확인 실패','상태 변경 제외','로그인 필요','영향 미확인','미실행'];
+  const bins=states.map(state=>{
+    const group=entries.filter(x=>x.entry.state===state);
+    return '<details class="coverage-state"><summary>'+escape(state)+' <b>'+group.length+'</b></summary>'+
+      group.map(({site,entry})=>'<div class="coverage-item"><b>'+escape(site.name)+' · '+escape(entry.name)+'</b><p>'+
+      escape(entry.basis)+'</p>'+(site.features.some(f=>f.id===entry.id)?
+        '<button class="link-btn" data-journey-id="'+escape(entry.id)+'" data-journey-site="'+sites.indexOf(site)+'">동작과 통신 열기</button>':'')+'</div>').join('')+
+      (!group.length?'<p>해당 항목 없음</p>':'')+'</details>';
+  }).join('');
+  return '<article class="panel panel-pad feature-review"><h3>기능 점검 범위</h3><p>대조 목록 '+entries.length+'개 기능. 실제 화면에서 얻은 버튼과 링크는 앱별로 표시합니다. 같은 기능에 여러 요소가 대응할 수 있습니다.</p>'+bins+'</article>';
+}
+function siteSummary(sites) {
+  if(sites.length<2 || !sites.every(s=>s.inventory)) return '';
+  const headings=['앱','확인 / 시도','표시 요소','추가 분류 대상','응답','전송 전 차단'];
+  const lines=sites.map(site=>{
+    const rows=site.features.flatMap(f=>f.rows);
+    const values=[site.name,site.features.filter(f=>f.state==='화면 확인').length+' / '+site.features.length,
+      site.inventory.visible_controls,site.inventory.unmatched.length,rows.filter(r=>r.state==='response').length,
+      rows.filter(r=>r.state==='blocked').length];
+    return '<tr>'+values.map(v=>'<td>'+escape(v)+'</td>').join('')+'</tr>';
+  });
+  return '<article class="panel table-panel feature-review"><div class="panel-head"><h3>사이트별 실측</h3></div>'+
+    '<div class="table-wrap"><table><thead><tr>'+headings.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
+    lines.join('')+'</tbody></table></div></article>';
+}
+function inventoryPanel(site) {
+  const inv=site.inventory;
+  if(!inv) return '';
+  const ref=typeof inv.source==='string' && inv.source.startsWith('https://github.com/')?
+    '<a href="'+escape(inv.source)+'" rel="noreferrer noopener" target="_blank">대조한 앱 버전</a>':'';
+  const seen=inv.items.filter(e=>e.observed).map(e=>'<li>'+escape(e.name)+' · '+e.controls.map(c=>escape(c.name)).join(', ')+'</li>').join('');
+  const unclassified=inv.unmatched.map(c=>'<li>'+escape(c.name)+' <small>'+escape(c.role)+' · '+escape(c.on[0])+'</small></li>').join('');
+  const groups=(inv.groups||[]).map(g=>'<li><b>'+escape(g.name)+'</b> '+badge(g.state)+' · '+g.indices.map(i=>escape(inv.unmatched[i]?.name)).join(', ')+'</li>').join('');
+  return '<details class="coverage-state"><summary>발견한 화면 요소 '+escape(inv.visible_controls)+'개 · 기능과 연결되지 않은 요소 '+inv.unmatched.length+'개</summary>'+
+    '<p>'+ref+(inv.truncated?' · 일부 화면에서 표시 요소 수집 한도 도달':'')+'</p>'+
+    (seen?'<h4>대조 목록과 일치한 요소</h4><ul>'+seen+'</ul>':'')+
+    (groups?'<h4>AI가 묶은 추가 후보</h4><p>표시 이름을 바탕으로 한 AI 분류입니다. 배너 닫기처럼 다른 기능에서 사용한 요소도 포함됩니다. 독립적으로 확인한 기능은 위의 점검 범위에서 볼 수 있습니다.</p><ul>'+groups+'</ul>':'')+
+    (inv.group_error?'<p>'+escape(inv.group_error)+'</p>':'')+
+    (unclassified?'<h4>기능과 연결되지 않은 요소와 관찰 위치</h4><ul>'+unclassified+'</ul>':'')+'</details>';
+}
+function journeyTraffic(f) {
+  const actions=[...new Set([...(f.actions||[]), ...f.rows.map(r=>r.action).filter(Boolean)])];
+  if(!actions.length) return f.rows.map(exchangeDetail).join('');
+  return actions.map(action=>{
+    const rows=f.rows.filter(r=>r.action===action);
+    const sent=rows.filter(r=>r.state==='response'||r.state==='failed');
+    return '<section class="action-evidence"><h4>'+escape(action)+'</h4><p>'+
+      (sent.length?'전송 '+sent.length+'건':'신규 전송 0건')+' · 차단 '+rows.filter(r=>r.state==='blocked').length+'건</p>'+
+      rows.map(exchangeDetail).join('')+'</section>';
+  }).join('');
+}
+
 function featureOverview() {
   const sites=featureRuns(), all=sites.flatMap(s=>s.features);
   const rows=all.flatMap(f=>f.rows);
@@ -357,23 +413,26 @@ function featureOverview() {
     const modelInfo=plan ? escape(plan.source)+' · '+escape(plan.model)+' · '+escape(plan.effort)+
       ' · 사전 선택한 순서로 실행' : escape(site.model)+(site.reasoning_effort?' · '+escape(site.reasoning_effort):'')+
       (site.auth?' · '+escape(site.auth):'')+' · 기능 선택 시도 '+escape(site.calls)+'회';
+    const runLink=Number.isSafeInteger(site.github_run_id) && site.github_run_id>0?
+      ' · <a rel="noopener noreferrer" target="_blank" href="https://github.com/ohjun1998/passive_scan_with_AI/actions/runs/'+site.github_run_id+'">실행 기록</a>':'';
     const groups=site.features.map(f=>{
       const responses=f.rows.filter(r=>r.state==='response').length;
       const blocked=f.rows.filter(r=>r.state==='blocked').length;
-      return '<details class="feature-group"><summary><strong>'+escape(f.name)+'</strong> '+badge(f.state)+
+      return '<details class="feature-group" id="journey-'+sites.indexOf(site)+'-'+escape(f.id)+'"><summary><strong>'+escape(f.name)+'</strong> '+badge(f.state)+
         '<small>응답 '+responses+' · 차단 '+blocked+'</small></summary>'+(f.note?'<p>'+escape(f.note)+'</p>':'')+
-        (f.actions?.length?'<p>실행한 동작 · '+f.actions.map(escape).join(' → ')+'</p>':'')+f.rows.map(exchangeDetail).join('')+'</details>';
+        (f.criteria?.length?'<p>화면 판정 기준 · '+f.criteria.map(escape).join(' / ')+'</p>':'')+
+        (f.actions?.length?'<p>실행한 동작 · '+f.actions.map(escape).join(' → ')+'</p>':'')+journeyTraffic(f)+'</details>';
     }).join('');
     return '<article class="panel panel-pad feature-site"><div class="panel-head"><h3>'+escape(site.name||site.origin)+'</h3></div>'+
-      '<p>'+escape(site.origin)+' · '+modelInfo+'</p>'+
+      '<p>'+escape(site.origin)+' · '+modelInfo+runLink+'</p>'+
       (site.started?'<p>브라우저 실행 '+escape(dateLabel({generated:site.started}))+' ~ '+escape(dateLabel({generated:site.finished}))+'</p>':'')+
-      (site.stop?'<p><strong>중단 사유</strong> '+escape(site.stop)+'</p>':'')+groups+'</article>';
+      (site.stop?'<p><strong>중단 사유</strong> '+escape(site.stop)+'</p>':'')+inventoryPanel(site)+groups+'</article>';
   });
   return intro('기능별 요청·응답','앱에서 실행한 기능을 열면 해당 동작 중 발생한 HTTP 요청과 응답을 볼 수 있습니다.')+
     '<div class="kpis">'+metric('대상 앱',sites.length,'개','이번 실행에 포함된 앱','features','asset','')+
     metric('확인한 기능',all.filter(f=>f.state==='화면 확인').length,'개','등록된 기능 '+all.length+'개','features','status','green')+
     metric('수신한 응답',rows.filter(r=>r.state==='response').length,'건','동일 요청의 반복 포함','features','url','')+
-    metric('전송 전 차단',rows.filter(r=>r.state==='blocked').length,'건','해당 요청은 서버에 도달하지 않음','features','shield','amber')+'</div>'+
+    metric('전송 전 차단',rows.filter(r=>r.state==='blocked').length,'건','해당 요청은 서버에 도달하지 않음','features','shield','amber')+'</div>'+siteSummary(sites)+coveragePanel(sites)+
     '<p>요청 경로와 선별된 헤더, 응답 크기와 해시를 기록합니다. 쿼리 값, 인증 정보와 본문 원문은 생략합니다.</p>'+modelSummary+panels.join('');
 }
 function overview() {
@@ -466,6 +525,9 @@ function render() {
     body+='<article class="panel">'+toolbar()+'<div id="rows"></div>'+(view==='ai'?'<div class="handoff"><label>선택한 묶음의 인계 초안<textarea id="draft" readonly rows="4"></textarea></label></div>':'')+'</article>';
   }
   $('content').innerHTML=body;
+  for (const link of $('content').querySelectorAll('[data-journey-id]')) {
+    link.onclick=()=>{const el=document.getElementById('journey-'+link.dataset.journeySite+'-'+link.dataset.journeyId);if(el){el.open=true;el.scrollIntoView();}};
+  }
   if(table){drawRows();if(view==='ai')handoff();}
 }
 function closeNav(){ $('sidebar').classList.remove('open'); $('overlay').classList.remove('open'); }

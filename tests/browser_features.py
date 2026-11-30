@@ -9,6 +9,7 @@ import shutil
 import unittest
 
 from playwright.sync_api import sync_playwright, expect
+from feature_walk import run as run_features
 from local_web import ReportServer
 from report_dashboard import read_dashboard
 
@@ -43,6 +44,9 @@ class App(BaseHTTPRequestHandler):
                 <script>fetch('/catalog', {method:'POST',body:'x'}).catch(()=>{});
                 fetch('/logout').catch(()=>{});</script>""",
             "/detail": b"<h1>Product detail</h1>",
+            "/list": b"""<p>Old item</p><button aria-label="Details" onclick="document.querySelector('.result').hidden=false"><span>Apple</span></button>
+                <button aria-label="Details"><span>Green Apple</span></button>
+                <section class="result" hidden><h2>Results</h2><p>Selected apple</p></section>""",
         }
         self.answer(429 if self.path == "/busy" else 200, pages.get(self.path,b""), "text/html")
 
@@ -67,7 +71,7 @@ class FeatureBrowserTests(unittest.TestCase):
             profile = {
                 "read_only":True, "name":"QA example", "origin":f"http://127.0.0.1:{site.server_port}",
                 "features":[
-                    {"id":"detail","name":"상품 상세","open":"/catalog","requests":["/detail"],
+                    {"id":"detail","name":"상품 상세","labels":["Details"],"open":"/catalog","requests":["/detail"],
                      "click":[{"within":"navigation","role":"link","name":"Details"}],"expect_text":"Product detail"},
                     {"id":"busy","name":"한도 응답","open":"/busy","expect_title":"Busy"},
                     {"id":"later","name":"다음 기능","open":"/later","expect_title":"Later"}
@@ -89,7 +93,9 @@ class FeatureBrowserTests(unittest.TestCase):
                     ui.locator("#openReport").click()
                 report = popup.value
                 expect(report.get_by_role("heading", name="기능별 요청·응답")).to_be_visible()
-                report.locator(".feature-group summary").first.click()
+                expect(report.get_by_role("heading",name="기능 점검 범위")).to_be_visible()
+                report.locator(".coverage-state summary").filter(has_text="실행 확인").first.click()
+                report.get_by_role("button",name="동작과 통신 열기").first.click()
                 expect(report.locator(".exchange summary").filter(has_text="GET /detail")).to_have_count(1)
                 browser.close()
             data = read_dashboard(next((folder/"reports").glob("*/dashboard.html")))[0]["featureWalk"]
@@ -97,6 +103,8 @@ class FeatureBrowserTests(unittest.TestCase):
             self.assertEqual(data["stop"],"HTTP 429 수신")
             self.assertEqual(site.received,["/catalog","/detail","/busy"])
             self.assertEqual(data["sent"],3)
+            self.assertTrue(next(x for x in data["inventory"]["items"] if x["id"]=="detail")["observed"])
+            self.assertEqual(data["features"][0]["actions"],["화면 열기","Details 클릭"])
             self.assertEqual(data["calls"],len(site.prompts))
             self.assertEqual(set(site.prompts[0]),{"remaining","completed_count"})
             rows=data["features"][0]["rows"]
@@ -106,3 +114,22 @@ class FeatureBrowserTests(unittest.TestCase):
             self.assertEqual(received["status"],200)
             self.assertIn("Host", received["request_headers"])
             self.assertEqual(received["headers"]["content-type"],"text/html")
+
+    def test_exact_product_and_new_results_container(self):
+        with TemporaryDirectory() as tmp, serving(ThreadingHTTPServer(("127.0.0.1",0),App)) as site:
+            site.received = []
+            folder = Path(tmp)
+            profile = {"read_only":True,"origin":f"http://127.0.0.1:{site.server_port}",
+                "features":[{"id":"selection","name":"선택 결과","open":"/list",
+                    "click":[{"role":"button","name":"Details","exact_descendant":"Apple"}],
+                    "result_panel":{"selector":".result","caption":"Results"},
+                    "expect_text":"Selected apple","expect_hidden":"Old item"}]}
+            config = folder/"profile.json"
+            config.write_text(json.dumps(profile),encoding="utf-8")
+            path = run_features(config, folder/"out", provider="catalog", progress=lambda message:None)
+            walk = read_dashboard(path)[0]["featureWalk"]
+            result = walk["features"][0]
+            self.assertEqual(result["state"],"화면 확인")
+            self.assertEqual(result["actions"],["화면 열기","Details 클릭"])
+            self.assertEqual(walk["sent"],1)
+            self.assertIn("결과 영역 · Results",result["criteria"])

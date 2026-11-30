@@ -17,6 +17,52 @@
       "name": "벤치마크 안내 열기",
       "open": "/benchmark/",
       "expect_title": "OWASP Benchmark"
+    },
+    {
+      "id": "category-index",
+      "name": "해시 분류의 정적 목차 열기",
+      "open": "/benchmark/",
+      "expect_heading": "OWASP Benchmark Weak Hashing Algorithm Test Case Index",
+      "click": [
+        {
+          "role": "link",
+          "name": "Weak Hashing Algorithm Category"
+        }
+      ],
+      "requests": [
+        "/benchmark/hash-Index.html"
+      ],
+      "labels": [
+        "Weak Hashing Algorithm Category"
+      ]
+    }
+  ],
+  "source": "https://github.com/OWASP-Benchmark/BenchmarkJava/blob/bc5ffeb09fb18ab039806d84ca1f718c2e332c54/src/main/webapp/Index.html",
+  "reference": [
+    {
+      "id": "home",
+      "name": "벤치마크 안내 열기",
+      "state": "미실행",
+      "labels": [],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "category-index",
+      "name": "해시 분류의 정적 목차 열기",
+      "state": "미실행",
+      "labels": [
+        "Weak Hashing Algorithm Category"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "exercise",
+      "name": "개별 벤치마크 테스트 실행",
+      "state": "영향 미확인",
+      "labels": [
+        "개별 실습 항목"
+      ],
+      "basis": "정적 안내와 구분되는 실습 실행"
     }
   ]
 }

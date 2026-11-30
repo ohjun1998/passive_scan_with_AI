@@ -1,7 +1,7 @@
 {
   "name": "OopsSec Store",
   "read_only": true,
-  "origin": "http://oops.localhost:24802",
+  "origin": "http://localhost:3000",
   "static_roots": [
     "/_next/static/"
   ],
@@ -33,7 +33,255 @@
       "id": "home",
       "name": "스토어 홈 열기",
       "open": "/",
-      "expect_title": "OSS – OopsSec Store"
+      "expect_title": "OSS – OopsSec Store",
+      "labels": [
+        "All Products",
+        "Home"
+      ]
+    },
+    {
+      "id": "product-search",
+      "name": "상품명으로 검색",
+      "open": "/products/search",
+      "expect_text": "Artisan Sourdough Bread",
+      "click": [
+        {
+          "kind": "fill",
+          "role": "textbox",
+          "name": "Search Query",
+          "value": "sourdough",
+          "label": "상품 검색어"
+        },
+        {
+          "role": "button",
+          "name": "Search",
+          "expect": "Artisan Sourdough Bread"
+        }
+      ],
+      "requests": [
+        "/api/products/search?q=sourdough",
+        "/products/search?q=sourdough"
+      ],
+      "business": [
+        "/api/products/search"
+      ],
+      "labels": [
+        "Search products",
+        "Search Query"
+      ]
+    },
+    {
+      "id": "product-detail",
+      "name": "검색 결과에서 상품 상세 열기",
+      "open": "/products/search",
+      "expect_heading": "Artisan Sourdough Bread",
+      "click": [
+        {
+          "kind": "fill",
+          "role": "textbox",
+          "name": "Search Query",
+          "value": "sourdough",
+          "label": "상품 검색어"
+        },
+        {
+          "role": "button",
+          "name": "Search",
+          "expect": "Artisan Sourdough Bread"
+        },
+        {
+          "role": "link",
+          "contains_text": "Artisan Sourdough Bread",
+          "product_link": true,
+          "label": "검색 결과 상품"
+        }
+      ],
+      "requests": [
+        "/api/products/search?q=sourdough",
+        "/products/search?q=sourdough",
+        "/_next/static/chunks/app/products/%5Bid%5D/page-306aa208fe2fd428.js"
+      ],
+      "business": [
+        "/api/products/search"
+      ],
+      "labels": [
+        "Artisan Sourdough Bread"
+      ]
+    },
+    {
+      "id": "about",
+      "name": "스토어 소개 보기",
+      "open": "/about",
+      "expect_heading": "About This Project",
+      "labels": [
+        "About",
+        "About Us"
+      ]
+    },
+    {
+      "id": "news",
+      "name": "뉴스 보기",
+      "open": "/news",
+      "expect_heading": "News",
+      "labels": [
+        "News"
+      ]
+    },
+    {
+      "id": "terms",
+      "name": "서비스 이용약관 보기",
+      "open": "/terms",
+      "expect_heading": "Terms of Service",
+      "labels": [
+        "Terms of Service",
+        "Terms"
+      ]
+    },
+    {
+      "id": "partners",
+      "name": "파트너 안내 보기",
+      "open": "/partners",
+      "expect_heading": "Partner API",
+      "labels": [
+        "Partner API"
+      ]
+    },
+    {
+      "id": "contact",
+      "name": "문의 안내 보기",
+      "open": "/contact",
+      "expect_heading": "Get in Touch",
+      "labels": [
+        "Contact",
+        "Contact Us"
+      ]
     }
-  ]
+  ],
+  "source": "https://github.com/kOaDT/oss-oopssec-store/blob/ed7ae9b8b17dc17fd8617e9c79bd7222ca842374/app",
+  "reference": [
+    {
+      "id": "home",
+      "name": "스토어 홈 열기",
+      "state": "미실행",
+      "labels": [
+        "All Products",
+        "Home"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "product-search",
+      "name": "상품명으로 검색",
+      "state": "미실행",
+      "labels": [
+        "Search products",
+        "Search Query"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "product-detail",
+      "name": "검색 결과에서 상품 상세 열기",
+      "state": "미실행",
+      "labels": [
+        "Artisan Sourdough Bread"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "about",
+      "name": "스토어 소개 보기",
+      "state": "미실행",
+      "labels": [
+        "About",
+        "About Us"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "news",
+      "name": "뉴스 보기",
+      "state": "미실행",
+      "labels": [
+        "News"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "terms",
+      "name": "서비스 이용약관 보기",
+      "state": "미실행",
+      "labels": [
+        "Terms of Service",
+        "Terms"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "partners",
+      "name": "파트너 안내 보기",
+      "state": "미실행",
+      "labels": [
+        "Partner API"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "contact",
+      "name": "문의 안내 보기",
+      "state": "미실행",
+      "labels": [
+        "Contact",
+        "Contact Us"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "cart-add",
+      "name": "장바구니 추가",
+      "state": "상태 변경 제외",
+      "labels": [
+        "Add to Cart"
+      ],
+      "basis": "장바구니 상태 변경"
+    },
+    {
+      "id": "checkout",
+      "name": "주문 및 결제",
+      "state": "상태 변경 제외",
+      "labels": [
+        "Checkout"
+      ],
+      "basis": "주문 데이터 생성"
+    },
+    {
+      "id": "review-add",
+      "name": "상품 리뷰 제출",
+      "state": "상태 변경 제외",
+      "labels": [
+        "Submit Review",
+        "Post Review"
+      ],
+      "basis": "리뷰 데이터 생성"
+    },
+    {
+      "id": "signup",
+      "name": "회원가입",
+      "state": "상태 변경 제외",
+      "labels": [
+        "Sign Up",
+        "Sign up"
+      ],
+      "basis": "계정 생성"
+    },
+    {
+      "id": "orders",
+      "name": "내 주문 내역",
+      "state": "로그인 필요",
+      "labels": [
+        "My Orders"
+      ],
+      "basis": "회원 주문 화면"
+    }
+  ],
+  "request_limit": 280
 }

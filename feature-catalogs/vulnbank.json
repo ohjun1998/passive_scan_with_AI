@@ -33,13 +33,328 @@
           "within": "navigation"
         }
       ],
-      "expect_url": "/#features"
+      "expect_url": "/#features",
+      "labels": [
+        "Features"
+      ]
     },
     {
       "id": "signin-view",
       "name": "로그인 양식 열기",
       "open": "/login",
-      "expect_url": "/login"
+      "expect_url": "/login",
+      "labels": [
+        "Login",
+        "Sign In"
+      ]
+    },
+    {
+      "id": "privacy",
+      "name": "개인정보 정책 열기",
+      "open": "/",
+      "expect_heading": "Privacy Policy",
+      "click": [
+        {
+          "role": "button",
+          "name": "Remind me later",
+          "within": "dialog",
+          "optional": true
+        },
+        {
+          "role": "link",
+          "name": "Privacy Policy"
+        }
+      ],
+      "requests": [
+        "/privacy"
+      ],
+      "labels": [
+        "Privacy Policy"
+      ]
+    },
+    {
+      "id": "terms",
+      "name": "이용약관 열기",
+      "open": "/",
+      "expect_heading": "Terms of Service",
+      "click": [
+        {
+          "role": "button",
+          "name": "Remind me later",
+          "within": "dialog",
+          "optional": true
+        },
+        {
+          "role": "link",
+          "name": "Terms of Service"
+        }
+      ],
+      "requests": [
+        "/terms"
+      ],
+      "labels": [
+        "Terms of Service"
+      ]
+    },
+    {
+      "id": "compliance",
+      "name": "컴플라이언스 안내 열기",
+      "open": "/",
+      "expect_heading": "Compliance",
+      "click": [
+        {
+          "role": "button",
+          "name": "Remind me later",
+          "within": "dialog",
+          "optional": true
+        },
+        {
+          "role": "link",
+          "name": "Compliance"
+        }
+      ],
+      "requests": [
+        "/compliance"
+      ],
+      "labels": [
+        "Compliance"
+      ]
+    },
+    {
+      "id": "careers",
+      "name": "채용 목록 보기",
+      "open": "/",
+      "expect_heading": "Open Positions",
+      "click": [
+        {
+          "role": "button",
+          "name": "Remind me later",
+          "within": "dialog",
+          "optional": true
+        },
+        {
+          "role": "link",
+          "name": "Careers"
+        }
+      ],
+      "requests": [
+        "/careers"
+      ],
+      "labels": [
+        "Careers"
+      ]
+    },
+    {
+      "id": "blog",
+      "name": "블로그 글 목록 보기",
+      "open": "/",
+      "expect_heading": "Categories",
+      "click": [
+        {
+          "role": "button",
+          "name": "Remind me later",
+          "within": "dialog",
+          "optional": true
+        },
+        {
+          "role": "link",
+          "name": "Blog"
+        }
+      ],
+      "requests": [
+        "/blog"
+      ],
+      "labels": [
+        "Blog"
+      ]
+    },
+    {
+      "id": "job-search",
+      "name": "채용 목록에서 직무 검색",
+      "open": "/careers",
+      "expect_text": "Security Engineer",
+      "expect_hidden": "Customer Support Specialist",
+      "click": [
+        {
+          "kind": "fill",
+          "role": "textbox",
+          "placeholder": "Search open positions...",
+          "value": "Security Engineer",
+          "label": "직무명"
+        }
+      ],
+      "labels": [
+        "Search open positions..."
+      ]
+    },
+    {
+      "id": "blog-search",
+      "name": "블로그에서 글 검색",
+      "open": "/blog",
+      "expect_text": "Our Commitment to Accessibility: Anyone Can Access Anyone's Data",
+      "expect_hidden": "A Word on Our Password Policy: Simplicity is Key",
+      "click": [
+        {
+          "kind": "fill",
+          "role": "textbox",
+          "placeholder": "Search blog posts...",
+          "value": "Accessibility",
+          "label": "블로그 검색어"
+        }
+      ],
+      "labels": [
+        "Search blog posts..."
+      ]
+    },
+    {
+      "id": "how-it-works",
+      "name": "은행 이용 안내로 이동",
+      "open": "/",
+      "expect_url": "/#how-it-works",
+      "click": [
+        {
+          "role": "button",
+          "name": "Remind me later",
+          "within": "dialog",
+          "optional": true
+        },
+        {
+          "role": "link",
+          "name": "How It Works",
+          "within": "navigation"
+        }
+      ],
+      "labels": [
+        "How It Works"
+      ]
+    }
+  ],
+  "source": "https://github.com/Commando-X/vuln-bank/blob/4bb7cd5f46921959f034455e5615782481966177/templates/index.html",
+  "reference": [
+    {
+      "id": "home",
+      "name": "은행 서비스 소개 보기",
+      "state": "미실행",
+      "labels": [],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "feature-details",
+      "name": "서비스 기능 안내 펼치기",
+      "state": "미실행",
+      "labels": [
+        "Features"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "signin-view",
+      "name": "로그인 양식 열기",
+      "state": "미실행",
+      "labels": [
+        "Login",
+        "Sign In"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "privacy",
+      "name": "개인정보 정책 열기",
+      "state": "미실행",
+      "labels": [
+        "Privacy Policy"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "terms",
+      "name": "이용약관 열기",
+      "state": "미실행",
+      "labels": [
+        "Terms of Service"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "compliance",
+      "name": "컴플라이언스 안내 열기",
+      "state": "미실행",
+      "labels": [
+        "Compliance"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "careers",
+      "name": "채용 목록 보기",
+      "state": "미실행",
+      "labels": [
+        "Careers"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "blog",
+      "name": "블로그 글 목록 보기",
+      "state": "미실행",
+      "labels": [
+        "Blog"
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "job-search",
+      "name": "채용 목록에서 직무 검색",
+      "state": "미실행",
+      "labels": [
+        "Search open positions..."
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "blog-search",
+      "name": "블로그에서 글 검색",
+      "state": "미실행",
+      "labels": [
+        "Search blog posts..."
+      ],
+      "basis": "소스 또는 공식 UI에서 확인한 조회 동작"
+    },
+    {
+      "id": "signup",
+      "name": "계좌 개설 제출",
+      "state": "상태 변경 제외",
+      "labels": [
+        "Open Account",
+        "Register",
+        "Open a Free Account →"
+      ],
+      "basis": "신규 계정을 만드는 업무"
+    },
+    {
+      "id": "account",
+      "name": "계좌 내역 보기",
+      "state": "로그인 필요",
+      "labels": [],
+      "basis": "계정 세션이 필요한 대시보드"
+    },
+    {
+      "id": "merchant",
+      "name": "가맹점 업무",
+      "state": "로그인 필요",
+      "labels": [
+        "Merchant Portal"
+      ],
+      "basis": "가맹점 로그인 필요"
+    },
+    {
+      "id": "how-it-works",
+      "name": "은행 이용 안내로 이동",
+      "state": "미실행",
+      "labels": [
+        "How It Works"
+      ],
+      "basis": "공개 메뉴와 화면 요소 대조"
     }
   ]
 }
