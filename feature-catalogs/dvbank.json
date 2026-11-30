@@ -65,5 +65,6 @@
       ],
       "basis": "인증 세션 생성"
     }
-  ]
+  ],
+  "baseline": "dvbank"
 }

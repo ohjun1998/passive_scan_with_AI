@@ -53,6 +53,14 @@ jobs:
           for i in range(0,len(text),5000):
               print("FEATURE_DATA",key,i//5000,text[i:i+5000])
           print("FEATURE_RESULT",key,walk["calls"],walk["sent"],[(f["id"],f["state"],f.get("note","")) for f in walk["features"]],walk["stop"])
+          baseline=walk["inventory"]["baseline"]
+          assert baseline and all("누락" not in b["result"] for b in baseline), baseline
+          if key=="vulnbank":
+              assert walk["ledger_verified"]
+              observed=next(e for e in walk["inventory"]["items"] if e["id"]=="bill-overview")
+              assert any("utility bills" in c.get("description","").lower() for c in observed["controls"])
+              assert all(f["state"]=="화면 확인" for f in walk["features"] if f["id"] in {"bill-form","biller-list","bill-history","merchant-history"})
+              assert all(r["method"] in {"GET","HEAD"} for f in walk["features"] for r in f["rows"] if r["state"]=="response")
           assert "inventory" in walk
           assert walk["sent"] and not walk["stop"]
           for f in walk["features"]:

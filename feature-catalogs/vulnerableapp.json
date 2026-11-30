@@ -89,5 +89,6 @@
       ],
       "basis": "일반 조회에 포함되지 않는 실습"
     }
-  ]
+  ],
+  "baseline": "vulnerableapp"
 }

@@ -1,0 +1,143 @@
+{
+  "vulnbank": [
+    {
+      "id": "bill-overview",
+      "name": "공개 화면의 청구서 납부 안내",
+      "label": "Bill Payments",
+      "role": "heading",
+      "scene": "home"
+    },
+    {
+      "id": "bill-form",
+      "name": "청구서 납부 양식"
+    },
+    {
+      "id": "biller-list",
+      "name": "납부처 목록"
+    },
+    {
+      "id": "bill-history",
+      "name": "고객 납부 내역"
+    },
+    {
+      "id": "bill-submit",
+      "name": "납부 확정"
+    },
+    {
+      "id": "merchant",
+      "name": "가맹점 포털",
+      "label": "Merchant Portal",
+      "role": "link",
+      "scene": "home"
+    },
+    {
+      "id": "merchant-history",
+      "name": "가맹점 결제 내역"
+    },
+    {
+      "id": "merchant-charge",
+      "name": "가맹점 청구 확정"
+    }
+  ],
+  "dvbank": [
+    {
+      "id": "login",
+      "name": "로그인",
+      "label": "Login",
+      "role": "button",
+      "scene": "home"
+    },
+    {
+      "id": "transactions",
+      "name": "거래 내역"
+    },
+    {
+      "id": "transfer",
+      "name": "이체 확정"
+    }
+  ],
+  "juice": [
+    {
+      "id": "search",
+      "name": "상품 검색",
+      "label": "Open search",
+      "role": "button",
+      "scene": "search"
+    },
+    {
+      "id": "details",
+      "name": "상품 상세"
+    },
+    {
+      "id": "basket",
+      "name": "장바구니 담기"
+    }
+  ],
+  "oops": [
+    {
+      "id": "product-search",
+      "name": "상품 검색"
+    },
+    {
+      "id": "product-detail",
+      "name": "상품 상세"
+    },
+    {
+      "id": "checkout",
+      "name": "주문·결제"
+    },
+    {
+      "id": "cart-add",
+      "name": "장바구니 담기"
+    }
+  ],
+  "benchmark": [
+    {
+      "id": "home",
+      "name": "벤치마크 안내"
+    },
+    {
+      "id": "category-index",
+      "name": "분류 목차"
+    },
+    {
+      "id": "exercise",
+      "name": "개별 연습 항목"
+    }
+  ],
+  "vulnerableapp": [
+    {
+      "id": "about",
+      "name": "앱 소개",
+      "label": "About Us",
+      "role": "link",
+      "scene": "home"
+    },
+    {
+      "id": "challenge",
+      "name": "연습 모드"
+    },
+    {
+      "id": "scanner",
+      "name": "스캐너 실습"
+    }
+  ],
+  "loop": [
+    {
+      "id": "filter-board",
+      "name": "게시판 필터"
+    },
+    {
+      "id": "search-posts",
+      "name": "게시글 검색"
+    },
+    {
+      "id": "write",
+      "name": "게시글 작성"
+    },
+    {
+      "id": "mail",
+      "name": "쪽지함"
+    }
+  ]
+}
