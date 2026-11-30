@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 import os
-import glob
 import re
 import json
 import posixpath
 import sqlite3
 import shutil
 import asyncio
-import aiohttp
 import time
 from datetime import datetime
 from pathlib import Path
@@ -148,6 +146,8 @@ async def analyze_subdomain(session, subdomain):
     return subdomain, wb_date, "NotProbed"
 
 async def analyze_all_subdomains(subdomains):
+    import aiohttp
+
     results = {}
     connector = aiohttp.TCPConnector(limit=20)
     async with aiohttp.ClientSession(connector=connector) as session:
@@ -199,17 +199,17 @@ def run_duckduckgo_dorking(targets):
             time.sleep(3)
     return results
 
-def build_advanced_excel_report(*, include_excel=True):
+def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=Path("."), output_dir=Path("reports")):
     print("[+] 초고속 SQLite DB 기반 차분 분석 엔진 가동 중...", flush=True)
 
     targets = []
-    if os.path.exists('targets.txt'):
-        with open('targets.txt', 'r') as f:
+    if (workspace / "targets.txt").is_file():
+        with (workspace / "targets.txt").open(encoding="utf-8-sig") as f:
             targets = [line.strip() for line in f if line.strip() and not line.strip().startswith('#')]
 
-    os.makedirs('reports', exist_ok=True)
-    db_path = 'reports/recon_history.db'
-    prev_db_path = 'previous_report/recon_history.db'
+    output_dir.mkdir(parents=True, exist_ok=True)
+    db_path = output_dir / "recon_history.db"
+    prev_db_path = workspace / "previous_report" / "recon_history.db"
 
     if os.path.exists(prev_db_path):
         shutil.copy(prev_db_path, db_path)
@@ -238,7 +238,7 @@ def build_advanced_excel_report(*, include_excel=True):
     high_value_kw = ['jenkins', 'grafana', 'kibana', 'elastic', 'admin', 'dashboard']
 
     js_url_converter = {}
-    for mf in glob.glob('results/*_js_mapping_*.txt') + glob.glob('results/*_js_mapping.txt'):
+    for mf in [*workspace.glob("results/*_js_mapping_*.txt"), *workspace.glob("results/*_js_mapping.txt")]:
         try:
             with open(mf, 'r', encoding='utf-8', errors='ignore') as f:
                 for line in f:
@@ -250,7 +250,7 @@ def build_advanced_excel_report(*, include_excel=True):
     all_today_raw_urls = []
     temp_file_records = []
 
-    for file_path in glob.glob('results/*.*'):
+    for file_path in workspace.glob("results/*.*"):
         filename = os.path.basename(file_path).lower()
         match = re.match(r'^(.*)_(linkfinder|gau|waybackurls|katana)(?:_[0-9]{2})?\.txt$', filename)
         if not match: continue
@@ -269,7 +269,7 @@ def build_advanced_excel_report(*, include_excel=True):
         else: continue
 
         try:
-            with open(file_path, 'r', errors='ignore') as f:
+            with open(file_path, 'r', encoding='utf-8-sig', errors='ignore') as f:
                 for line in f:
                     line_str = line.strip()
                     if not line_str or line_str.startswith('#'): continue
@@ -321,7 +321,7 @@ def build_advanced_excel_report(*, include_excel=True):
             matrix_data[raw_target][abs_url]["files"].add(js_file)
 
     secret_findings = []
-    for path in glob.glob('results/*_trufflehog_*.txt'):
+    for path in workspace.glob("results/*_trufflehog_*.txt"):
         with open(path, encoding='utf-8', errors='replace') as findings_file:
             for line in findings_file:
                 parts = line.rstrip('\n').split('\t')
@@ -331,9 +331,9 @@ def build_advanced_excel_report(*, include_excel=True):
     status_codes = {}
     server_info = {}
     tech_info = {}
-    for res_file in glob.glob('results/httpx_results_*.json') + glob.glob('strike_out/httpx_results_*.json'):
+    for res_file in [*workspace.glob("results/httpx_results_*.json"), *workspace.glob("strike_out/httpx_results_*.json")]:
         try:
-            with open(res_file, 'r', errors='ignore') as f:
+            with open(res_file, 'r', encoding='utf-8-sig', errors='ignore') as f:
                 for line in f:
                     if not line.strip(): continue
                     data = json.loads(line.strip())
@@ -352,7 +352,7 @@ def build_advanced_excel_report(*, include_excel=True):
                       if url in previous_status and previous_status[url] != str(status)]
     reviews = {row[0]: row[1:] for row in cursor.execute("SELECT url, status, owner, note FROM endpoint_reviews")}
 
-    dork_results = run_duckduckgo_dorking(targets)
+    dork_results = [] if offline else run_duckduckgo_dorking(targets)
 
     now_str = datetime.now().strftime("%Y%m%d_%H%M")
 
@@ -581,7 +581,7 @@ def build_advanced_excel_report(*, include_excel=True):
                 })
 
     subdomain_analysis_results = {}
-    if global_current_subdomains:
+    if global_current_subdomains and not offline:
         print(f"[*] Wayback 연혁 분석 가동 (대상 서버 상태 확인 생략, 총 {len(global_current_subdomains)}개)...", flush=True)
         subdomain_analysis_results = asyncio.run(analyze_all_subdomains(list(global_current_subdomains)))
 
@@ -775,7 +775,7 @@ def build_advanced_excel_report(*, include_excel=True):
     conn.close()
 
     if global_new_subdomains:
-        with open('reports/new_subdomains.txt', 'w', encoding='utf-8') as f:
+        with open(output_dir / "new_subdomains.txt", 'w', encoding='utf-8') as f:
             for sub in sorted(list(global_new_subdomains)): f.write(sub + '\n')
 
     # =========================================================================
@@ -798,14 +798,15 @@ def build_advanced_excel_report(*, include_excel=True):
             else: sheet.column_dimensions[col_letter].width = 18
 
     ws_dash.column_dimensions['B'].width = 35
-    output = Path("reports") / f"passive_recon_report_{now_str}.html"
-    generate_dashboard(wb, output, targets, js_url_converter.values(), Path("previous_report"))
+    output = output_dir / f"passive_recon_report_{now_str}.html"
+    generate_dashboard(wb, output, targets, js_url_converter.values(), workspace / "previous_report")
     if include_excel:
         wb.save(output.with_suffix(".xlsx"))
     wb.close()
-    with open(f'reports/postman_collection_{now_str}.json', 'w', encoding='utf-8') as f: json.dump(postman_collection, f, indent=4, ensure_ascii=False)
+    with open(output_dir / f'postman_collection_{now_str}.json', 'w', encoding='utf-8') as f: json.dump(postman_collection, f, indent=4, ensure_ascii=False)
 
     print(f"[+] HTML 대시보드 생성 완료 · {output}", flush=True)
+    return output
 
 if __name__ == '__main__':
     import argparse

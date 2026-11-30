@@ -335,7 +335,7 @@ function overview() {
     [...types].map(([k,n])=>'<div class="bar-row"><span>'+escape(labels[k]||k)+'</span><div class="bar-track"><span style="background:var(--blue);width:'+
     (100*n/run.reviews.length)+'%"></span></div><strong>'+n+'</strong></div>').join('')+
     '</div><div class="llm-box">'+icon('ai')+'<div><strong>Halogen · 로컬 AI 검토</strong><small>'+
-    (run.reviewed?'AI 안내가 있는 URL '+Object.keys(run.suggestions).length+'개 · 모델 호출 시도 '+run.model_calls+'회':'로컬 검토 전')+
+    (run.reviewed?'AI 안내가 있는 URL '+Object.keys(run.suggestions).length+'개 · 모델 호출 시도 '+escape(run.model_calls)+'회':'로컬 검토 전')+
     '</small></div></div></article></div><article class="panel table-panel"><div class="panel-head"><h3>HTTP 상태 변경</h3><button class="link-btn" data-view="changes">전체 보기 ›</button></div>'+
     '<div class="table-wrap"><table><thead><tr><th>URL</th><th>이전 상태</th><th>현재 상태</th></tr></thead><tbody>'+
     latest.map((r,i)=>'<tr tabindex="0" data-change="'+i+'"><td class="mono">'+escape(r[0])+'</td><td>'+badge(r[1])+'</td><td>'+badge(r[2])+'</td></tr>').join('')+

@@ -235,6 +235,41 @@ document.getElementById("draft").addEventListener("click", () => {
     return "".join(out)
 
 
+def build_review(path, *, no_ai=False, port=8731):
+    output = path.with_name(path.stem + "_review.html")
+    temp = None
+    try:
+        runs = None
+        if path.suffix.lower() == ".html":
+            from report_dashboard import read_dashboard, write_dashboard
+            runs = read_dashboard(path)
+            items = [Item(**record) for record in runs[0]["items"]]
+        else:
+            items, secrets = read_report(path)
+        groups = group_items(items)
+        suggestions, calls = {}, 0
+        if not no_ai and any(not item.new for item in items):
+            cache = Path(os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache") / "passive_scan_with_AI"
+            cache.mkdir(parents=True, exist_ok=True)
+            with closing(sqlite3.connect(cache / "review.sqlite3")) as db:
+                suggestions, calls = annotate(groups, db, port)
+        if runs is not None:
+            runs[0].update(reviewed=True, model_calls=calls, suggestions={
+                item.url: [CHECKS[code] for code in suggestions[key]]
+                for key in suggestions for item in groups[key]
+            })
+            write_dashboard(output, runs)
+        else:
+            with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+                temp = Path(stream.name)
+                stream.write(render(path, groups, secrets, suggestions, calls))
+            temp.replace(output)
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+    return output
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path, nargs="?")
@@ -260,39 +295,10 @@ def main(argv=None):
         path = Path(choice)
     if path.suffix.lower() not in {".xlsx", ".html"}:
         parser.error("HTML 또는 Excel 보고서를 선택하세요.")
-    output = path.with_name(path.stem + "_review.html")
-    temp = None
     try:
-        runs = None
-        if path.suffix.lower() == ".html":
-            from report_dashboard import read_dashboard, write_dashboard
-            runs = read_dashboard(path)
-            items = [Item(**record) for record in runs[0]["items"]]
-        else:
-            items, secrets = read_report(path)
-        groups = group_items(items)
-        suggestions, calls = {}, 0
-        if not args.no_ai and any(not item.new for item in items):
-            cache = Path(os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache") / "passive_scan_with_AI"
-            cache.mkdir(parents=True, exist_ok=True)
-            with closing(sqlite3.connect(cache / "review.sqlite3")) as db:
-                suggestions, calls = annotate(groups, db, args.port)
-        if runs is not None:
-            runs[0].update(reviewed=True, model_calls=calls, suggestions={
-                item.url: [CHECKS[code] for code in suggestions[key]]
-                for key in suggestions for item in groups[key]
-            })
-            write_dashboard(output, runs)
-        else:
-            with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
-                temp = Path(stream.name)
-                stream.write(render(path, groups, secrets, suggestions, calls))
-            temp.replace(output)
+        output = build_review(path, no_ai=args.no_ai, port=args.port)
     except (OSError, sqlite3.Error, BadZipFile, ValueError) as exc:
         parser.exit(2, f"검토함 생성 실패: {exc}\n")
-    finally:
-        if temp is not None:
-            temp.unlink(missing_ok=True)
     print(output)
 
 

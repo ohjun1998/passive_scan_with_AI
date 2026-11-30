@@ -91,8 +91,15 @@ def read_dashboard(path):
     if not isinstance(payload, dict) or payload.get("schema") != 1:
         raise ValueError("지원하지 않는 HTML 보고서 형식입니다.")
     runs = payload.get("runs")
-    if not isinstance(runs, list) or not runs or not isinstance(runs[0], dict):
+    if not isinstance(runs, list) or not runs:
         raise ValueError("실행 기록을 찾을 수 없습니다.")
+    arrays = ("scope", "urls", "assets", "scripts", "images", "changes", "reviews",
+              "secrets", "items", "groups", "extra")
+    for run in runs:
+        if (not isinstance(run, dict) or any(not isinstance(run.get(key), list) for key in arrays)
+                or not isinstance(run.get("suggestions"), dict) or type(run.get("model_calls")) is not int
+                or not isinstance(run.get("generated"), str)):
+            raise ValueError("HTML 보고서의 실행 데이터 형식이 올바르지 않습니다.")
     return runs
 
 
@@ -132,15 +139,19 @@ def generate_dashboard(wb, output, scope, scripts, previous_dir):
     write_dashboard(output, runs)
 
 
+def workbook_file_snapshot(path):
+    match = re.fullmatch(r"passive_recon_report_(\d{8}_\d{4})", path.stem)
+    stamp = datetime.strptime(match[1], "%Y%m%d_%H%M").isoformat(timespec="minutes") if match else ""
+    with closing(load_workbook(path, read_only=True, data_only=True)) as wb:
+        return workbook_snapshot(wb, generated=stamp)
+
+
 def main():
     parser = argparse.ArgumentParser(description="보관한 Excel 보고서를 오프라인 HTML 대시보드로 변환합니다.")
     parser.add_argument("workbook", type=Path)
     args = parser.parse_args()
     path = args.workbook
-    match = re.fullmatch(r"passive_recon_report_(\d{8}_\d{4})", path.stem)
-    stamp = datetime.strptime(match[1], "%Y%m%d_%H%M").isoformat(timespec="minutes") if match else ""
-    with closing(load_workbook(path, read_only=True, data_only=True)) as wb:
-        snapshot = workbook_snapshot(wb, generated=stamp)
+    snapshot = workbook_file_snapshot(path)
     output = path.with_suffix(".html")
     write_dashboard(output, [snapshot])
     print(output)

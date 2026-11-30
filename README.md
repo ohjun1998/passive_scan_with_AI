@@ -2,6 +2,37 @@
 
 v8의 20개 병렬 정찰 구조와 URL별 응답 검사를 사용하는 버전입니다. HTTP 검사에서는 같은 호스트가 여러 작업에 중복 배정되지 않도록 URL을 호스트별로 묶습니다. 기준 소스는 [Passive Scan v8.0.1의 06654b9](https://github.com/ohjun1998/passive-scan_v8.0.1_pub/tree/06654b973f0f4f08fa1b021172bd23cdd08046ed)입니다. 이후 추가된 실험용 AI 워크플로 이전의 보고서 버전에서 분리했습니다.
 
+## 로컬 PC에서 바로 시작하기
+
+Python 3.10 이상을 사용합니다. 브라우저 개발자 도구의 네트워크 기록을 HAR로 저장하면 GitHub Actions와 GitHub 인증 없이 이 PC에서 첫 대시보드를 만들 수 있습니다.
+
+**Ubuntu / M5 Max** — 저장소 폴더에서 실행합니다.
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-local.txt
+.venv/bin/python local_run.py "/경로/기록.har" --open
+```
+
+**Windows PowerShell**
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-local.txt
+.\.venv\Scripts\python.exe local_run.py "C:\Reports\capture.har" --open
+```
+
+파일 경로를 생략하면 파일 선택 창이 열립니다. 화면이 없는 환경에서는 경로를 지정하세요. `--output`으로 저장 위치를 바꿀 수 있으며, 기본값은 사용자 홈의 `PassiveScanReports`입니다. 각 실행은 별도 폴더에 결과를 저장하고 마지막 줄에 HTML 경로를 출력합니다.
+
+| 입력 | 로컬 처리 |
+|---|---|
+| 브라우저에서 저장한 HAR | HTTP(S) URL별 마지막 응답 상태를 기록합니다. URL 쿼리는 유지하고 사용자 인증 부분·프래그먼트·쿠키·헤더·본문은 보고서에서 제외합니다. 같은 출력 위치에 관측 호스트 집합이 일치하는 이전 HAR 결과가 있으면 상태 변화를 비교합니다. |
+| 기존 결과 ZIP | Actions에서 다운로드한 바깥 ZIP과 내부 암호 ZIP을 지원합니다. 암호는 터미널에서 입력하거나 비대화형 실행 시 `PASSIVE_SCAN_ZIP_PASSWORD`로 전달합니다. |
+| 기존 결과 HTML·XLSX / 압축을 푼 보고서 폴더 | 보고서 데이터를 읽어 HTML 대시보드를 생성합니다. 함께 보관된 이미지와 검토 DB도 복사합니다. |
+| 원시 결과 작업 폴더 | `targets.txt`와 `results/`가 있는 폴더를 지정합니다. 선택적으로 함께 저장된 `strike_out/` 및 `previous_report/`를 읽어 HTML과 SQLite 이력을 생성합니다. |
+
+M5에서 Halogen이 실행 중이면 같은 명령에 `--ai`를 추가하세요. 모델 주소는 이 PC의 루프백이고 기본 포트는 8731입니다. 포트 변경은 `--port`로 지정합니다. 로컬 명령은 저장된 자료를 처리합니다. 원격 수집 및 점검 모드는 기존 Actions 워크플로에 있습니다.
+
 ## HTML 결과 대시보드
 
 완료된 실행의 결과 ZIP을 풀고 `passive_recon_report_*.html`을 브라우저에서 엽니다. URL·HTTP 상태·서브도메인·JS 파일·민감정보 기록을 검색하고 행을 선택해 상세 근거를 확인할 수 있습니다. 스크린샷은 압축을 푼 폴더의 `screenshot_report/images/`에서 읽습니다. 라이트·다크 모드와 모바일 메뉴를 지원합니다.
