@@ -207,6 +207,7 @@ td,th{padding:11px 12px}
 
 .gallery-card img{display:block;width:100%;height:165px;object-fit:contain;background:var(--bg)}
 .detail-line>span:last-child{overflow-wrap:anywhere;min-width:0;text-align:right}.handoff{padding:12px 18px;border-top:1px solid var(--line)}.handoff textarea{width:100%;background:var(--panel-solid);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px}.summary-select{margin:12px 0}.detail-url img{width:100%;height:auto}.dashboard-grid{align-items:stretch}
+.feature-site{margin:16px 0}.feature-site p,.feature-group small{color:var(--muted);overflow-wrap:anywhere}.feature-group{padding:10px 0;border-top:1px solid var(--line)}.feature-group summary{cursor:pointer;overflow-wrap:anywhere}.feature-group small{margin-inline-start:12px}.exchange{margin:8px 0 0 12px;padding:8px;border:1px solid var(--line);border-radius:8px}.exchange pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}.exchange h5{margin:10px 0 2px}.exchange p{margin:6px 0}
 </style>
 </head>
 <body>
@@ -249,7 +250,7 @@ const menus = [
   ['dashboard','대시보드','dashboard'], ['assets','서브도메인','asset'], ['urls','URL 목록','url'],
   ['js','JavaScript','js'], ['http','HTTP 상태','status'], ['secrets','민감정보','shield'],
   ['changes','변경 이력','change'], ['gallery','스크린샷','image'], ['ai','AI 검토','ai'],
-  ['runs','실행 이력','clock'], ['extra','원본 표','js'], ['settings','설정','settings']
+  ['runs','실행 이력','clock'], ['extra','원본 표','js'], ['settings','설정','settings'], ['features','기능별 요청·응답','url']
 ];
 const labels = {unreviewed:'미검토', investigating:'검토 중', false_positive:'오탐', reported:'보고 완료'};
 const $ = id => document.getElementById(id);
@@ -294,7 +295,7 @@ function intro(title, description='') {
   return '<div class="intro"><div><h2>'+escape(title)+'</h2><p>'+escape(description)+'</p></div>'+runPicker()+'</div>';
 }
 function nav() {
-  $('navigation').innerHTML = menus.map(([key,label,symbol],i) =>
+  $('navigation').innerHTML = menus.filter(([key])=>key!=='features'||featureRuns().length).map(([key,label,symbol],i) =>
     (i===1?'<div class="nav-label">수집 결과</div>':i===6?'<div class="nav-label">검토 및 관리</div>':'')+
     '<button data-view="'+key+'" class="'+(view===key?'active':'')+'" '+(view===key?'aria-current="page"':'')+'>'+
     icon(symbol)+'<span>'+label+'</span></button>').join('');
@@ -330,7 +331,44 @@ function publicOverview() {
   return intro('공개 기록 스캔 결과',run.scope.join(' · '))+
     '<article class="panel table-panel"><div class="panel-head"><h3>출처별 수집 결과</h3></div><div class="table-wrap"><table><thead><tr><th>출처</th><th>조회 결과</th><th>기록 수</th><th>비고</th></tr></thead><tbody>'+rows+'</tbody></table></div></article>'+details;
 }
+function featureRuns() {
+  return Array.isArray(run.featureWalks) ? run.featureWalks : run.featureWalk ? [run.featureWalk] : [];
+}
+function httpHeaders(headers) {
+  return Object.entries(headers||{}).map(([name,value])=>escape(name)+': '+escape(value)).join('\n');
+}
+function exchangeDetail(row) {
+  const received=row.state==='response';
+  const outcome=received?'HTTP '+row.status:row.state==='blocked'?'전송 전 차단':'전송 오류';
+  const request=received?'<pre>'+httpHeaders(row.request_headers)+'</pre>':'';
+  const response=received?'<h5>응답</h5><pre>'+httpHeaders(row.headers)+'</pre><p>'+escape(row.bytes)+' 바이트 · '+escape(row.ms)+' ms</p><p class="mono">SHA-256 '+escape(row.sha256)+'</p>':'<p>수신한 응답 없음</p>';
+  return '<details class="exchange"><summary>'+badge(outcome)+' <code>'+escape(row.method)+' '+escape(row.path)+'</code></summary>'+
+    '<p>'+escape(row.id)+' · '+escape(row.type)+(row.action?' · '+escape(row.action):'')+'</p>'+request+response+(row.note?'<p>'+escape(row.note)+'</p>':'')+'</details>';
+}
+function featureOverview() {
+  const sites=featureRuns(), all=sites.flatMap(s=>s.features);
+  const rows=all.flatMap(f=>f.rows);
+  const panels=sites.map(site=>{
+    const groups=site.features.map(f=>{
+      const responses=f.rows.filter(r=>r.state==='response').length;
+      const blocked=f.rows.filter(r=>r.state==='blocked').length;
+      return '<details class="feature-group"><summary><strong>'+escape(f.name)+'</strong> '+badge(f.state)+
+        '<small>응답 '+responses+' · 차단 '+blocked+'</small></summary>'+(f.note?'<p>'+escape(f.note)+'</p>':'')+
+        (f.actions?.length?'<p>실행한 동작 · '+f.actions.map(escape).join(' → ')+'</p>':'')+f.rows.map(exchangeDetail).join('')+'</details>';
+    }).join('');
+    return '<article class="panel panel-pad feature-site"><div class="panel-head"><h3>'+escape(site.name||site.origin)+'</h3></div>'+
+      '<p>'+escape(site.origin)+' · '+escape(site.model)+' · 기능 선택 시도 '+escape(site.calls)+'회</p>'+
+      (site.stop?'<p><strong>중단 사유</strong> '+escape(site.stop)+'</p>':'')+groups+'</article>';
+  });
+  return intro('기능별 요청·응답','앱에서 실행한 기능을 열면 해당 동작 중 발생한 HTTP 요청과 응답을 볼 수 있습니다.')+
+    '<div class="kpis">'+metric('대상 앱',sites.length,'개','이번 실행에 포함된 앱','features','asset','')+
+    metric('확인한 기능',all.filter(f=>f.state==='화면 확인').length,'개','등록된 기능 '+all.length+'개','features','status','green')+
+    metric('수신한 응답',rows.filter(r=>r.state==='response').length,'건','동일 요청의 반복 포함','features','url','')+
+    metric('전송 전 차단',rows.filter(r=>r.state==='blocked').length,'건','해당 요청은 서버에 도달하지 않음','features','shield','amber')+'</div>'+
+    '<p>요청 경로와 선별된 헤더, 응답 크기와 해시를 기록합니다. 쿼리 값, 인증 정보와 본문 원문은 생략합니다.</p>'+panels.join('');
+}
 function overview() {
+  if(featureRuns().length) return featureOverview();
   if(Array.isArray(run.publicRecords))return publicOverview();
   const fresh = run.urls.filter(row=>row[5]==='🆕 NEW').length;
   const types = new Map();
@@ -410,6 +448,7 @@ function render() {
   table=makeTable();
   let body;
   if (view==='dashboard') body=overview();
+  else if (view==='features') body=featureOverview();
   else if (view==='gallery') body=intro(title)+gallery();
   else if (view==='settings') body=intro(title)+'<div class="panel settings-panel"><div class="settings-row"><b>화면 테마</b><div class="segmented"><button data-theme="light">라이트</button><button data-theme="dark">다크</button></div></div></div>';
   else {
@@ -422,7 +461,7 @@ function render() {
 }
 function closeNav(){ $('sidebar').classList.remove('open'); $('overlay').classList.remove('open'); }
 function go(key) {view=key;page=1;query='';filter='';descending=false;closeNav();render();window.scrollTo(0,0);}
-function chooseRun(i) {current=i;selected.clear();extraIndex=0;indexRun();go(view);}
+function chooseRun(i) {current=i;selected.clear();extraIndex=0;indexRun();go(view==='features'&&!featureRuns().length?'dashboard':view);}
 function detail(headers,row,notes='') {
   savedFocus=document.activeElement;
   $('detailTitle').textContent='기록 상세 정보';

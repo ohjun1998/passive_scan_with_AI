@@ -164,7 +164,7 @@ class Gate:
         local = (parts.scheme,parts.netloc)==(urlsplit(self.origin).scheme,urlsplit(self.origin).netloc)
         label=feature["id"]
         row={"id":f"{label}-{len(rows)+1:03d}","method":req.method,
-             "path":path.partition("?")[0] if local else "(다른 출처)", "type":req.resource_type}
+             "path":path.partition("?")[0] if local else "(다른 출처)", "type":req.resource_type, "action":feature["action"]}
         rows.append(row)
         async with self.serial:
             denied = self.stop
@@ -253,17 +253,20 @@ async def exercise(c, provider, model, port, limit, progress):
                 progress(feature["name"]+" 실행 중")
                 rows=[]
                 result={"id":key,"name":feature["name"],"state":"미확인","rows":rows}
+                action = {"id":key, "action":"화면 열기"}
+                result["actions"] = []
                 results.append(result)
                 paths=set(c.get("resources",[]))|set(feature.get("requests",[]))|{feature["open"]}
                 ctx=await browser.new_context(service_workers="block",offline=True,accept_downloads=False)
                 try:
-                    await ctx.route("**/*", lambda route: gate.handle(route,paths,rows,feature))
+                    await ctx.route("**/*", lambda route: gate.handle(route,paths,rows,action))
                     await ctx.route_web_socket("**/*", lambda ws: ws.close())
                     page=await ctx.new_page()
                     page.set_default_timeout(8000)
                     response=await page.goto(c["origin"]+feature["open"],wait_until="domcontentloaded",timeout=120000)
                     if not response or not 200<=response.status<300:
                         raise ValueError("등록한 화면이 열리지 않았습니다.")
+                    result["actions"].append("화면 열기")
                     for step in feature.get("click",[]):
                         if gate.stop:
                             break
@@ -271,7 +274,9 @@ async def exercise(c, provider, model, port, limit, progress):
                         control = area.get_by_role(step["role"], name=step["name"], exact=True)
                         if step.get("optional") and not await control.is_visible():
                             continue
+                        action["action"] = step["name"] + " 클릭"
                         await control.click()
+                        result["actions"].append(action["action"])
                     if not gate.stop:
                         if "expect_text" in feature:
                             await page.get_by_text(feature["expect_text"],exact=True).first.wait_for(state="visible")
@@ -301,6 +306,8 @@ async def exercise(c, provider, model, port, limit, progress):
 
 
 def run(catalog_file, output, provider="local", port=8731, model=None, limit=160, progress=print):
+    if provider not in ("local", "openai", "catalog") or not 1 <= port <= 65535:
+        raise ValueError("모델 공급자와 포트를 확인하세요.")
     if not 1<=limit<=300:
         raise ValueError("요청 예산은 1~300입니다.")
     from local_run import run as build_report
@@ -321,7 +328,7 @@ def run(catalog_file, output, provider="local", port=8731, model=None, limit=160
         runs[0]["featureWalk"]=data
         runs[0]["scope"]=[urlsplit(c["origin"]).hostname]
         write_dashboard(generated,runs)
-        dest=output/("report-"+datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ-")+uuid4().hex[:8])
+        dest=output/("features-"+datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ-")+uuid4().hex[:8])
         generated.parent.rename(dest)
     return dest/"dashboard.html"
 
