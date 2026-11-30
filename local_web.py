@@ -153,7 +153,8 @@ class ReportServer(ThreadingHTTPServer):
                 output = feature_walk.run(path, self.output, provider, port,
                                           progress=lambda step:self.update(step=step))
                 walk = read_dashboard(output)[0]["featureWalk"]
-                if walk["stop"] or any(f["state"] != "화면 확인" for f in walk["features"]):
+                missing_baseline = any("누락" in row["result"] for row in walk.get("inventory",{}).get("baseline",[]))
+                if walk["stop"] or missing_baseline or any(f["state"] != "화면 확인" for f in walk["features"]):
                     phase = "incomplete"
             elif domain:
                 output, failures = scan(domain, self.output, lambda step: self.update(step=step))

@@ -8,7 +8,7 @@ import unicodedata
 # Only presentation labels are read. Form values, DOM IDs and link targets stay in the browser.
 VISIBLE_CONTROLS = """() => {
   const result = new Map();
-  const elements = document.querySelectorAll('h1,h2,h3,h4,[role=heading],nav[aria-label],[role=navigation][aria-label],a[href],button,summary,select,input:not([type=hidden]),[role=button],[role=link],[role=tab],[role=menuitem]');
+  const elements = document.querySelectorAll('h1,h2,h3,h4,[role=heading],nav[aria-label],[role=navigation][aria-label],[role=menu][aria-label],[role=menubar][aria-label],[role=group][aria-label],a[href],button,summary,select,input:not([type=hidden]),[role=button],[role=link],[role=tab],[role=menuitem]');
   for (const el of elements) {
     if (!el.getClientRects().length || el.closest('[hidden],[inert],[aria-hidden=true]') || getComputedStyle(el).visibility!=='visible') continue;
     const role=el.getAttribute('role') || ({H1:'heading',H2:'heading',H3:'heading',H4:'heading',NAV:'navigation',A:'link',BUTTON:'button',SUMMARY:'button',SELECT:'select',INPUT:el.type==='submit'?'button':'input'})[el.tagName];
@@ -41,6 +41,23 @@ def clean(label):
     return " ".join(label.split())[:96]
 
 
+def record_label(session, role, name, audience, where):
+    key=(audience,role,normal(name))
+    seen=session["controls"].setdefault(key,{"role":role,"name":name,"audience":audience,"on":[]})
+    if where not in seen["on"]:
+        seen["on"].append(where)
+    return seen
+
+
+def record_action(session, step, feature_id, action, audience, allowed_labels):
+    # The exact accessible role/name locator completed its UI action, even if the control
+    # disappeared or changed its accessible name before the next whole-page snapshot.
+    name=clean(step.get("name",""))
+    if name and not step.get("placeholder") and (allowed_labels is None or normal(name) in allowed_labels):
+        role={"combobox":"select","searchbox":"input","textbox":"input"}.get(step["role"],step["role"])
+        record_label(session,role,name,audience,feature_id+" · "+action)
+
+
 async def observe(page, session, feature_id, phase, allowed_labels=None, audience="public"):
     snapshot = await page.evaluate(VISIBLE_CONTROLS)
     session["truncated"] |= snapshot["truncated"]
@@ -48,15 +65,11 @@ async def observe(page, session, feature_id, phase, allowed_labels=None, audienc
         label = clean(item["name"])
         if not label or (allowed_labels is not None and normal(label) not in allowed_labels):
             continue
-        key = (audience, item["role"], normal(label))
-        seen = session["controls"].setdefault(key, {"role":item["role"], "name":label, "audience":audience, "on":[]})
+        seen = record_label(session,item["role"],label,audience,feature_id+" · "+phase)
         if allowed_labels is None and item.get("description"):
             description = clean(item["description"])
             if description and "description" not in seen:
                 seen["description"] = description
-        where = feature_id + " · " + phase
-        if where not in seen["on"]:
-            seen["on"].append(where)
 
 
 def reconcile(profile, results, session):
@@ -65,7 +78,7 @@ def reconcile(profile, results, session):
     for item in profile.get("reference", []):
         key = item["id"]
         entries[key] = {"id":key, "name":item["name"], "state":item["state"], "basis":item["basis"],
-                        "source":True, "audience":item.get("audience","public"), "family":item.get("family",""), "observed":False, "controls":[]}
+                        "source":True, "audience":item.get("audience","customer" if item["state"]=="로그인 필요" else "public"), "family":item.get("family",""), "observed":False, "controls":[]}
         for label in item.get("labels", []):
             aliases.setdefault(normal(label), set()).add(key)
     for f in profile["features"]:

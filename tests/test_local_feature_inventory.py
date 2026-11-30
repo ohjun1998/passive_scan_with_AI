@@ -1,4 +1,10 @@
+import json
+from pathlib import Path
+from unittest.mock import patch
+from tempfile import TemporaryDirectory
 import unittest
+
+from feature_roles import prepared_sessions
 
 from feature_inventory import clean, model_options, reconcile, validate_groups, traffic_kind
 
@@ -25,3 +31,34 @@ class FeatureInventoryTests(unittest.TestCase):
         self.assertEqual(traffic_kind("GET","/assets/logo.png","image",{}),"정적 리소스")
         self.assertEqual(traffic_kind("POST","/api/tracking","fetch",{}),"백그라운드")
         self.assertEqual(traffic_kind("GET","/search","xhr",{"business":["/search"]}),"기능 관련")
+
+    def test_baseline_uses_independent_expected_features_and_public_card_evidence(self):
+        profile={"features":[],"reference":[],"baseline":"vulnbank"}
+        session={"controls":{},"truncated":False}
+        rows=lambda: {r["id"]:r["result"] for r in reconcile(profile,[],session)["baseline"]}
+        self.assertEqual(rows()["bill-overview"],"목록 누락")
+        profile["reference"].append(dict(id="bill-overview",name="청구서 납부 안내",state="기능 안내",
+                                         labels=["Bill Payments"],basis="공개 소개 카드"))
+        self.assertEqual(rows()["bill-overview"],"화면 근거 누락")
+        label=dict(role="heading",name="Bill Payments",on=["home · 화면 열기"],audience="customer")
+        session["controls"][("customer","heading","bill payments")]=label
+        self.assertEqual(rows()["bill-overview"],"화면 근거 누락")
+        session["controls"][("public","heading","bill payments")]={**label,"audience":"public"}
+        self.assertEqual(rows()["bill-overview"],"화면 근거 확인")
+
+    def test_prepared_sessions_require_exact_local_origin(self):
+        with TemporaryDirectory() as folder:
+            path=Path(folder)/"roles.json"
+            path.write_text(json.dumps({"origin":"http://localhost:8234","roles":{"customer":"private.test.token"}}))
+            with patch.dict("os.environ",{"PASSIVE_QA_SESSIONS":str(path)}):
+                self.assertEqual(prepared_sessions("http://localhost:8234"),{"customer":"private.test.token"})
+                self.assertEqual(prepared_sessions("http://localhost:8235"),{})
+                self.assertEqual(prepared_sessions("https://example.com"),{})
+
+    def test_exact_clicked_label_survives_dynamic_dom_replacement(self):
+        from feature_inventory import record_action
+        session={"controls":{}}
+        record_action(session,{"role":"button","name":"Open search"},"search","Open search 클릭","public",None)
+        self.assertEqual(session["controls"][("public","button","open search")]["on"],["search · Open search 클릭"])
+        record_action(session,{"role":"button","name":"Private"},"search","Private 클릭","merchant",set())
+        self.assertEqual(len(session["controls"]),1)

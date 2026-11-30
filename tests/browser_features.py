@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 import shutil
 import unittest
+from unittest.mock import patch
 
 from playwright.sync_api import sync_playwright, expect
 from feature_walk import run as run_features
@@ -39,7 +40,10 @@ class App(BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.server.received.append(self.path)
+        if self.path=="/my-list":
+            self.server.session_headers.append(self.headers.get("Authorization"))
         pages = {
+            "/my-list": b'<table><tbody id="rows"><tr><td>Fixture</td><td>Complete</td></tr></tbody></table>',
             "/catalog": b"""<nav><a href="/detail">Details</a></nav>
                 <script>fetch('/catalog', {method:'POST',body:'x'}).catch(()=>{});
                 fetch('/logout').catch(()=>{});</script>""",
@@ -133,3 +137,24 @@ class FeatureBrowserTests(unittest.TestCase):
             self.assertEqual(result["actions"],["화면 열기","Details 클릭"])
             self.assertEqual(walk["sent"],1)
             self.assertIn("결과 영역 · Results",result["criteria"])
+
+    def test_prepared_role_list_and_unavailable_role(self):
+        import json
+        with TemporaryDirectory() as tmp, serving(ThreadingHTTPServer(("127.0.0.1",0),App)) as site:
+            site.received, site.session_headers = [], []
+            folder, origin = Path(tmp), f"http://127.0.0.1:{site.server_port}"
+            path, sessions = folder/"config.json", folder/"sessions.json"
+            token = "temporary.test.credential"
+            sessions.write_text(json.dumps({"origin":origin,"roles":{"merchant":token}}))
+            listing={"container":"#rows","item":"tr","min_cells":2,"empty":"No rows"}
+            f={"id":"available","name":"가맹점 내역","audience":"merchant","open":"/my-list",
+               "session_paths":["/my-list"],"result_list":listing}
+            path.write_text(json.dumps({"read_only":True,"origin":origin,"features":[f,{**f,"id":"unavailable","audience":"customer"}]}))
+            with patch.dict("os.environ",{"PASSIVE_QA_SESSIONS":str(sessions)}):
+                result_path=run_features(path,folder/"results",provider="catalog",progress=lambda msg:None)
+            walk=read_dashboard(result_path)[0]["featureWalk"]
+            self.assertEqual(walk["features"][0]["list_result"],"표시된 항목 1건")
+            self.assertEqual(walk["features"][1]["state"],"로그인 필요")
+            self.assertFalse(walk["features"][1]["rows"])
+            self.assertEqual(site.session_headers,["Bearer "+token])
+            self.assertNotIn(token,result_path.read_text())

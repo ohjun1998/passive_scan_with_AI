@@ -103,7 +103,14 @@ def catalog(path):
                 raise ValueError("제품 링크에는 확인할 상품 표시 이름이 필요합니다.")
             if step.get("role") not in ("link","button","tab","menuitem","textbox","searchbox","combobox") or not isinstance(step.get("name",""),str) or len(step.get("name",""))>100 or not any(step.get(x) for x in ("name","placeholder","contains_text","unique_role")):
                 raise ValueError("클릭할 요소의 역할과 표시 이름이 필요합니다.")
-        if not any(isinstance(f.get(k),str) and f[k].strip() for k in ("expect_title","expect_text","expect_url","expect_heading","expect_excerpt")):
+        listing=f.get("result_list")
+        if listing is not None:
+            if (not isinstance(listing,dict) or not re.fullmatch(r"[.#][A-Za-z][\w-]{0,63}",listing.get("container",""))
+                    or not re.fullmatch(r"[.]?[A-Za-z][\w-]{0,63}",listing.get("item",""))
+                    or not isinstance(listing.get("empty"),str) or not listing["empty"].strip()
+                    or type(listing.get("min_cells",0)) is not int or not 0<=listing.get("min_cells",0)<=30):
+                raise ValueError("목록 결과의 위치·행·빈 상태 문구를 확인하세요.")
+        if not listing and not any(isinstance(f.get(k),str) and f[k].strip() for k in ("expect_title","expect_text","expect_url","expect_heading","expect_excerpt")):
             raise ValueError("완료를 확인할 제목, 표시 문구 또는 URL을 지정하세요.")
     return c
 
@@ -259,6 +266,8 @@ def expected_screen(feature):
     criteria = [name + " · " + feature[key] for key, name in conditions if key in feature]
     if feature.get("result_panel"):
         criteria.insert(0, "결과 영역 · " + feature["result_panel"]["caption"])
+    if "result_list" in feature:
+        criteria.append("목록의 데이터 행 또는 지정된 빈 상태 문구")
     if "expect_option" in feature:
         criteria.append("선택 가능한 항목 · " + feature["expect_option"]["label"])
     criteria.extend("HTTP 2xx · " + path for path in feature.get("require_response",[]))
@@ -307,16 +316,6 @@ async def exercise(c, provider, model, port, limit, progress):
                         reason = type(exc).__name__
                     gate.stop = "모델 선택 실패 · " + reason
                     break
-                if browser is None:
-                    chrome = shutil.which("google-chrome") or shutil.which("chromium")
-                    if not chrome and not Path(pw.chromium.executable_path).exists():
-                        progress("첫 실행용 Chromium 설치 중")
-                        installer=await asyncio.create_subprocess_exec(sys.executable,"-m","playwright","install","chromium")
-                        if await installer.wait():
-                            raise RuntimeError("Chromium 설치 실패. 설치 로그를 확인하세요.")
-                    browser=await pw.chromium.launch(executable_path=chrome or pw.chromium.executable_path,
-                        args=["--proxy-server=http://127.0.0.1:9","--proxy-bypass-list=<-loopback>","--disable-quic",
-                              "--force-webrtc-ip-handling-policy=disable_non_proxied_udp","--disable-background-networking"])
                 feature=next(f for f in remaining if f["id"]==key)
                 remaining.remove(feature)
                 progress(feature["name"]+" 실행 중")
@@ -331,6 +330,16 @@ async def exercise(c, provider, model, port, limit, progress):
                 if audience!="public" and not token:
                     result.update(state="로그인 필요",note="해당 역할의 준비된 로컬 세션 없음")
                     continue
+                if browser is None:
+                    chrome = shutil.which("google-chrome") or shutil.which("chromium")
+                    if not chrome and not Path(pw.chromium.executable_path).exists():
+                        progress("첫 실행용 Chromium 설치 중")
+                        installer=await asyncio.create_subprocess_exec(sys.executable,"-m","playwright","install","chromium")
+                        if await installer.wait():
+                            raise RuntimeError("Chromium 설치 실패. 설치 로그를 확인하세요.")
+                    browser=await pw.chromium.launch(executable_path=chrome or pw.chromium.executable_path,
+                        args=["--proxy-server=http://127.0.0.1:9","--proxy-bypass-list=<-loopback>","--disable-quic",
+                              "--force-webrtc-ip-handling-policy=disable_non_proxied_udp","--disable-background-networking"])
                 action.update(audience=audience,session=token,session_paths=set(feature.get("session_paths",[])))
                 allowed_labels=None if audience=="public" else {feature_inventory.normal(label)
                     for row in c.get("reference",[]) for label in row.get("labels",[])}
@@ -381,6 +390,7 @@ async def exercise(c, provider, model, port, limit, progress):
                         else:
                             await control.click()
                         result["actions"].append(action["action"])
+                        feature_inventory.record_action(ui_inventory,step,key,action["action"],audience,allowed_labels)
                         if step.get("expect"):
                             await page.get_by_text(step["expect"], exact=True).first.wait_for(state="visible", timeout=25000)
                         await settle(page, BrowserError)
@@ -392,6 +402,16 @@ async def exercise(c, provider, model, port, limit, progress):
                             await result_area.wait_for(state="visible")
                         if "expect_text" in feature:
                             await result_area.get_by_text(feature["expect_text"],exact=True).first.wait_for(state="visible", timeout=30000)
+                        if listing := feature.get("result_list"):
+                            container=page.locator(listing["container"])
+                            item=listing["item"]
+                            if cells:=listing.get("min_cells"):
+                                item+=f":has(> td:nth-child({cells}))"
+                            populated=container.locator(item+":visible")
+                            empty=container.get_by_text(listing["empty"],exact=True)
+                            await populated.first.or_(empty).first.wait_for(state="visible",timeout=25000)
+                            count=await populated.count()
+                            result["list_result"]=f"표시된 항목 {count}건" if count else "빈 목록 표시"
                         if "expect_excerpt" in feature:
                             try:
                                 await page.get_by_text(feature["expect_excerpt"], exact=False).first.wait_for(state="visible", timeout=8000)

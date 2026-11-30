@@ -361,7 +361,11 @@
       "require_response": [
         "/api/bill-payments/history"
       ],
-      "expect_text": "No bill payments found"
+      "result_list": {
+        "container": "#bill-payments-list",
+        "item": ".payment-item",
+        "empty": "No bill payments found"
+      }
     },
     {
       "id": "merchant-history",
@@ -400,7 +404,12 @@
       "require_response": [
         "/api/v1/payments"
       ],
-      "expect_text": "No payments yet"
+      "result_list": {
+        "container": "#merchantPaymentsBody",
+        "item": "tr",
+        "empty": "No payments yet",
+        "min_cells": 7
+      }
     }
   ],
   "source": "https://github.com/Commando-X/vuln-bank/blob/4bb7cd5f46921959f034455e5615782481966177/templates/index.html",

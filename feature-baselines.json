@@ -76,7 +76,10 @@
   "oops": [
     {
       "id": "product-search",
-      "name": "상품 검색"
+      "name": "상품 검색",
+      "label": "Search products",
+      "role": "button",
+      "scene": "home"
     },
     {
       "id": "product-detail",
@@ -98,7 +101,10 @@
     },
     {
       "id": "category-index",
-      "name": "분류 목차"
+      "name": "분류 목차",
+      "label": "Weak Hashing Algorithm Category",
+      "role": "link",
+      "scene": "home"
     },
     {
       "id": "exercise",
@@ -125,7 +131,10 @@
   "loop": [
     {
       "id": "filter-board",
-      "name": "게시판 필터"
+      "name": "게시판 필터",
+      "label": "보안 게시판",
+      "role": "button",
+      "scene": "home"
     },
     {
       "id": "search-posts",
