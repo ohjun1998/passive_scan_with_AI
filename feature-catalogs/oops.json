@@ -91,7 +91,8 @@
           "name": "Search",
           "expect": "Artisan Sourdough Bread",
           "proof": [
-            "/api/products/search?q=sourdough"
+            "/api/products/search?q=sourdough",
+            "/products/search?q=sourdough"
           ]
         },
         {

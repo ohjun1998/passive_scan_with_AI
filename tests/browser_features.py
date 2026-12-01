@@ -44,6 +44,8 @@ class App(BaseHTTPRequestHandler):
             self.server.session_headers.append(self.headers.get("Authorization"))
         pages = {
             "/items": b'[]',
+            "/delayed": b"""<button onclick="setTimeout(()=>fetch('/late'),850)">Lookup</button>
+                <button onclick="this.textContent='Done'">Continue</button><p>Ready</p>""",
             "/refresh": b"""<button onclick="fetch('/items')">Refresh</button>
                 <p>Current results</p><script>fetch('/items')</script>""",
             "/my-list": b'<button>Order History</button><button>Personal Example Name</button><table><tbody id="rows"><tr><td>Fixture</td><td>Complete</td></tr></tbody></table>',
@@ -202,3 +204,16 @@ class FeatureBrowserTests(unittest.TestCase):
             self.assertTrue({("tab","Bulletins"),("input","Username"),("button","Find")}.issubset(labels))
             self.assertNotIn("sensitive",str(data["items"]))
             browser.close()
+
+
+    def test_delayed_read_is_recorded_before_the_next_click(self):
+        with TemporaryDirectory() as tmp, serving(ThreadingHTTPServer(("127.0.0.1",0),App)) as site:
+            site.received=[]
+            folder=Path(tmp); config=folder/"delayed.json"
+            f={"id":"flow","name":"연속 조회","open":"/delayed","requests":["/late"],
+               "click":[{"role":"button","name":"Lookup","proof":["/late"]},{"role":"button","name":"Continue"}],"expect_text":"Done"}
+            config.write_text(json.dumps({"read_only":True,"origin":f"http://127.0.0.1:{site.server_port}","features":[f]}))
+            out=run_features(config,folder/"out",provider="catalog",progress=lambda msg:None)
+            result=read_dashboard(out)[0]["featureWalk"]["features"][0]
+            self.assertEqual(result["state"],"화면 확인")
+            self.assertEqual([(r["phase"],r["path"]) for r in result["rows"]],[(0,"/delayed"),(1,"/late")])
