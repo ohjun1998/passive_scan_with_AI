@@ -1,0 +1,89 @@
+name: Isolated Docker store QA
+on:
+  push:
+    branches: [qa/docker-store-20261201]
+
+permissions:
+  contents: read
+
+jobs:
+  docker-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      APP_TAG: bkimminich/juice-shop:v20.3.0
+      RUNNER_IMAGE: passive-store-qa:local
+      OUT: /tmp/passive-store-qa-results
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build QA image
+        id: build
+        run: |
+          mkdir -p "$OUT/regressions"
+          docker build -t "$RUNNER_IMAGE" -f qa/docker-store/Dockerfile .
+      - name: Verify local upload and source regressions in Docker
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --shm-size=1g \
+            -v "$GITHUB_WORKSPACE:/src:ro" -v "$OUT:/out" "$RUNNER_IMAGE" \
+            python qa/docker-store/offline.py --repo /src --kit /src/qa/docker-store/inputs.zip --output /out/offline --workflow
+      - name: Start unexposed stock application
+        id: app
+        if: ${{ always() && !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          docker pull "$APP_TAG"
+          docker run --name qa-stock-shop --network none -d "$APP_TAG"
+          echo "APP_IMAGE_ID=$(docker image inspect "$APP_TAG" --format '{{.Id}}')" >> "$GITHUB_ENV"
+      - name: Verify shop with the local scanner
+        if: ${{ always() && !cancelled() && steps.app.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          docker run --rm --network container:qa-stock-shop --shm-size=1g \
+            -v "$GITHUB_WORKSPACE:/src:ro" -v "$OUT:/out" -e APP_IMAGE_ID "$RUNNER_IMAGE" \
+            bash -euo pipefail -c '
+              socat TCP4-LISTEN:24800,bind=127.0.0.1,reuseaddr,fork TCP4:127.0.0.1:3000 &
+              proxy=$!
+              trap "kill $proxy 2>/dev/null || true" EXIT
+              for i in $(seq 1 90); do
+                curl --noproxy "*" -fsS --max-time 2 -o /dev/null http://127.0.0.1:24800/ && break
+                sleep 1
+              done
+              curl --noproxy "*" -fsS --max-time 5 -o /dev/null http://127.0.0.1:24800/
+              python -u qa/docker-store/store_case.py'
+      - name: Run unit regression suite in Docker
+        if: ${{ always() && !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --shm-size=1g \
+            -v "$GITHUB_WORKSPACE:/src:ro" -v "$OUT:/out" "$RUNNER_IMAGE" \
+            bash -euo pipefail -c '
+              mkdir -p /tmp/regression-src
+              tar --exclude=.git -C /src -cf - . | tar -C /tmp/regression-src -xf -
+              cd /tmp/regression-src
+              PYTHONPATH="$PWD:$PWD/tests" python -m unittest discover -s tests -p "test_*.py" -v 2>&1 | tee /out/regressions/unit.log'
+      - name: Run browser regression suite in Docker
+        if: ${{ always() && !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --shm-size=1g \
+            -v "$GITHUB_WORKSPACE:/src:ro" -v "$OUT:/out" "$RUNNER_IMAGE" \
+            bash -euo pipefail -c '
+              mkdir -p /tmp/regression-src
+              tar --exclude=.git -C /src -cf - . | tar -C /tmp/regression-src -xf -
+              cd /tmp/regression-src
+              PYTHONPATH="$PWD:$PWD/tests" python -m unittest discover -s tests -p "browser_*.py" -v 2>&1 | tee /out/regressions/browser.log'
+      - name: Preserve available results
+        if: always()
+        run: |
+          docker rm -f qa-stock-shop >/dev/null 2>&1 || true
+          if [[ -d "$OUT" ]]; then sudo chown -R "$(id -u):$(id -g)" "$OUT"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: docker-store-results
+          path: ${{ env.OUT }}/
+          retention-days: 7
+          if-no-files-found: warn
