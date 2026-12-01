@@ -1,0 +1,57 @@
+name: Isolated VulnBank read-only Docker QA
+on:
+  push:
+    branches: [qa/docker-bank-20261201]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      OUT: /tmp/bank-qa-results
+      PRIVATE_FIXTURE: /tmp/bank-qa-private
+      BANK_REVISION: 4bb7cd5f46921959f034455e5615782481966177
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Build scanner and boot pinned bank with isolated Postgres
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$OUT/bank" "$OUT/populated"
+          install -d -m 700 "$PRIVATE_FIXTURE"
+          docker build -f qa/bank/Dockerfile -t bank-qa-scanner . &
+          build=$!
+          bash qa/bank/start-bank.sh
+          wait "$build"
+          echo "APP_IMAGE_ID=$(docker image inspect bank-qa-app --format '{{.Id}}')" >> "$GITHUB_ENV"
+      - name: Prepare disposable customer and merchant sign-in sessions
+        shell: bash
+        run: |
+          set -euo pipefail
+          python qa/bank/feature_host.py vulnbank &
+          proxy=$!
+          trap 'kill "$proxy" || true' EXIT
+          for i in $(seq 1 90); do
+            if curl --noproxy '*' -fsS --max-time 2 -o /dev/null http://127.0.0.1:24804/; then break; fi
+            sleep 1
+          done
+          curl --noproxy '*' -fsS --max-time 3 -o /dev/null http://127.0.0.1:24804/
+          PYTHONPATH=qa/bank python -c 'from pathlib import Path; from bank_sessions import prepare; import os; prepare(Path(os.environ["PRIVATE_FIXTURE"])/"sessions.json")'
+      - name: Run all registered read-only flows and compare ledger snapshots
+        shell: bash
+        run: bash qa/bank/measure.sh baseline
+      - name: Seed historical examples and repeat two read-only histories
+        shell: bash
+        run: |
+          set -euo pipefail
+          python qa/bank/populated.py
+          bash qa/bank/measure.sh populated
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: bank-readonly-qa
+          path: /tmp/bank-qa-results/
+          if-no-files-found: error
+          retention-days: 7
