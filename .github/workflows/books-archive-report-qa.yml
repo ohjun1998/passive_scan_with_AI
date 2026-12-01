@@ -1,0 +1,113 @@
+# 2026-12-01 요청 기록: Books to Scrape의 공개 기록이 실제 HTML에 반영되는지 확인.
+name: Books public archive report QA
+on:
+  push:
+    branches: [qa/books-archive-report-20261201]
+    paths: [.github/workflows/books-archive-report-qa.yml]
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    env:
+      SCAN_MODE: collect
+      TARGET_DOMAIN: books.toscrape.com
+      TARGET_DOMAINS: books.toscrape.com
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate exact public archive test scope
+        id: scope
+        run: python host_inventory.py scope
+      - name: Install report dependencies
+        run: python -m pip install -r requirements-local.txt
+      - name: Query the four public indexes
+        env:
+          SCAN_HOST: ${{ steps.scope.outputs.host }}
+        run: |
+          mkdir -p inventory
+          python - <<'PYTHON'
+          from concurrent.futures import ThreadPoolExecutor
+          from pathlib import Path
+          import subprocess, sys
+          from host_archive_sources import SOURCES
+          def collect(source):
+              subprocess.run([sys.executable, "host_archive_sources.py", source, str(Path("inventory") / (source + ".json"))], check=True)
+          with ThreadPoolExecutor(max_workers=4) as workers:
+              list(workers.map(collect, SOURCES))
+          PYTHON
+      - name: Render the HTML with the standard single-host generator
+        env:
+          SCAN_HOST: ${{ steps.scope.outputs.host }}
+        run: python host_inventory.py report --file Books_to_Scrape_Report.html
+      - name: Verify the embedded report against every source and URL
+        run: |
+          python - <<'PYTHON'
+          import json
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          from host_inventory import read_archive, SOURCES
+          from report_dashboard import read_dashboard
+          html = Path("Books_to_Scrape_Report.html")
+          checked = read_archive(html)
+          run, = read_dashboard(html)
+          report = run["archiveRecon"]
+          files = {name: json.loads(Path("inventory", name + ".json").read_text()) for name in SOURCES}
+          assert checked["host"] == "books.toscrape.com"
+          assert len(report["sources"]) == len(files) == 4
+          for row in report["sources"]:
+              original = files[row["name"]]
+              assert all(row[k] == original[k] for k in ("inputCount", "acceptedCount", "rejectedCount", "state"))
+          expected = {rec["url"] for raw in files.values() for rec in raw["records"]}
+          actual = {row["url"] for row in report["paths"]}
+          assert actual == expected == {row[0] for row in run["urls"]}
+          assert all(urlsplit(url).hostname == checked["host"] for url in actual)
+          print("Unique paths:", len(actual))
+          for row in report["sources"]:
+              print(row["name"], row["state"], row["acceptedCount"], row["detail"])
+          PYTHON
+      - name: Package only the test HTML for the requester
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/report.crt" <<'CERTIFICATE'
+          -----BEGIN CERTIFICATE-----
+          MIIENzCCAp+gAwIBAgIUKV9DjsLkjm4h/7kbW29fftlf6bIwDQYJKoZIhvcNAQEL
+          BQAwKzEpMCcGA1UEAwwgQm9va3MgYXJjaGl2ZSBRQSByZXBvcnQgZGVsaXZlcnkw
+          HhcNMjYxMjAxMTM0MjE2WhcNMjYxMjA0MTM0MjE2WjArMSkwJwYDVQQDDCBCb29r
+          cyBhcmNoaXZlIFFBIHJlcG9ydCBkZWxpdmVyeTCCAaIwDQYJKoZIhvcNAQEBBQAD
+          ggGPADCCAYoCggGBAKyMMCjImVR3FEUByojQba+0eko+42i++Nvr9lCTfr795WJl
+          PXqQM147Xg1acKjunifQvHoHzFRjJFLFAnJZ+wzGsdyn48YQx9GD3VNN46x+xstU
+          vru4DsCt7WI/scpkvxiix9edXBTZyn8GwFQBG8GNpl1GQCF9Tfj0+J8nRzDhZeYN
+          hQVLzzhdNM9FmW9QcqJSSedZ4r6+OUIKMimRkYIp335d2dsF3c50nF0R2futQDT1
+          FmidavPTR7XK4r6n6qJlj9w7rZyurZ8zE/eFBPnFiw59to498zM6RFeYOCxiloNH
+          zebx44KqK9QjlrH1tzYz4f6XPhgsGdLcdAo9lMV+CJ1scxfdW2yxZWez0DFAVVtV
+          LJB3I96QTAFwBm3a97eaGopeIvSVgdCYveNjfnjB+UCGiJ3E3N4zHEs9TgPWQ7a4
+          3wVI71610Lxx/mmicHtiPPXZhH0yf7+XVOrg/biXT8R/gDOZotyFW4jkBAPNv/Vq
+          1lFC3L4k79Opw3P2hQIDAQABo1MwUTAdBgNVHQ4EFgQUo3NMGtZBcS84aZHSRcuI
+          aC/xWTEwHwYDVR0jBBgwFoAUo3NMGtZBcS84aZHSRcuIaC/xWTEwDwYDVR0TAQH/
+          BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEADU1BCO/OtV4zLLOyfEsMTyoO4NBf
+          7y2jwlHeID0a/C22E0qmzQwJcUjWd/+m8CuyDTNlQ+vfDTrx32GVUJitTddM3lXE
+          u5gXe9N9lRNXi6KZs9lNTQd3fen0kd1FZZ3In1/LuMq1PFf1+mC9DlcWuEJseKuD
+          hI6kTH6yLtEHKJjCxEBpFRPaDvrT0+7A49o0+Z5+lVC8fazGGnMvVpsvOuh8vEoj
+          jTRK/rly7o4yCETGBrL3m2LS4AETqJg7LVotAdIDRicaSBy/ex7mPWc78dAOsvoi
+          xucjy8kLc2gphoTegldZ9KiwCHJ5jAsA35PiLlSrstY7XVzGB4Rip3YtIzDxCQ27
+          Di8Dq4Uk+Ivf2tpPHhk79cnu4yr78FDexyHTy8+qj1kukDEYzQa+ukrvLjJgNkrj
+          2IKc8HKJgM1qIkIcCaH6R/BFIxK6vGGVMNhsYu7y0y3fGGIwmE1il8/QBwzzlDGc
+          HZdGGR2w+DtkwLdtnVXMeElRNzw6NTqXhmj9
+          -----END CERTIFICATE-----
+          CERTIFICATE
+          openssl cms -encrypt -binary -aes256 -in Books_to_Scrape_Report.html -outform DER -out Books_Report.cms "$RUNNER_TEMP/report.crt"
+          sha256sum Books_to_Scrape_Report.html > report.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: books-archive-report
+          path: |
+            Books_Report.cms
+            report.sha256
+          if-no-files-found: error
+          retention-days: 7
