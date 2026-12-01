@@ -102,11 +102,18 @@ class FeatureBrowserTests(unittest.TestCase):
                 with ui.expect_popup() as popup:
                     ui.locator("#openReport").click()
                 report = popup.value
-                expect(report.get_by_role("heading", name="기능별 요청·응답")).to_be_visible()
+                summary = report.get_by_role("heading", name="수집 결과 요약", exact=True)
+                expect(summary).to_be_visible()
+                expect(report.locator(".feature-group")).to_have_count(0)
+                report.get_by_role("button", name="기능별 요청·응답", exact=True).click()
+                expect(report.get_by_role("heading", name="기능별 요청·응답", level=2)).to_be_visible()
                 expect(report.get_by_role("heading",name="기능 점검 범위")).to_be_visible()
                 report.locator(".coverage-state summary").filter(has_text="실행 확인").first.click()
                 report.get_by_role("button",name="동작과 통신 열기").first.click()
                 expect(report.locator(".exchange summary").filter(has_text="GET /detail")).to_have_count(1)
+                report.get_by_role("button", name="대시보드", exact=True).click()
+                expect(summary).to_be_visible()
+                expect(report.locator(".exchange")).to_have_count(0)
                 browser.close()
             data = read_dashboard(next((folder/"reports").glob("*/dashboard.html")))[0]["featureWalk"]
             self.assertEqual([f["state"] for f in data["features"]],["화면 확인","중단","미실행"])
