@@ -138,13 +138,16 @@ class ReportServer(ThreadingHTTPServer):
                     return
             else:
                 if state == "completed":
-                    if conclusion == "success" and after_success:
+                    partial = conclusion == "failure" and actions_run.partial_report_available(run_id, token)
+                    ready = conclusion == "success" or partial
+                    if ready and after_success:
                         self.update(remote_ready=True, step="완료된 정찰 보고서를 이 PC로 가져오는 중")
                         output = after_success(run_id, token)
                         self.update(phase="done", url=self.report_url(output), finished=now(), step="")
                         return
-                    self.update(phase="done" if conclusion == "success" else "error", finished=now(),
-                                message=("HTML 보고서가 준비되었습니다." if conclusion == "success" else
+                    self.update(phase="done" if ready else "error", finished=now(), remote_ready=ready,
+                                message=("일부 작업이 실패했습니다. 확보한 자료로 작성한 보고서를 열 수 있습니다." if partial else
+                                         "HTML 보고서가 준비되었습니다." if ready else
                                          f"GitHub 작업 종료 ({conclusion}). 실행 로그를 확인하세요."))
                     return
                 self.update(step=f"GitHub Actions #{run_id} · " + ("실행 중" if state == "in_progress" else "대기 중"))

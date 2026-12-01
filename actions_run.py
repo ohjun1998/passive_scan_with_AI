@@ -65,6 +65,16 @@ def status(run_id, token):
     return result["status"], result.get("conclusion")
 
 
+def partial_report_available(run_id, token):
+    """A failed collector runner may coexist with a published partial report."""
+    try:
+        result = api(f"/runs/{run_id}/artifacts?name=passive-domain-report-secured", token)
+        return any(a.get("name") == "passive-domain-report-secured" and a.get("expired") is False
+                   for a in result["artifacts"])
+    except (ConnectionError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
 def download_report(run_id, token, directory):
     """Download just the encrypted single-host report from this completed run."""
     if type(run_id) is not int or run_id <= 0:

@@ -72,6 +72,18 @@ def upload(server, items, **options):
 
 
 class WebReconTests(unittest.TestCase):
+    def test_failed_collector_run_can_publish_a_reviewable_report(self):
+        with TemporaryDirectory() as tmp, launcher(Path(tmp)) as server:
+            with patch("actions_run.credential", return_value="fixture"), patch("actions_run.dispatch", return_value=123), \
+                    patch("actions_run.status", return_value=("completed", "failure")), patch("actions_run.api") as api:
+                api.return_value = {"artifacts":[{"name":"passive-domain-report-secured","expired":False}]}
+                server.follow_actions("shop.example.test")
+                self.assertEqual(server.job["phase"], "done")
+                self.assertTrue(server.job["remote_ready"])
+                api.return_value = {"artifacts":[]}
+                server.follow_actions("shop.example.test")
+                self.assertEqual(server.job["phase"], "error")
+
     def test_import_and_remote_completion_keep_evidence_local(self):
         with TemporaryDirectory() as directory:
             folder = Path(directory)
