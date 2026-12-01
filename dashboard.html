@@ -337,7 +337,7 @@ function chart() {
   const received=[...responses.values()].reduce((sum,n)=>sum+n,0);
   return '<div class="status-chart"><div class="donut" style="background:'+fill+'"><div class="donut-label"><b>'+
     total.toLocaleString()+'</b><span>고유 URL</span></div></div><div class="table-wrap"><table aria-label="HTTP 상태 집계">'+
-    '<thead><tr><th>상태</th><th>URL별 마지막 상태</th><th>전체 수신 응답</th></tr></thead><tbody>'+body+'</tbody>'+
+    '<thead><tr><th>상태</th><th>URL별 마지막 상태</th><th>'+(run.responseStatusSource==='url-probes'?'URL 검사 수신 응답':'전체 수신 응답')+'</th></tr></thead><tbody>'+body+'</tbody>'+
     '<tfoot><tr><th scope="row">합계</th><td>'+total.toLocaleString()+'개</td><td>'+
     (available?received.toLocaleString()+'건':'미집계')+'</td></tr></tfoot></table></div></div>';
 }
@@ -483,7 +483,7 @@ function httpHeaders(headers) {
 function exchangeDetail(row) {
   const received=row.state==='response';
   const outcome=received?'HTTP '+row.status:row.state==='blocked'?'전송 전 차단':row.state==='failed'?'전송 오류':'처리 결과 미확인';
-  const request=received?'<pre>'+httpHeaders(row.request_headers)+'</pre>':'';
+  const request=received?'<h5>요청</h5><pre>'+httpHeaders(row.request_headers)+'</pre>':'';
   const response=received?'<h5>응답</h5><pre>'+httpHeaders(row.headers)+'</pre><p>'+escape(row.bytes)+' 바이트 · '+escape(row.ms)+' ms</p><p class="mono">SHA-256 '+escape(row.sha256)+'</p>':'<p>응답 기록 없음</p>';
   return '<details class="exchange"><summary>'+badge(outcome)+(row.traffic?' '+badge(row.traffic):'')+' <code>'+escape(row.method)+' '+escape(row.path)+'</code></summary>'+
     '<p>'+escape(row.id)+' · '+escape(row.type)+(row.action?' · '+escape(row.action):'')+'</p>'+request+response+(row.note?'<p>'+escape(row.note)+'</p>':'')+'</details>';

@@ -141,7 +141,7 @@ def write_dashboard(path, runs):
         elif isinstance(run.get("featureWalk"), dict):
             item["featureWalk"] = with_candidate_groups(run["featureWalk"])
             walks = [item["featureWalk"]]
-        if walks:
+        if walks and run.get("responseStatusSource") != "url-probes":
             counts = feature_response_counts(walks)
             if counts is not None:
                 item["responseStatusCounts"] = counts
@@ -161,7 +161,28 @@ def write_dashboard(path, runs):
             temporary.unlink(missing_ok=True)
 
 
-def generate_dashboard(wb, output, scope, scripts, previous_dir, *, response_counts=None):
+def read_feature_walk(path, scope):
+    walk = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(walk, dict) or not isinstance(walk.get("origin"), str):
+        raise ValueError("기능별 브라우저 기록에 사이트 주소가 필요합니다.")
+    origin = urlsplit(walk["origin"])
+    if (origin.scheme != "https" or origin.hostname not in scope
+            or origin.netloc != origin.hostname or origin.path not in ("", "/")
+            or origin.query or origin.fragment):
+        raise ValueError("기능별 브라우저 기록의 사이트 주소가 이번 보고서의 대상과 일치하지 않습니다.")
+    features = walk.get("features")
+    if not isinstance(features, list) or not features:
+        raise ValueError("기능별 브라우저 기록에 실행한 시나리오 또는 미실행 사유가 필요합니다.")
+    for feature in features:
+        if (not isinstance(feature, dict) or not all(isinstance(feature.get(k), str) and feature[k]
+                                                    for k in ("id", "name", "state"))
+                or not isinstance(feature.get("rows"), list)
+                or not all(isinstance(row, dict) and isinstance(row.get("state"), str) for row in feature["rows"])):
+            raise ValueError("기능별 브라우저 기록의 시나리오 또는 요청·응답 형식이 올바르지 않습니다.")
+    return walk
+
+
+def generate_dashboard(wb, output, scope, scripts, previous_dir, *, response_counts=None, feature_walk=None):
     images = output.parent / "screenshot_report" / "images"
     formats = {".png", ".jpg", ".jpeg", ".webp"}
     names = [p.name for p in images.iterdir() if p.is_file() and p.suffix.lower() in formats] if images.is_dir() else []
@@ -169,6 +190,10 @@ def generate_dashboard(wb, output, scope, scripts, previous_dir, *, response_cou
     current = workbook_snapshot(wb, generated=stamp, scope=scope, scripts=scripts, images=names)
     if response_counts is not None:
         current["responseStatusCounts"] = response_counts
+    if feature_walk is not None:
+        current["featureWalk"] = feature_walk
+        # The main dashboard counts URL probes; browser responses appear in the feature view.
+        current["responseStatusSource"] = "url-probes"
     runs = [current]
     previous = sorted(previous_dir.glob("passive_recon_report_*.html"), reverse=True)
     for path in previous:

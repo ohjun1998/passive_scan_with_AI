@@ -13,7 +13,7 @@ on:
           - collect
           - bounded-probe
       external_verification:
-        description: 'full에서 사전 등록한 GitHub 테스트 토큰의 외부 유효성 검증 (기본 OFF)'
+        description: 'full 외부 전송 · 등록된 테스트 토큰 검증 및 설정된 Discord 알림 (기본 OFF)'
         type: boolean
         default: false
       screenshots:
@@ -901,12 +901,42 @@ jobs:
         path: previous_report/
     - run: cd previous_report && unzip -P "${{ secrets.ACTIONS_CRYPTO_PASSWORD }}" passive_recon_report_secured.zip || true
 
+    - name: 쪽빛문고 기능 기록 대상 확인
+      if: inputs.mode == 'full'
+      id: bookshop
+      run: |
+        if grep -Fxq 'jjokbit-bookshop-qa.dhwns5285.chatgpt.site' targets.txt; then
+          echo 'enabled=true' >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: 쪽빛문고 조회용 브라우저 준비
+      if: steps.bookshop.outputs.enabled == 'true'
+      run: |
+        python -m pip install playwright
+        python -m playwright install --with-deps chromium
+
+    - name: 쪽빛문고 검색과 상세 보기 기록
+      if: steps.bookshop.outputs.enabled == 'true'
+      env:
+        TARGET_DOMAINS: ${{ secrets.TARGET_DOMAINS }}
+      run: python -u bookshop_walk.py --output "$RUNNER_TEMP/bookshop-walk.json"
+
     - name: HTML 통합 대시보드 생성
-      run: python -u txt_to_excel.py
+      env:
+        BOOKSHOP: ${{ steps.bookshop.outputs.enabled }}
+      run: |
+        options=()
+        if [[ "$BOOKSHOP" == true ]]; then
+          options+=(--feature-walk "$RUNNER_TEMP/bookshop-walk.json")
+        fi
+        python -u txt_to_excel.py "${options[@]}"
 
     - name: 생성된 HTML의 HTTP 결과 확인
+      env:
+        BOOKSHOP: ${{ steps.bookshop.outputs.enabled }}
       run: |
         python - <<'PYREPORT' | tee -a "$GITHUB_STEP_SUMMARY"
+        import os
         from collections import Counter
         from pathlib import Path
         from urllib.parse import urlsplit
@@ -922,6 +952,22 @@ jobs:
                      and urlsplit(row[0]).scheme == "https" and urlsplit(row[0]).path in ("", "/")
                      and not urlsplit(row[0]).query and not urlsplit(row[0]).fragment}
             print("HTML HTTPS 첫 페이지 상태:", ", ".join(sorted(roots)) or "기록 없음")
+        if os.environ.get("BOOKSHOP") == "true" and not (current.get("featureWalk") or {}).get("features"):
+            raise ValueError("등록된 쪽빛문고의 기능 기록이 최종 HTML에 없습니다.")
+        if current.get("featureWalk"):
+            walk = current["featureWalk"]
+            for feature in walk["features"]:
+                print(f"기능 확인 · {feature['name']} · {feature['state']}")
+                if feature.get("note"):
+                    print(f"  화면 확인 메모 · {feature['note']}")
+                for phase in feature.get("phases", []):
+                    rows = [r for r in feature["rows"] if r.get("phase") == phase["index"]]
+                    responses = [r for r in rows if r.get("state") == "response"]
+                    print(f"  {phase.get('activity', feature['name'])} / {phase['action']} · HTTP 응답 {len(responses)}건")
+                    for proof in phase.get("proof", []):
+                        for row in responses:
+                            if row["id"] in proof["matches"]:
+                                print(f"    {row['method']} {row['path']} → HTTP {row['status']}")
         PYREPORT
 
     - name: 🗂️ 에러 로그 취합 및 최종 리포트 금고 봉인
@@ -943,6 +989,7 @@ jobs:
         retention-days: 14
 
     - name: 디스코드 배송
+      if: inputs.mode != 'full' || inputs.external_verification
       env:
         DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
       run: python upload_to_discord.py || true
