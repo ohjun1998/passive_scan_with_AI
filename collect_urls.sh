@@ -51,7 +51,7 @@ for TARGET_FILE in results/*_all_targets.txt; do
   if [ "$SCAN_MODE" = "full" ]; then
     (
       echo "  [+] [Katana] 크롤링 중..."
-      katana -list "$TARGET_FILE" -d 2 -c 5 -rl 50 -jc -silent | uro > "results/${SAFE_DOMAIN}_katana_${GROUP}.txt" 2>/dev/null || true
+      katana -list "$TARGET_FILE" -fs fqdn -d 2 -c 5 -rl 50 -jc -silent | uro > "results/${SAFE_DOMAIN}_katana_${GROUP}.txt" 2>/dev/null || true
     ) &
   fi
 
