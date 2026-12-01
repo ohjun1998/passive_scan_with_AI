@@ -204,8 +204,18 @@ def exchange(origin, path, method, accept, token=None, cookie=False):
 
 def start_phase(result, current, index, name, targets):
     current.update(action=name, phase=index, proof_targets=tuple(dict.fromkeys(targets)))
+    current["proof_events"]=[asyncio.Event() for _ in current["proof_targets"]]
     result["phases"].append({"index":index, "action":name,
                              "proof":[{"method":"GET","path":p.partition("?")[0],"matches":[]} for p in current["proof_targets"]]})
+
+
+async def await_phase_proof(current):
+    events=current["proof_events"]
+    if events:
+        try:
+            await asyncio.wait_for(asyncio.gather(*(event.wait() for event in events)),timeout=12)
+        except asyncio.TimeoutError:
+            raise ValueError("해당 동작에서 요구한 GET 성공 응답을 확인하지 못했습니다.") from None
 
 
 def evaluate_proof(result):
@@ -237,8 +247,10 @@ class Gate:
         row["phase"]=feature.get("phase",0)
         targets=feature.get("proof_targets", ())
         speculative=any("prefetch" in req.headers.get(h,"").lower() for h in ("purpose","sec-purpose")) or "next-router-prefetch" in req.headers
+        proof_event=None
         if local and req.method=="GET" and path in targets and not speculative and req.resource_type in ("document","xhr","fetch"):
             row["_proof_slot"]=targets.index(path)
+            proof_event=feature["proof_events"][row["_proof_slot"]]
         row["traffic"]=feature_inventory.traffic_kind(req.method,parts.path,req.resource_type,feature)
         rows.append(row)
         async with self.serial:
@@ -280,6 +292,8 @@ class Gate:
                 # Restrict browser-originated side effects; all actual HTTP uses exchange().
                 deliver["content-security-policy"]=(deliver.get("content-security-policy","")+", " if deliver.get("content-security-policy") else "")+"form-action 'none'; frame-src 'none'; object-src 'none'; worker-src 'none'"
                 await route.fulfill(status=status,headers=deliver,body=data)
+                if proof_event is not None and 200<=status<300:
+                    proof_event.set()
             except (OSError, ValueError, http.client.HTTPException) as exc:
                 self.stop="연결 또는 응답 처리 중단"
                 row.update(state="failed",note=type(exc).__name__)
@@ -396,6 +410,7 @@ async def exercise(c, provider, model, port, limit, progress):
                     if not response or not 200<=response.status<300:
                         raise ValueError("등록한 화면이 열리지 않았습니다.")
                     result["actions"].append("화면 열기")
+                    await await_phase_proof(action)
                     if feature.get("click"):
                         await settle(page, BrowserError)
                     await feature_inventory.observe(page, ui_inventory, key, "화면 열기", allowed_labels, audience)
@@ -436,6 +451,10 @@ async def exercise(c, provider, model, port, limit, progress):
                         feature_inventory.record_action(ui_inventory,step,key,action["action"],audience,allowed_labels)
                         if step.get("expect"):
                             await page.get_by_text(step["expect"], exact=True).first.wait_for(state="visible", timeout=25000)
+                        if step.get("product_link"):
+                            selected_url=c["origin"]+href
+                            await page.wait_for_url(lambda url:url==selected_url,wait_until="domcontentloaded",timeout=30000)
+                        await await_phase_proof(action)
                         await settle(page, BrowserError)
                         await feature_inventory.observe(page, ui_inventory, key, action["action"], allowed_labels, audience)
                     if not gate.stop:
