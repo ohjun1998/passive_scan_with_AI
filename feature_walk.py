@@ -89,12 +89,15 @@ def catalog(path):
         steps = f.get("click", [])
         if not isinstance(steps,list) or len(steps)>8:
             raise ValueError("기능별 클릭은 최대 8단계입니다.")
+        activity_labels=[f.get("activity"), f.get("open_activity"), *(step.get("activity") for step in steps)]
+        if any(v is not None and (not isinstance(v,str) or not v.strip() or len(v)>100) for v in activity_labels):
+            raise ValueError("보고서의 업무 이름은 1~100자 문구로 지정하세요.")
         for spec in [f.get("open_proof", []), *(step.get("proof", []) for step in steps)]:
             if not isinstance(spec, list) or len(spec)>8 or any(not isinstance(path,str) or
                     path not in [f["open"], *f.get("requests",[])] for path in spec):
                 raise ValueError("단계별 GET 응답 근거는 등록된 조회 경로여야 합니다.")
         for step in steps:
-            if step.get("within") not in (None, "navigation", "dialog", "main") or type(step.get("optional", False)) is not bool:
+            if step.get("within") not in (None, "navigation", "dialog", "main") or type(step.get("optional", False)) is not bool or type(step.get("supporting",False)) is not bool:
                 raise ValueError("클릭할 화면 영역 또는 선택 단계를 확인하세요.")
             kind = step.get("kind", "click")
             if kind not in ("click","fill","enter","select") or (kind in ("fill","enter") and step.get("role") not in ("textbox","searchbox")):
@@ -200,6 +203,49 @@ def exchange(origin, path, method, accept, token=None, cookie=False):
         return resp.status, safe, raw, headers
     finally:
         conn.close()
+
+
+def step_caption(step):
+    label=step.get("label") or step.get("name") or step.get("placeholder") or step.get("contains_text") or step.get("role") or "화면 요소"
+    suffix={"fill":" 입력", "enter":" 검색 실행", "click":" 클릭","select":" 선택"}
+    return label + suffix[step.get("kind","click")]
+
+
+def apply_activity_labels(walk, profile):
+    """Enrich recorded phases for display. Never add observations or grant requests."""
+    catalog_features={f["id"]:f for f in profile["features"]}
+    # A completed stand-alone route/sequence can also be a prerequisite of another
+    # journey. Only infer a common activity from identical, unambiguous definitions.
+    prefixes={}
+    for f in catalog_features.values():
+        signature=[{k:v for k,v in step.items() if k!="activity"} for step in f.get("click",[])]
+        key=(f.get("audience","public"),f["open"],json.dumps(signature,sort_keys=True))
+        prefixes.setdefault(key,[]).append(f)
+    for journey in walk["features"]:
+        f=catalog_features.get(journey["id"])
+        if f is None or f.get("audience","public")!=journey.get("audience","public"):
+            continue
+        steps=f.get("click",[])
+        for phase in journey.get("phases",[]):
+            index=phase["index"]
+            if type(index) is not int or not 0<=index<=len(steps):
+                continue
+            if phase["action"]!=("화면 열기" if index==0 else step_caption(steps[index-1])):
+                continue
+            explicit=f.get("open_activity") if index==0 else steps[index-1].get("activity")
+            owner=f
+            if not explicit and not f.get("activity"):
+                prefix=[{k:v for k,v in step.items() if k!="activity"} for step in steps[:index]]
+                key=(f.get("audience","public"),f["open"],json.dumps(prefix,sort_keys=True))
+                matches=prefixes.get(key,[])
+                if len(matches)==1:
+                    owner=matches[0]
+            name=explicit or owner.get("activity")
+            phase["activity"]=name or owner["name"]
+            phase["activity_key"]=("activity:"+name) if name else ("journey:"+owner["id"])
+            if index and steps[index-1].get("supporting"):
+                phase["supporting"]=True
+    return walk
 
 
 def start_phase(result, current, index, name, targets):
@@ -434,9 +480,8 @@ async def exercise(c, provider, model, port, limit, progress):
                             if not href or not re.fullmatch(r"/products/c[a-z0-9]{24}",href):
                                 raise ValueError("상품 링크가 검토된 상세 경로와 다릅니다.")
                             paths.add(href)
-                        label = step.get("label") or step.get("name") or step.get("placeholder") or step.get("contains_text")
                         kind = step.get("kind","click")
-                        phase_name = label + {"fill":" 입력", "enter":" 검색 실행", "click":" 클릭","select":" 선택"}[kind]
+                        phase_name = step_caption(step)
                         targets=[href] if step.get("product_link") else []
                         start_phase(result,action,index,phase_name,[*targets,*step.get("proof",[])])
                         if kind == "fill":
@@ -522,8 +567,8 @@ async def exercise(c, provider, model, port, limit, progress):
     inventory = feature_inventory.reconcile(c, results, ui_inventory)
     if not gate.stop and provider != "catalog" and inventory["unmatched"]:
         await asyncio.to_thread(feature_inventory.group_controls, inventory, provider, model, port, model_json)
-    return {**metadata, "inventory":inventory, "name":c.get("name", c["origin"]), "provider":provider,"model":model if provider!="catalog" else "등록 순서","calls":calls,
-            "stop":gate.stop,"sent":gate.sent,"features":results,"origin":c["origin"]}
+    return apply_activity_labels({**metadata, "inventory":inventory, "name":c.get("name", c["origin"]), "provider":provider,"model":model if provider!="catalog" else "등록 순서","calls":calls,
+            "stop":gate.stop,"sent":gate.sent,"features":results,"origin":c["origin"]}, c)
 
 
 def run(catalog_file, output, provider="chatgpt", port=8731, model=None, limit=None, progress=print):

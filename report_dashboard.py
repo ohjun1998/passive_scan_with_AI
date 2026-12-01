@@ -103,9 +103,51 @@ def read_dashboard(path):
     return runs
 
 
+def with_candidate_groups(walk):
+    inventory = walk.get("inventory") if isinstance(walk, dict) else None
+    if not isinstance(inventory, dict) or "candidate_groups" in inventory or not isinstance(inventory.get("unmatched"), list):
+        return walk
+    from feature_inventory import candidate_groups
+    groups = candidate_groups(inventory["unmatched"], walk.get("features", []))
+    return {**walk, "inventory": {**inventory, "candidate_groups": groups}}
+
+
+def is_http_status(status):
+    return type(status) is int and 100 <= status <= 599
+
+
+def feature_response_counts(walks):
+    counts = Counter()
+    for walk in walks:
+        if not isinstance(walk, dict) or not isinstance(walk.get("features"), list):
+            return None
+        for feature in walk["features"]:
+            if not isinstance(feature, dict) or not isinstance(feature.get("rows"), list):
+                return None
+            for row in feature["rows"]:
+                if isinstance(row, dict) and row.get("state") == "response" and is_http_status(row.get("status")):
+                    counts[str(row["status"])] += 1
+    return counts
+
+
 def write_dashboard(path, runs):
+    prepared = []
+    for run in runs:
+        item = run.copy()
+        walks = []
+        if isinstance(run.get("featureWalks"), list):
+            walks = [with_candidate_groups(walk) for walk in run["featureWalks"]]
+            item["featureWalks"] = walks
+        elif isinstance(run.get("featureWalk"), dict):
+            item["featureWalk"] = with_candidate_groups(run["featureWalk"])
+            walks = [item["featureWalk"]]
+        if walks:
+            counts = feature_response_counts(walks)
+            if counts is not None:
+                item["responseStatusCounts"] = counts
+        prepared.append(item)
     # Escape HTML parsing delimiters even inside a non-executable script element.
-    data = json.dumps({"schema": 1, "runs": runs}, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    data = json.dumps({"schema": 1, "runs": prepared}, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     data = data.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
     document = TEMPLATE.read_text(encoding="utf-8").replace("<!--REPORT_DATA-->", DATA_TAG + data + "</script>", 1)
     temporary = None
@@ -119,12 +161,14 @@ def write_dashboard(path, runs):
             temporary.unlink(missing_ok=True)
 
 
-def generate_dashboard(wb, output, scope, scripts, previous_dir):
+def generate_dashboard(wb, output, scope, scripts, previous_dir, *, response_counts=None):
     images = output.parent / "screenshot_report" / "images"
     formats = {".png", ".jpg", ".jpeg", ".webp"}
     names = [p.name for p in images.iterdir() if p.is_file() and p.suffix.lower() in formats] if images.is_dir() else []
     stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
     current = workbook_snapshot(wb, generated=stamp, scope=scope, scripts=scripts, images=names)
+    if response_counts is not None:
+        current["responseStatusCounts"] = response_counts
     runs = [current]
     previous = sorted(previous_dir.glob("passive_recon_report_*.html"), reverse=True)
     for path in previous:

@@ -50,14 +50,16 @@
       ],
       "labels": [
         "Back to homepage"
-      ]
+      ],
+      "activity": "상품 목록 조회"
     },
     {
       "id": "language-list",
       "name": "지원 언어 목록 보기",
       "open": "/rest/languages",
       "expect_url": "/rest/languages",
-      "labels": []
+      "labels": [],
+      "activity": "지원 언어 조회"
     },
     {
       "id": "search",
@@ -69,7 +71,9 @@
         {
           "role": "button",
           "name": "Close Welcome Banner",
-          "optional": true
+          "optional": true,
+          "activity": "환영 배너 닫기",
+          "supporting": true
         },
         {
           "role": "button",
@@ -107,7 +111,9 @@
       ],
       "labels": [
         "Open search"
-      ]
+      ],
+      "activity": "상품 검색",
+      "open_activity": "상품 목록 조회"
     },
     {
       "id": "details",
@@ -118,18 +124,22 @@
         {
           "role": "button",
           "name": "Close Welcome Banner",
-          "optional": true
+          "optional": true,
+          "activity": "환영 배너 닫기",
+          "supporting": true
         },
         {
           "role": "button",
-          "name": "Open search"
+          "name": "Open search",
+          "activity": "상품 검색"
         },
         {
           "kind": "fill",
           "role": "textbox",
           "unique_role": true,
           "label": "상품 검색어",
-          "value": "Apple"
+          "value": "Apple",
+          "activity": "상품 검색"
         },
         {
           "kind": "enter",
@@ -139,7 +149,8 @@
           "expect": "Apple Juice (1000ml)",
           "proof": [
             "/rest/products/search?q="
-          ]
+          ],
+          "activity": "상품 검색"
         },
         {
           "role": "button",
@@ -166,7 +177,9 @@
       ],
       "labels": [
         "Click for more information about the product"
-      ]
+      ],
+      "activity": "상품 상세 조회",
+      "open_activity": "상품 목록 조회"
     },
     {
       "id": "account-menu",
@@ -188,7 +201,9 @@
         {
           "role": "button",
           "name": "Close Welcome Banner",
-          "optional": true
+          "optional": true,
+          "activity": "환영 배너 닫기",
+          "supporting": true
         },
         {
           "role": "button",
@@ -199,7 +214,9 @@
         "role": "menuitem",
         "name": "Go to login page"
       },
-      "omit_images": true
+      "omit_images": true,
+      "activity": "계정 메뉴 조회",
+      "open_activity": "상품 목록 조회"
     },
     {
       "id": "language-menu",
@@ -221,7 +238,9 @@
         {
           "role": "button",
           "name": "Close Welcome Banner",
-          "optional": true
+          "optional": true,
+          "activity": "환영 배너 닫기",
+          "supporting": true
         },
         {
           "role": "button",
@@ -232,7 +251,9 @@
         "role": "radio",
         "name": "English"
       },
-      "omit_images": true
+      "omit_images": true,
+      "activity": "지원 언어 조회",
+      "open_activity": "상품 목록 조회"
     }
   ],
   "source": "https://github.com/juice-shop/juice-shop/blob/v20.3.0/frontend/src/app",

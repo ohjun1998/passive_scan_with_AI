@@ -7,9 +7,11 @@ import sqlite3
 import shutil
 import asyncio
 import time
+from collections import Counter
 from datetime import datetime
+from filecmp import cmp as same_file_content
 from pathlib import Path
-from report_dashboard import generate_dashboard
+from report_dashboard import generate_dashboard, is_http_status
 from urllib.parse import urlparse, parse_qsl
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -331,20 +333,29 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
     status_codes = {}
     server_info = {}
     tech_info = {}
-    for res_file in [*workspace.glob("results/httpx_results_*.json"), *workspace.glob("strike_out/httpx_results_*.json")]:
+    probe_files = [*workspace.glob("results/httpx_results_*.json"), *workspace.glob("strike_out/httpx_results_*.json")]
+    response_counts = Counter() if probe_files else None
+    for res_file in probe_files:
         try:
+            # An extracted results folder may also contain a copy of the original shard.
+            mirror = workspace / "results" / res_file.name
+            mirrored = res_file != mirror and mirror.is_file() and same_file_content(res_file, mirror, shallow=False)
             with open(res_file, 'r', encoding='utf-8-sig', errors='ignore') as f:
                 for line in f:
                     if not line.strip(): continue
                     data = json.loads(line.strip())
                     url = data.get('url')
                     status_codes[url] = data.get('status_code') or 'ProbeError'
+                    if response_counts is not None and not mirrored and url and is_http_status(data.get("status_code")):
+                        response_counts[str(data["status_code"])] += 1
 
                     server_info[url] = data.get('webserver', '-')
                     techs = data.get('tech')
                     if isinstance(techs, list): tech_info[url] = ", ".join(techs)
                     else: tech_info[url] = str(techs) if techs else '-'
-        except: pass
+        except (OSError, ValueError, TypeError, AttributeError):
+            # A partial observation log cannot establish a complete response distribution.
+            response_counts = None
 
     previous_status = dict(cursor.execute("SELECT url, status FROM probe_history"))
     status_changes = [(url, previous_status[url], str(status))
@@ -799,7 +810,8 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
 
     ws_dash.column_dimensions['B'].width = 35
     output = output_dir / f"passive_recon_report_{now_str}.html"
-    generate_dashboard(wb, output, targets, js_url_converter.values(), workspace / "previous_report")
+    generate_dashboard(wb, output, targets, js_url_converter.values(), workspace / "previous_report",
+                       response_counts=response_counts)
     if include_excel:
         wb.save(output.with_suffix(".xlsx"))
     wb.close()

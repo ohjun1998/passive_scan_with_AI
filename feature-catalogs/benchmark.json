@@ -19,7 +19,8 @@
       "expect_title": "OWASP Benchmark",
       "labels": [
         "OWASP Benchmark Test Case Index"
-      ]
+      ],
+      "activity": "벤치마크 안내"
     },
     {
       "id": "category-index",
@@ -40,7 +41,9 @@
       ],
       "labels": [
         "Weak Hashing Algorithm Category"
-      ]
+      ],
+      "activity": "분류별 목차 조회",
+      "open_activity": "벤치마크 안내"
     }
   ],
   "source": "https://github.com/OWASP-Benchmark/BenchmarkJava/blob/bc5ffeb09fb18ab039806d84ca1f718c2e332c54/src/main/webapp/Index.html",

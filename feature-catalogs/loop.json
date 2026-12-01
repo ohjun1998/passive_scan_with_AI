@@ -31,7 +31,8 @@
       "expect_url": "/api/community/vuln/posts",
       "labels": [
         "전체 글"
-      ]
+      ],
+      "activity": "게시글 목록 조회"
     },
     {
       "id": "filter-board",
@@ -57,7 +58,8 @@
       ],
       "labels": [
         "보안 게시판"
-      ]
+      ],
+      "activity": "게시글 목록 조회"
     },
     {
       "id": "search-posts",
@@ -96,7 +98,9 @@
       "result_panel": {
         "selector": ".panel",
         "caption": "검색 결과 1건"
-      }
+      },
+      "activity": "게시글 검색",
+      "open_activity": "게시글 목록 조회"
     },
     {
       "id": "reset-filter",
@@ -129,7 +133,8 @@
           ]
         }
       ],
-      "expect_text": "처음 오신 분들을 위한 커뮤니티 안내"
+      "expect_text": "처음 오신 분들을 위한 커뮤니티 안내",
+      "activity": "게시글 목록 조회"
     }
   ],
   "source": "https://github.com/ohjun1998/burp-workbench-kr/blob/1f3534e55d4dd99536b8e5e9a80b4e88e3863ab9/project/burp-development-workspace/community-security-lab/dist/ROOT.war",

@@ -71,7 +71,8 @@
       "labels": [
         "Search products",
         "Search Query"
-      ]
+      ],
+      "activity": "상품 검색"
     },
     {
       "id": "product-detail",
@@ -84,7 +85,8 @@
           "role": "textbox",
           "name": "Search Query",
           "value": "sourdough",
-          "label": "상품 검색어"
+          "label": "상품 검색어",
+          "activity": "상품 검색"
         },
         {
           "role": "button",
@@ -93,7 +95,8 @@
           "proof": [
             "/api/products/search?q=sourdough",
             "/products/search?q=sourdough"
-          ]
+          ],
+          "activity": "상품 검색"
         },
         {
           "role": "link",
@@ -112,7 +115,9 @@
       ],
       "labels": [
         "Artisan Sourdough Bread"
-      ]
+      ],
+      "activity": "상품 상세 조회",
+      "open_activity": "상품 검색"
     },
     {
       "id": "about",

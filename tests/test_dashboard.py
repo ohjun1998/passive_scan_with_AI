@@ -49,6 +49,22 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(run["scripts"], ["docs.js"])
         self.assertEqual(len(run["groups"]), 2)
         self.assertEqual(run["images"], [])
+        self.assertNotIn("responseStatusCounts", run)
+
+    def test_legacy_feature_reports_count_only_actual_received_responses(self):
+        output = self.make("current")
+        base = dashboard.read_dashboard(output)[0]
+        first = {"features": [{"rows": [{"state": "response", "status": 200},
+                                         {"state": "blocked", "status": 403},
+                                         {"state": "failed"},
+                                         {"state": "response", "status": 0}]}]}
+        second = {"features": [{"rows": [{"state": "response", "status": 200},
+                                          {"state": "response", "status": 401}]}]}
+        dashboard.write_dashboard(output, [dict(base, featureWalk=first),
+                                           dict(base, featureWalks=[first, second])])
+        single, multiple = dashboard.read_dashboard(output)
+        self.assertEqual(single["responseStatusCounts"], {"200": 1})
+        self.assertEqual(multiple["responseStatusCounts"], {"200": 2, "401": 1})
 
     def test_previous_run_scope_and_history_depth(self):
         self.make("previous")

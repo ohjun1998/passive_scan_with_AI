@@ -1,5 +1,6 @@
 """Create a local Passive Scan dashboard from recorded data."""
 import argparse
+from collections import Counter
 from contextlib import closing
 from datetime import datetime, timezone
 from getpass import getpass
@@ -20,7 +21,7 @@ from zipfile import BadZipFile, ZipFile
 from openpyxl import Workbook
 
 import local_review
-from report_dashboard import read_dashboard, workbook_file_snapshot, workbook_snapshot, write_dashboard
+from report_dashboard import is_http_status, read_dashboard, workbook_file_snapshot, workbook_snapshot, write_dashboard
 
 REPORT_NAME = re.compile(r"passive_recon_report_\d{8}_\d{4}(?:_review)?\.(?:html|xlsx)$", re.I)
 IMAGE_TYPES = {".jpg", ".jpeg", ".png", ".webp"}
@@ -91,7 +92,7 @@ def unpack_report(archive, dest, password, *, wrapped=True):
         return dest / selected
 
 
-def recorded_urls(path):
+def recorded_urls(path, *, response_counts=None):
     with path.open(encoding="utf-8-sig") as stream:
         har = json.load(stream)
     log = har.get("log") if isinstance(har, dict) else None
@@ -116,13 +117,19 @@ def recorded_urls(path):
             continue
         url = urlunsplit((parts.scheme, parts.netloc.rsplit("@", 1)[-1], parts.path or "/", parts.query, ""))
         status = response.get("status") if isinstance(response, dict) else None
-        urls[url] = str(status) if type(status) is int and 100 <= status <= 599 else "ProbeError"
+        if is_http_status(status):
+            urls[url] = str(status)
+            if response_counts is not None:
+                response_counts[str(status)] += 1
+        else:
+            urls[url] = "ProbeError"
         hosts.add(host)
     return urls, sorted(hosts)
 
 
 def from_har(path, directory, output_root):
-    observations, scope = recorded_urls(path)
+    response_counts = Counter()
+    observations, scope = recorded_urls(path, response_counts=response_counts)
     key = sha256(json.dumps(scope).encode()).hexdigest()[:16]
     prefix = "har-" + key + "-"
     previous = None
@@ -151,6 +158,7 @@ def from_har(path, directory, output_root):
             queue.append([url, *reviews.get(url, ["unreviewed", "", ""])])
             sheet.append([index, "", status, url, "-" if url in before else "🆕 NEW", "", "", "", "HAR", ""])
         current = workbook_snapshot(wb, generated=datetime.now(timezone.utc).isoformat(timespec="seconds"), scope=scope)
+        current["responseStatusCounts"] = response_counts
     output = directory / "dashboard.html"
     write_dashboard(output, [current, previous] if previous else [current])
     return output, prefix

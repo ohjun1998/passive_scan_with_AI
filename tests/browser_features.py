@@ -82,7 +82,8 @@ class FeatureBrowserTests(unittest.TestCase):
                 "read_only":True, "name":"QA example", "origin":f"http://127.0.0.1:{site.server_port}",
                 "features":[
                     {"id":"detail","name":"상품 상세","labels":["Details"],"open":"/catalog","requests":["/detail"],
-                     "click":[{"within":"navigation","role":"link","name":"Details"}],"expect_text":"Product detail"},
+                     "click":[{"within":"navigation","role":"link","name":"Details","proof":["/detail"]}],
+                     "expect_text":"Product detail"},
                     {"id":"busy","name":"한도 응답","open":"/busy","expect_title":"Busy"},
                     {"id":"later","name":"다음 기능","open":"/later","expect_title":"Later"}
                 ]
@@ -108,6 +109,9 @@ class FeatureBrowserTests(unittest.TestCase):
                 report.get_by_role("button", name="기능별 요청·응답", exact=True).click()
                 expect(report.get_by_role("heading", name="기능별 요청·응답", level=2)).to_be_visible()
                 expect(report.get_by_role("heading",name="기능 점검 범위")).to_be_visible()
+                expect(report.locator(".activity-group").first).to_be_attached()
+                phase = report.locator("#evidence-0-detail-1")
+                expect(phase.locator(".verified-exchanges .exchange summary")).to_contain_text("GET /detail")
                 report.locator(".coverage-state summary").filter(has_text="실행 확인").first.click()
                 report.get_by_role("button",name="동작과 통신 열기").first.click()
                 expect(report.locator(".exchange summary").filter(has_text="GET /detail")).to_have_count(1)

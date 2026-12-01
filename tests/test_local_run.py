@@ -39,6 +39,7 @@ class LocalRunTests(unittest.TestCase):
         raw = "https://user:PASSWORD-SENTINEL@docs.example/안내?lang=ko#part"
         first = self.capture(entry(raw, 301), entry(raw, 200), entry("data:text/plain,skip", 200))
         self.assertEqual(read_dashboard(first)[0]["urls"][0][2], "200")
+        self.assertEqual(read_dashboard(first)[0]["responseStatusCounts"], {"301": 1, "200": 1})
         text = first.read_text(encoding="utf-8")
         for secret in ["PASSWORD-SENTINEL", "BODY-SENTINEL", "COOKIE-SENTINEL", "REQUEST-SENTINEL"]:
             self.assertNotIn(secret, text)
@@ -46,9 +47,18 @@ class LocalRunTests(unittest.TestCase):
         new, old = read_dashboard(second)
         self.assertEqual(new["changes"], [["https://docs.example/안내?lang=ko", "200", "503"]])
         self.assertEqual(old["urls"][0][2], "200")
+        self.assertEqual(old["responseStatusCounts"], {"301": 1, "200": 1})
         third = self.capture(entry("https://different.example/", 0))
         self.assertEqual(len(read_dashboard(third)), 1)
         self.assertEqual(read_dashboard(third)[0]["urls"][0][2], "ProbeError")
+        self.assertEqual(read_dashboard(third)[0]["responseStatusCounts"], {})
+
+    def test_failed_final_attempt_does_not_erase_earlier_responses(self):
+        url = "https://docs.example/path"
+        output = self.capture(*(entry(url, status) for status in (200, 200, 403, 0, True)))
+        run = read_dashboard(output)[0]
+        self.assertEqual(run["responseStatusCounts"], {"200": 2, "403": 1})
+        self.assertEqual([(r[0], r[2]) for r in run["urls"]], [(url, "ProbeError")])
 
     def test_optional_ai_and_unavailable_model(self):
         self.capture(entry("https://docs.example/", 200))
@@ -67,13 +77,18 @@ class LocalRunTests(unittest.TestCase):
         results.mkdir(parents=True)
         (workspace / "targets.txt").write_text("docs.example\n", encoding="utf-8")
         (results / "docs.example_gau_00.txt").write_text("https://docs.example/help\n", encoding="utf-8")
-        (results / "httpx_results_00.json").write_text('{"url":"https://docs.example/help","status_code":200}\n')
+        probe = results / "httpx_results_00.json"
+        probe.write_text('{"url":"https://docs.example/help","status_code":404}\n'
+                         '{"url":"https://docs.example/help","status_code":200}\n')
+        (workspace / "strike_out").mkdir()
+        shutil.copyfile(probe, workspace / "strike_out" / probe.name)
         with patch("txt_to_excel.run_duckduckgo_dorking", side_effect=AssertionError), patch(
             "txt_to_excel.analyze_all_subdomains", side_effect=AssertionError
         ):
             output = local_run.run(workspace, self.output)
         self.assertTrue((output.parent / "recon_history.db").is_file())
         self.assertEqual(read_dashboard(output)[0]["urls"][0][2], "200")
+        self.assertEqual(read_dashboard(output)[0]["responseStatusCounts"], {"404": 1, "200": 1})
         self.assertFalse((workspace / "reports").exists())
 
     def test_downloaded_zip_and_legacy_excel(self):
