@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'full = 전체 URL 병렬 검사; collect = 공개 자료만; bounded-probe = 20개 HTTPS 루트 HEAD; fixture = 전용 서점 보고서 검증'
+        description: 'full = 전체 URL 병렬 검사; collect = 공개 자료만; bounded-probe = 20개 HTTPS 루트 HEAD'
         required: true
         default: full
         type: choice
@@ -12,9 +12,8 @@ on:
           - full
           - collect
           - bounded-probe
-          - fixture
       target_domain:
-        description: 'collect 단일 호스트 또는 fixture 전용 서점 호스트 (full은 비워 두면 기존 TARGET_DOMAINS 사용)'
+        description: 'collect 전용 단일 호스트 (비워 두면 기존 TARGET_DOMAINS 사용)'
         type: string
         required: false
       screenshots:
@@ -35,14 +34,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  bookstore-fixture:
-    if: inputs.mode == 'fixture'
-    uses: ./.github/workflows/jjokbit-fixture.yml
-    with:
-      target_domain: ${{ inputs.target_domain }}
-
   host-archives:
-    if: inputs.target_domain != '' && inputs.mode != 'fixture'
+    if: inputs.target_domain != ''
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -153,7 +146,7 @@ jobs:
   # [Job 1] Phase 1: 서브도메인 탐색 전담대 (Map)
   # ==========================================
   subdomain-discovery:
-    if: inputs.target_domain == '' && inputs.mode != 'fixture'
+    if: inputs.target_domain == ''
     runs-on: ubuntu-latest
     strategy:
       matrix:

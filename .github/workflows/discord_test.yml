@@ -1,7 +1,10 @@
 name: ⚡ Excel & Discord Quick Test (10s)
 
 on:
-  workflow_dispatch:
+  workflow_call:
+    secrets:
+      DISCORD_WEBHOOK_URL:
+        required: true
 
 jobs:
   test-pipeline:
