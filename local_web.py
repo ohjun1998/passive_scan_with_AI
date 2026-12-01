@@ -13,18 +13,21 @@ import secrets
 import shutil
 from tempfile import TemporaryDirectory
 from threading import Event, Lock, Thread
+from uuid import uuid4
 from urllib.parse import quote, unquote, urlsplit
 import webbrowser
 
 import actions_run
 import feature_walk
+import host_inventory
+import recon_upload
 from report_dashboard import read_dashboard
 from domain_scope import domain_name
 from public_scan import scan
 from local_run import REPORT_NAME, image_name, run
 
 ROOT = Path(__file__).resolve().parent
-RUN_NAME = re.compile(r"(?:(?:har|passive)-[0-9a-f]{16}|report|features)-(\d{8}T\d{12}Z)-[0-9a-f]{8}")
+RUN_NAME = re.compile(r"(?:(?:har|passive)-[0-9a-f]{16}|report|features|recon)-(\d{8}T\d{12}Z)-[0-9a-f]{8}")
 EXTENSIONS = {".har", ".html", ".xlsx", ".zip"}
 CHUNK = 256 * 1024
 
@@ -87,11 +90,11 @@ class ReportServer(ThreadingHTTPServer):
             files = sorted((p for p in folder.glob("*.html") if is_report(p.name) and not p.is_symlink()),
                            key=lambda p: (p.stem.endswith("_review"), p.name), reverse=True)
             if files:
-                kind = {"har": "HAR", "passive": "Passive Scan", "features": "기능 실사용"}.get(folder.name.split("-")[0], "저장 결과")
+                kind = {"har": "HAR", "passive": "Passive Scan", "features": "기능 실사용", "recon": "도메인 정찰"}.get(folder.name.split("-")[0], "저장 결과")
                 domain_file = folder / "domain.txt"
-                if kind == "Passive Scan" and domain_file.is_file() and not domain_file.is_symlink():
+                if kind in {"Passive Scan", "도메인 정찰"} and domain_file.is_file() and not domain_file.is_symlink():
                     with domain_file.open(encoding="ascii", errors="replace") as stream:
-                        kind = stream.read(253) + " · Passive Scan"
+                        kind = stream.read(253) + " · " + kind
                 history.append({"date": date.isoformat(), "kind": kind,
                                 "review": files[0].stem.endswith("_review"), "url": self.report_url(files[0])})
             if len(history) == 10:
@@ -109,7 +112,7 @@ class ReportServer(ThreadingHTTPServer):
         with self.lock:
             self.job.update(fields)
 
-    def follow_actions(self, domain):
+    def follow_actions(self, domain, after_success=None):
         try:
             token = actions_run.credential()
             run_id = actions_run.dispatch(domain, token)
@@ -135,12 +138,51 @@ class ReportServer(ThreadingHTTPServer):
                     return
             else:
                 if state == "completed":
+                    if conclusion == "success" and after_success:
+                        self.update(remote_ready=True, step="완료된 정찰 보고서를 이 PC로 가져오는 중")
+                        output = after_success(run_id, token)
+                        self.update(phase="done", url=self.report_url(output), finished=now(), step="")
+                        return
                     self.update(phase="done" if conclusion == "success" else "error", finished=now(),
                                 message=("HTML 보고서가 준비되었습니다." if conclusion == "success" else
                                          f"GitHub 작업 종료 ({conclusion}). 실행 로그를 확인하세요."))
                     return
                 self.update(step=f"GitHub Actions #{run_id} · " + ("실행 중" if state == "in_progress" else "대기 중"))
             self.closing.wait(15)
+
+    def process_recon(self, temp, parts, password, domain):
+        directory = Path(temp.name)
+        try:
+            def save(source):
+                current = recon_upload.archive_html(source, directory, password)
+                previous = parts["previous"][0][1] if parts["previous"] else None
+                if domain and read_dashboard(current)[0].get("scope") != [domain]:
+                    raise ValueError("가져온 보고서의 호스트와 요청한 호스트가 일치하지 않습니다.")
+                files = [(name, path.read_bytes()) for name, path in parts["evidence"]]
+                stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+                final = self.output / f"recon-{stamp}-{uuid4().hex[:8]}"
+                self.update(step="업무 근거와 이전 기록을 연결하는 중")
+                with TemporaryDirectory(dir=self.output, prefix=".recon-") as stage:
+                    draft = Path(stage) / "report"
+                    draft.mkdir(mode=0o700)
+                    report = draft / "dashboard.html"
+                    host_inventory.enrich_report(current, report, files, previous=previous)
+                    host = domain_name(read_dashboard(report)[0]["scope"][0])
+                    (draft / "domain.txt").write_text(host, encoding="ascii")
+                    draft.rename(final)
+                return final / "dashboard.html"
+
+            if domain:
+                def downloaded(run_id, token):
+                    return save(actions_run.download_report(run_id, token, directory))
+                self.follow_actions(domain, downloaded)
+            else:
+                output = save(parts["current"][0][1])
+                self.update(phase="done", url=self.report_url(output), finished=now(), step="")
+        except Exception as exc:
+            self.update(phase="error", message=display_error(exc), finished=now())
+        finally:
+            temp.cleanup()
 
     def process(self, source, temporary, ai, port, password, domain, remote, feature=None):
         try:
@@ -253,9 +295,43 @@ class Handler(BaseHTTPRequestHandler):
                                   mimetypes.guess_type(path.name)[0] or "application/octet-stream", policy)
             shutil.copyfileobj(stream, self.wfile, CHUNK)
 
+    def accept_recon(self):
+        temporary = None
+        reserved = False
+        try:
+            meta = json.loads(unquote(self.headers.get("X-Run-Options", "{}")))
+            size = int(self.headers.get("Content-Length", "-1"))
+            if not isinstance(meta, dict) or size < 0 or size > recon_upload.TOTAL_LIMIT or "Transfer-Encoding" in self.headers:
+                raise ValueError("정찰 자료의 전송 크기 또는 옵션을 확인하세요.")
+            domain = domain_name(meta["domain"]) if "domain" in meta else None
+            password = meta.get("password", "")
+            if not isinstance(password, str):
+                raise ValueError("ZIP 암호 형식이 올바르지 않습니다.")
+            if not self.server.begin(domain or "저장한 정찰 보고서"):
+                return self.json(409, {"error": "다른 보고서를 처리하고 있습니다."})
+            reserved = True
+            temporary = TemporaryDirectory(prefix="recon-upload-")
+            self.connection.settimeout(120)
+            parts = recon_upload.receive_files(self.rfile, meta.get("files"), size, Path(temporary.name), bool(domain))
+            self.server.update(phase="running")
+            Thread(target=self.server.process_recon,
+                   args=(temporary, parts, password, domain), daemon=bool(domain)).start()
+            temporary = None
+        except (ValueError, TypeError, OSError, RuntimeError) as exc:
+            message = display_error(exc)
+            if reserved:
+                self.server.update(phase="error", message=message, finished=now())
+            return self.json(400, {"error": message})
+        finally:
+            if temporary:
+                temporary.cleanup()
+        self.json(202, {"accepted": True})
+
     def do_POST(self):
         if not self.permitted(api=True):
             return
+        if self.path == "/api/recon":
+            return self.accept_recon()
         if self.path != "/api/run":
             return self.json(404, {})
         temporary = None

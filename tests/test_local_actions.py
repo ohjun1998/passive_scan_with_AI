@@ -13,7 +13,7 @@ from report_dashboard import read_dashboard
 
 class ActionsTests(unittest.TestCase):
     def test_scope_matches_complete_labels(self):
-        entries = "# owner\r\n*.Example.Org\r\nexact.test"
+        entries = "# owner\r\nExample.Org\r\n*.Example.Org\r\nexact.test"
         self.assertEqual(allowed_host("a.b.example.org", entries), "a.b.example.org")
         self.assertEqual(allowed_host("Example.Org", entries), "example.org")
         for bad in ["notexample.org", "demo.exact.test", "*.example.org", "example.org/path", "127.0.0.1"]:

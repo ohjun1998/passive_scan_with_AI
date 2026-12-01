@@ -10,6 +10,7 @@
 header{border-bottom:1px solid var(--border);background:var(--card);backdrop-filter:blur(18px)}.bar,main{max-width:1100px;margin:auto;padding:0 26px}.bar{min-height:73px;display:flex;align-items:center;gap:12px}.mark,.file-icon{display:grid;place-items:center;border-radius:12px}.mark{width:37px;height:37px;background:#2e64e5;color:white}.brand{font-size:1.02rem;letter-spacing:-.025em}.bar small{padding-left:12px;border-left:1px solid var(--border);color:var(--muted)}button,input{font:inherit}button,a{touch-action:manipulation}button{cursor:pointer;color:inherit}.theme,.tab,.select-file,.textbtn{border:1px solid var(--border);background:var(--card);border-radius:9px;padding:6px 12px}.theme{margin-left:auto;min-height:38px}.textbtn{border:0;background:transparent;color:var(--blue);font-size:.875rem;padding:6px}.theme:hover,.select-file:hover{background:var(--tint)}main{padding-top:40px;padding-bottom:40px}h1,h2,h3,p{margin:0}h1{font-size:clamp(1.75rem,3.5vw,2.3rem);letter-spacing:-.07em}h2{font-size:1.05rem;letter-spacing:-.035em}h3{font-size:.94rem}p.help,.subtitle,small,.meta{color:var(--muted)}.subtitle{margin:5px 0 24px}.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(270px,.85fr);gap:18px;align-items:start}.card{border:1px solid var(--border);border-radius:20px;background:var(--card);box-shadow:var(--shadow);min-width:0}.pad{padding:24px}.head,.row,.entry{display:flex;justify-content:space-between;align-items:center;gap:12px}.tabs{display:inline-flex;background:var(--surface);border:1px solid var(--border);padding:3px;border-radius:12px;margin:17px 0;width:max-content}.tab{background:transparent;border:1px solid transparent;color:var(--muted);font-size:.9rem}.tab[aria-pressed=true]{color:var(--text);border-color:var(--border);background:var(--card);box-shadow:0 2px 5px #0000000a}.drop{border:1.5px dashed var(--border);border-radius:14px;background:var(--surface);padding:23px 14px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px}.drop.drag{background:var(--tint);border-color:var(--blue)}.file-icon{width:40px;height:40px;color:var(--blue);background:var(--tint);margin-bottom:4px}.filename{font-weight:640;overflow-wrap:anywhere;max-width:100%}.drop small,.help,.meta{font-size:.85rem}.select-file{font-size:.88rem;margin-top:7px}.field{display:grid;gap:6px;font-size:.9rem;margin-top:12px}.field input{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:10px 12px;width:100%;color:var(--text)}.ai{border-top:1px solid var(--border);margin-top:20px;padding:18px 0}.ai label{display:flex;align-items:center;gap:10px;font-weight:650}.ai input[type=checkbox]{accent-color:#2c63df;width:18px;height:18px;margin:0}.ai .help{margin:4px 0 0 28px}.primary,.open{border:0;border-radius:11px;background:#2c5edd;color:white;font-weight:650;text-decoration:none;min-height:43px;padding:9px 17px}.primary{width:100%}.primary:disabled{opacity:.48;cursor:default}.open{display:inline-flex;align-items:center;justify-content:center;margin-top:16px}.message{color:var(--bad);font-size:.9rem;overflow-wrap:anywhere;margin:8px 0}.status{padding:24px}.status-head{margin:18px 0 9px;display:flex;align-items:center;gap:8px;font-weight:650}.dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}.dot.running,.dot.upload{background:var(--blue)}.dot.done{background:var(--ok)}.dot.partial,.dot.unavailable,.dot.error{background:var(--bad)}.track{height:5px;border-radius:8px;overflow:hidden;background:var(--border);margin:14px 0}.track span{height:100%;width:0;display:block;background:var(--blue)}.track.busy span{width:33%;animation:travel 1.4s infinite alternate ease-in-out}.track.done span{background:var(--ok);width:100%}@keyframes travel{to{transform:translateX(200%)}}.status-info{overflow-wrap:anywhere}.recent{margin-top:18px;padding:20px 24px}.entry{padding:13px 0;border-bottom:1px solid var(--border);font-size:.9rem}.entry:last-child{border:0;padding-bottom:0}.entry a{color:var(--blue);text-underline-offset:3px;white-space:nowrap}.entry p{font-weight:600}.recent .help{padding:18px 0 4px}.meta{font-variant-numeric:tabular-nums}.linklike{color:var(--blue)}.hidden,[hidden]{display:none!important}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 @media(max-width:740px){.bar,main{padding-left:16px;padding-right:16px}.bar{min-height:61px}.bar small{display:none}main{padding-top:23px}.grid{grid-template-columns:minmax(0,1fr);gap:12px}.pad,.status,.recent{padding:18px}.recent{margin-top:12px}.subtitle{margin-bottom:16px}.drop{padding:18px 10px}}
 @media(prefers-reduced-motion:reduce){.track.busy span{animation:none}}
+.recon-choice{margin:12px 0;font-size:.9rem}.field input[type=file]{padding:8px;min-width:0}.field input::file-selector-button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--border);border-radius:6px;padding:3px 8px;margin-right:8px}
 select{font:inherit;background:var(--surface);color:inherit;padding:10px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:12px;max-width:100%}
 </style>
 </head>
@@ -18,7 +19,16 @@ select{font:inherit;background:var(--surface);color:inherit;padding:10px 12px;bo
 <main><h1>Passive Scan 실행</h1><p class="subtitle">도메인을 입력하면 GitHub Actions에서 공개 기록을 수집하고 HTML 보고서를 생성합니다.</p>
 <div class="grid"><form id="form" class="card pad"><div class="head"><h2>실행 방식</h2><button type="button" class="textbtn" id="sample" hidden>예제 HAR 사용</button></div>
 <div class="tabs" role="group" aria-label="입력 방식"><button class="tab" type="button" id="domainTab" aria-pressed="true">도메인 스캔</button><button class="tab" type="button" id="featureTab" aria-pressed="false">기능 실사용</button><button class="tab" type="button" id="fileTab" aria-pressed="false">파일</button><button class="tab" type="button" id="folderTab" aria-pressed="false">결과 폴더</button></div>
-<div id="domainArea"><label class="field">실행 위치<select id="runner"><option value="actions" selected>GitHub Actions</option><option value="local">이 PC</option></select></label><label class="field">대상 도메인<input id="domain" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="example.com"></label><p class="help" id="domainHint">저장소 허용 범위에 등록된 호스트의 공개 URL을 GAU와 Waybackurls로 수집합니다.</p></div>
+<div id="domainArea"><label class="field">실행 위치<select id="runner"><option value="actions" selected>GitHub Actions</option><option value="local">이 PC</option><option value="archive">저장한 정찰 보고서</option></select></label>
+<label class="field" id="domainField">대상 도메인<input id="domain" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="example.com"></label>
+<p class="help" id="domainHint">허용한 호스트의 공개 기록을 수집해 정찰 보고서를 만듭니다.</p>
+<label id="autoField" class="row recon-choice"><span><input type="checkbox" id="autoReport"> 완료 후 이 PC에 보고서 저장</span></label>
+<div id="reconInputs" hidden>
+<label class="field" id="currentField" hidden>현재 정찰 보고서<input id="reconFile" type="file" accept=".html,.zip"></label>
+<label class="field" id="reconPasswordField">보고서 ZIP 암호<input id="reconPassword" type="password" autocomplete="off"></label>
+<label class="field">업무 근거 자료 (선택)<input id="referenceFiles" type="file" multiple accept=".yaml,.yml,.json,.html,.htm,.har"><span class="help">OpenAPI, 공식 도움말 HTML, HAR, 기존 기능 보고서, 자료 연결용 JSON을 선택할 수 있습니다. 최대 12개, 파일당 8 MiB, 합계 16 MiB입니다.</span></label>
+<label class="field">직접 비교할 이전 정찰 보고서 (선택)<input id="baselineFile" type="file" accept=".html"></label>
+<p class="help" id="reconHint">첨부 자료는 이 PC에서 처리합니다.</p></div></div>
 <div id="featureArea" hidden>
 <label class="field">실행할 앱<select id="featureCatalog"><option value="">앱 선택</option></select></label>
 <label class="field">기능 선택 방식<select id="featureProvider"><option value="chatgpt" selected>ChatGPT 구독 · GPT-6.2 Sol (ultra)</option><option value="local">로컬 AI</option><option value="openai">OpenAI GPT</option><option value="catalog">등록 순서</option></select></label>
@@ -44,7 +54,7 @@ function reportLink(value){
   const link=new URL(value,location.origin);return link.origin===location.origin?link.href:null;
 }
 function error(text){$('error').textContent=text;$('error').hidden=!text;}
-function updateButton(){ $('run').disabled=sending||busy||!(mode==='domain'?$('domain').value.trim():mode==='feature'?$('featureCatalog').value:mode==='file'?selected:$('folder').value.trim()); }
+function updateButton(){ $('run').disabled=sending||busy||!(mode==='domain'?($('runner').value==='archive'?$('reconFile').files.length:$('domain').value.trim()):mode==='feature'?$('featureCatalog').value:mode==='file'?selected:$('folder').value.trim()); }
 function chooseMode(next){
   mode=next;const feature=next==='feature';$('featureArea').hidden=!feature;$('featureTab').setAttribute('aria-pressed',feature);const file=next==='file',domain=next==='domain';$('domainTab').setAttribute('aria-pressed',domain);$('domainArea').hidden=!domain;$('aiArea').hidden=domain||feature;$('port').disabled=domain||!$('ai').checked;$('sample').hidden=!file;$('fileTab').setAttribute('aria-pressed',file);$('folderTab').setAttribute('aria-pressed',next==='folder');
   $('fileArea').hidden=!file;$('folderArea').hidden=next!=='folder';error('');updateButton();
@@ -69,14 +79,14 @@ function display(job){
   const remoteLink=$('openActions');
   remoteLink.hidden=!runPage&&remote!=='https://github.com/ohjun1998/passive_scan_with_AI/actions/workflows/passive_recon.yml';
   if(!remoteLink.hidden){
-    const ready=phase==='done'&&runPage;
+    const ready=(phase==='done'||job.remote_ready)&&runPage;
     remoteLink.href=remote+(ready?'#artifacts':'');
     remoteLink.textContent=ready?'GitHub에서 보고서 받기':'GitHub 실행 보기';
   }else remoteLink.removeAttribute('href');
   updateButton();
 }
 function historyList(rows){
-  const list=$('history');list.replaceChildren();
+  const list=$('history');list.textContent='';
   if(!rows.length){const p=document.createElement('p');p.className='help';p.textContent='아직 생성한 보고서가 없습니다.';list.append(p);return;}
   for(const row of rows){
     const div=document.createElement('div'),left=document.createElement('div'),title=document.createElement('p'),date=document.createElement('span'),a=document.createElement('a');
@@ -96,9 +106,29 @@ async function refresh(){
   }catch(e){error(e.message);}
   finally{polling=false;clearTimeout(timer);timer=setTimeout(refresh,busy||sending?800:5000);}
 }
-$('runner').onchange=()=>{$('domainHint').textContent=$('runner').value==='actions'?
-  '저장소 허용 범위에 등록된 호스트의 공개 URL을 GAU와 Waybackurls로 수집합니다.':
-  '이 PC에서 공개 인증서 기록과 루트 URL의 Wayback 스냅샷을 조회합니다.';};
+function reconControls(){
+  const runner=$('runner').value,archive=runner==='archive',remote=runner==='actions';
+  $('domainField').hidden=archive;$('autoField').hidden=!remote;
+  $('reconInputs').hidden=!archive&&!(remote&&$('autoReport').checked);
+  $('currentField').hidden=!archive;
+  $('reconPasswordField').hidden=archive&&!/\.zip$/i.test($('reconFile').files[0]?.name||'');
+  $('domainHint').textContent=archive?'Actions에서 받은 도메인 정찰 HTML 또는 ZIP을 열고 자료를 연결합니다.':
+    remote?'허용한 호스트의 공개 기록을 수집해 정찰 보고서를 만듭니다.':'이 PC에서 공개 인증서 기록과 루트 URL의 Wayback 스냅샷을 조회합니다.';
+  $('reconHint').textContent=remote?'gh로 완료된 보고서를 내려받아 첨부 자료와 이 PC에서 연결합니다. 완료될 때까지 로컬 실행기를 열어 두세요.':'첨부 자료는 이 PC에서 처리합니다.';
+  updateButton();
+}
+$('runner').onchange=reconControls;$('autoReport').onchange=reconControls;$('reconFile').onchange=reconControls;
+function reconRequest(remote){
+  const options={files:[]}, files=[];
+  function add(role,file){
+    if(file){options.files.push({role,name:file.name,size:file.size});files.push(file);}
+  }
+  if(remote)options.domain=$('domain').value.trim();else add('current',$('reconFile').files[0]);
+  add('previous',$('baselineFile').files[0]);
+  for(const file of $('referenceFiles').files)add('evidence',file);
+  if(!$('reconPasswordField').hidden)options.password=$('reconPassword').value;
+  return {options,body:new Blob(files)};
+}
 $('featureTab').onclick=()=>chooseMode('feature');$('featureCatalog').onchange=updateButton;
 $('featureProvider').onchange=()=>{$('featurePortField').hidden=$('featureProvider').value!=='local';
   $('featureHint').textContent=$('featureProvider').value==='chatgpt'?'GPT-6.2 Sol ultra에 기능 ID와 화면 요소의 표시 이름·역할을 보내 조회 순서와 추가 후보를 정리합니다.':$('featureProvider').value==='openai'?'OpenAI에 기능 ID, 화면에서 관찰한 표시 이름·역할과 완료 건수를 보냅니다. 서버의 OPENAI_API_KEY를 사용합니다.':'실행 중인 앱에서 조회 기능을 사용하고 요청·응답을 기능별로 묶습니다.';};
@@ -114,16 +144,19 @@ $('sample').onclick=()=>{
 };
 $('form').onsubmit=async e=>{
   e.preventDefault();if($('run').disabled)return;error('');
-  const fileMode=mode==='file', options={ai:$('ai').checked,port:mode!=='domain'&&$('ai').checked?Number($('port').value):8731};
-  if(fileMode){options.name=selected.name;if(!$('pwField').hidden)options.password=$('password').value;}
+  const fileMode=mode==='file', domainMode=mode==='domain', remote=$('runner').value==='actions';
+  const recon=domainMode&&($('runner').value==='archive'||remote&&$('autoReport').checked);
+  let body=fileMode?selected:new Blob([]), options={ai:$('ai').checked,port:mode!=='domain'&&$('ai').checked?Number($('port').value):8731};
+  if(recon){({options,body}=reconRequest(remote));}
+  else if(fileMode){options.name=selected.name;if(!$('pwField').hidden)options.password=$('password').value;}
   else if(mode==='feature'){options.feature_catalog=$('featureCatalog').value;options.provider=$('featureProvider').value;options.port=Number($('featurePort').value);options.ai=false;}
   else if(mode==='domain'){options.domain=$('domain').value.trim();options.runner=$('runner').value;options.ai=false;}
   else options.directory=$('folder').value.trim();
-  sending=true;display({phase:fileMode?'upload':'running',label:options.domain||options.name||options.feature_catalog||options.directory});
+  sending=true;display({phase:fileMode||recon?'upload':'running',label:options.domain||options.name||options.feature_catalog||options.directory});
   try{
-    const response=await fetch('/api/run',{method:'POST',headers:{...headers,'Content-Type':'application/octet-stream','X-Run-Options':encodeURIComponent(JSON.stringify(options))},body:fileMode?selected:new Blob([])});
+    const response=await fetch(recon?'/api/recon':'/api/run',{method:'POST',headers:{...headers,'Content-Type':'application/octet-stream','X-Run-Options':encodeURIComponent(JSON.stringify(options))},body});
     const result=await response.json();if(!response.ok)throw Error(result.error||'실행 요청을 처리하지 못했습니다.');
-    $('password').value='';display({phase:'running',label:options.domain||options.name||options.feature_catalog||options.directory});
+    $('password').value='';$('reconPassword').value='';display({phase:'running',label:options.domain||options.name||options.feature_catalog||options.directory});
   }catch(err){display({phase:'error',message:err.message});error(err.message);}
   finally{sending=false;updateButton();await refresh();}
 };

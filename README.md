@@ -17,10 +17,39 @@ Python 3.10 이상이 설치된 PC에서 저장소를 열고 실행기를 시작
 
 | 설정 또는 단계 | 동작 |
 |---|---|
-| 저장소 Secrets | 기존 `TARGET_DOMAINS`에 포함되는 호스트를 입력합니다. `*.example.com` 항목은 루트와 하위 호스트를 허용합니다. 결과 암호화에는 기존 `ACTIONS_CRYPTO_PASSWORD`를 사용합니다. |
-| GitHub 수집 | GAU와 Waybackurls가 각각 한 러너에서 입력한 호스트의 공개 아카이브 URL을 수집합니다. 다른 호스트, 사용자 인증 정보, 쿼리와 프래그먼트를 제외하고 동일 경로를 합칩니다. |
-| 결과 확인 | 성공하면 **GitHub에서 보고서 받기**를 누릅니다. Artifacts의 `passive-domain-report-secured`를 내려받아 외부 ZIP과 내부 암호 ZIP을 풀고 HTML을 엽니다. 로컬 화면의 **파일** 탭에서 내려받은 ZIP을 바로 열 수도 있습니다. |
-| 실행 이력 | GitHub Actions에서 실행 이력과 로그를 확인합니다. 로컬 **최근 보고서**에는 이 PC에서 생성하거나 열었던 보고서가 표시됩니다. |
+| 저장소 Secrets | `TARGET_DOMAINS`에 정확한 호스트, 하위 도메인 와일드카드, 명시적 제외 규칙을 줄별로 지정합니다. 기존 `ACTIONS_CRYPTO_PASSWORD`로 보고서를 보호합니다. |
+| GitHub 수집 | GAU, waybackurls, Wayback CDX, crt.sh가 각자 공개 자료를 조회합니다. CDX는 최대 2,500개 보관 기록, crt.sh는 최대 2,000개 인증서 기록을 검토합니다. 수집 결과에 나온 호스트는 자산표에 표시합니다. |
+| 결과 확인 | **완료 후 이 PC에 보고서 저장**을 선택하면 원격 결과를 가져와 로컬 참고 자료와 합친 HTML을 열 수 있습니다. GitHub에서 받는 경우 Artifacts의 `passive-domain-report-secured` ZIP을 **저장한 정찰 보고서**에서 열 수 있습니다. |
+| 실행 이력 | 같은 호스트와 프로그램 규칙으로 생성한 최근 비교 자료를 GitHub에서 복원합니다. 비교 자료의 보관 기간은 14일입니다. 직접 보관한 이전 HTML도 지정할 수 있습니다. |
+
+#### 프로그램 범위 설정
+
+`*.example.org`는 하위 호스트를 허용합니다. 루트가 프로그램 범위에 포함되면 `example.org`도 한 줄로 지정합니다. `!`는 제외를 뜻하며 허용 규칙보다 우선합니다. 여러 프로그램을 같은 저장소에서 관리할 때는 `# program: 이름`으로 구역을 나눌 수 있습니다. 소속이 다른 정확한 도메인도 같은 구역에 두면 한 자산표에서 볼 수 있습니다.
+
+```text
+# program: Store
+shop.example.org
+api.partner.example
+*.preview.example.org
+!internal.preview.example.org
+```
+
+#### 정찰 보고서 읽기
+
+- **경로와 입력 조합**에서 `/search?q=…`와 `/search?category=…`를 서로 다른 입력 조합으로 봅니다. 쿼리 값과 프래그먼트는 저장하지 않습니다. 행을 열면 도구, 원자료 제공처, 반환된 범위 내 처음·마지막 보관 시각을 확인할 수 있습니다. 날짜를 제공하지 않은 출처는 미기록으로 표시합니다.
+- **출처별 수집 결과**는 정상·부분·실패를 구분합니다. GAU/waybackurls의 정상 종료는 도구 단위 상태입니다. 다른 출처가 실패하더라도 확보한 경로를 볼 수 있습니다. 인증서에 기재된 이름의 존재와 서비스 운영 여부는 별도로 판단합니다.
+- **이전 실행과 비교**는 두 실행의 공통 정상 출처에서 새 호스트·경로와 기존 경로의 새 입력 조합을 찾습니다. 조회 실패와 정상 조회 후 미관찰을 구분합니다. 이전 정책이 다르거나 비교 자료가 없으면 신규 건수를 추정하지 않습니다.
+- **업무·API 근거**는 OpenAPI(JSON/YAML), 도움말·보관 HTML, HAR, 기존 브라우저 보고서를 PC에서 읽어 문서 근거·관찰 응답·추정 후보를 연결합니다. 파일명과 항목 번호로 출처를 찾을 수 있습니다. 여러 업무가 같은 요청을 가리키면 해당 응답을 미분류로 남깁니다. 인증 헤더·본문·쿼리 값은 결과에 옮기지 않습니다. 공개 문서에는 원래 주소를 명시하고, 요약에 쓸 업무명을 지정할 때는 아래 예시와 같은 JSON을 문서와 함께 선택합니다.
+
+```json
+{"passiveEvidence":1,"documents":[{"file":"help.html","url":"https://shop.example.org/help/orders","business":"주문 내역","operations":[{"method":"GET","path":"/api/orders"}]}]}
+```
+
+이미 받은 단일 호스트 보고서는 **도메인 스캔 → 저장한 정찰 보고서**에서 보완합니다. 명령줄에서도 같은 처리를 실행할 수 있습니다.
+
+```bash
+python host_inventory.py enrich --file current.html --output reviewed.html --evidence openapi.yaml --evidence sample.har --baseline previous.html
+```
 
 **이 PC**를 선택하면 기존처럼 crt.sh 인증서 기록과 HTTPS 루트 URL의 Wayback 기록을 조회하고 로컬에 HTML을 생성합니다. GitHub에서 직접 실행할 때 단일 호스트 입력을 비워 두면 기존의 전체 `TARGET_DOMAINS` 처리 방식을 사용합니다.
 

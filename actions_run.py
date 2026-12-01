@@ -63,3 +63,20 @@ def dispatch(domain, token):
 def status(run_id, token):
     result = api(f"/runs/{run_id}", token)
     return result["status"], result.get("conclusion")
+
+
+def download_report(run_id, token, directory):
+    """Download just the encrypted single-host report from this completed run."""
+    if type(run_id) is not int or run_id <= 0:
+        raise ValueError("보고서를 가져올 GitHub 실행 번호가 올바르지 않습니다.")
+    try:
+        subprocess.run(["gh", "run", "download", str(run_id), "--repo", "github.com/" + REPO,
+                        "--name", "passive-domain-report-secured", "--dir", str(directory)],
+                       env={**os.environ, "GH_TOKEN": token, "GH_PROMPT_DISABLED": "1"},
+                       capture_output=True, timeout=180, check=True)
+    except (OSError, subprocess.SubprocessError):
+        raise ValueError("gh로 보고서를 가져오지 못했습니다. GitHub에서 ZIP을 받은 뒤 '저장한 정찰 보고서'를 선택하세요.") from None
+    report = directory / "passive_recon_report_secured.zip"
+    if report.is_symlink() or not report.is_file():
+        raise ValueError("이번 GitHub 실행에서 암호화된 도메인 보고서를 찾지 못했습니다.")
+    return report
