@@ -1,0 +1,95 @@
+# 2026-12-01 · 사용자 요청: 외부에서 열리는 전용 테스트 서점의 실제 응답을 보고서에서 검증.
+name: Jjokbit bookstore report QA
+on:
+  push:
+    branches: [qa/jjokbit-fixture-20261201]
+    paths:
+      - '.github/workflows/jjokbit-fixture.yml'
+      - 'qa/fixtures/jjokbit_check.py'
+  workflow_call:
+    inputs:
+      target_domain:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      target_domain:
+        description: 쪽빛문고 전용 테스트 도메인
+        required: true
+        type: string
+        default: jjokbit-bookshop-qa.dhwns5285.chatgpt.site
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-local.txt
+      - name: Check storefront, catalogue and HTTP report
+        env:
+          TARGET_DOMAIN: ${{ github.event_name == 'push' && 'jjokbit-bookshop-qa.dhwns5285.chatgpt.site' || inputs.target_domain }}
+          PYTHONPATH: .
+        run: python qa/fixtures/jjokbit_check.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jjokbit-bookstore-report
+          path: jjokbit-result/
+          if-no-files-found: error
+          retention-days: 14
+
+  archives:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    env:
+      TARGET_DOMAIN: ${{ github.event_name == 'push' && 'jjokbit-bookshop-qa.dhwns5285.chatgpt.site' || inputs.target_domain }}
+      TARGET_DOMAINS: jjokbit-bookshop-qa.dhwns5285.chatgpt.site
+      SCAN_MODE: collect
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate the exact archive scope
+        id: scope
+        run: python host_inventory.py scope
+      - run: python -m pip install -r requirements-local.txt
+      - name: Check the actual public sources
+        env:
+          SCAN_HOST: ${{ steps.scope.outputs.host }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p inventory archive-result
+          pids=()
+          for source in gau waybackurls wayback-cdx crt-sh; do
+            python host_archive_sources.py "$source" "inventory/$source.json" &
+            pids+=("$!")
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
+          python host_inventory.py report --file archive-result/Jjokbit_Archive_Report.html
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from host_inventory import read_archive
+          report = read_archive(Path("archive-result/Jjokbit_Archive_Report.html"))
+          print("Unique archived URLs:", len(report["paths"]))
+          for row in report["sources"]:
+              item = json.loads(Path("inventory", row["name"] + ".json").read_text())
+              assert all(row[k] == item[k] for k in ("state","inputCount","acceptedCount","rejectedCount"))
+              print(row["name"], row["state"], row["acceptedCount"], row["detail"])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jjokbit-archive-report
+          path: archive-result/Jjokbit_Archive_Report.html
+          if-no-files-found: error
+          retention-days: 14
