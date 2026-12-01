@@ -11,7 +11,7 @@ from collections import Counter
 from datetime import datetime
 from filecmp import cmp as same_file_content
 from pathlib import Path
-from report_dashboard import generate_dashboard, is_http_status
+from report_dashboard import generate_dashboard, is_http_status, read_feature_walk
 from urllib.parse import urlparse, parse_qsl
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -201,13 +201,15 @@ def run_duckduckgo_dorking(targets):
             time.sleep(3)
     return results
 
-def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=Path("."), output_dir=Path("reports")):
+def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=Path("."), output_dir=Path("reports"),
+                                feature_walk_path=None):
     print("[+] 초고속 SQLite DB 기반 차분 분석 엔진 가동 중...", flush=True)
 
     targets = []
     if (workspace / "targets.txt").is_file():
         with (workspace / "targets.txt").open(encoding="utf-8-sig") as f:
             targets = [line.strip() for line in f if line.strip() and not line.strip().startswith('#')]
+    feature_walk = read_feature_walk(feature_walk_path, targets) if feature_walk_path is not None else None
 
     output_dir.mkdir(parents=True, exist_ok=True)
     db_path = output_dir / "recon_history.db"
@@ -811,7 +813,7 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
     ws_dash.column_dimensions['B'].width = 35
     output = output_dir / f"passive_recon_report_{now_str}.html"
     generate_dashboard(wb, output, targets, js_url_converter.values(), workspace / "previous_report",
-                       response_counts=response_counts)
+                       response_counts=response_counts, feature_walk=feature_walk)
     if include_excel:
         wb.save(output.with_suffix(".xlsx"))
     wb.close()
@@ -824,4 +826,6 @@ if __name__ == '__main__':
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("--excel", action="store_true", help="Excel 호환본도 함께 저장")
-    build_advanced_excel_report(include_excel=parser.parse_args().excel)
+    parser.add_argument("--feature-walk", type=Path, help="이번 실행에서 수집한 기능별 브라우저 기록 JSON")
+    args = parser.parse_args()
+    build_advanced_excel_report(include_excel=args.excel, feature_walk_path=args.feature_walk)

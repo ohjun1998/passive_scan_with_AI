@@ -21,7 +21,7 @@ v8의 20개 병렬 정찰 구조와 URL별 응답 검사를 사용하는 버전�
 | `collect` | 대상 웹 서버 직접 요청 0회 | 공개 아카이브와 인증서 기록 등을 조회합니다. 등록한 범위에 따라 아래 표의 보고서를 생성합니다. |
 | `bounded-probe` | 수집된 호스트 중 최대 20개에 HTTPS `/` HEAD 요청 각 1회, 작업 전체 2초 간격, 5초 시간 제한, 재시도 및 리다이렉트 없음 | 첫 화면 응답 코드만 기록. HTTP 429 또는 5xx 응답 시 나머지 검사 중단 |
 
-`full`의 **외부 자격증명 검증**(`external_verification`)은 기본 **OFF**입니다. OFF에서는 러너에서 내려받은 JavaScript를 정적으로 분석하고, 탐지한 자격증명을 미검증으로 기록합니다. ON을 쓰려면 `QA_VERIFICATION_TOKEN`을 먼저 등록하세요. 탐지값이 등록된 테스트 토큰과 정확히 일치할 때만 그 토큰으로 GitHub API에 인증을 확인합니다. 그 밖의 탐지값은 러너 안에서만 처리합니다. OFF에서도 선택한 모드에 따른 공개 아카이브 조회, 크롤링과 HTTP 상태 확인은 진행됩니다.
+`full`의 **외부 자격증명 검증**(`external_verification`)은 기본 **OFF**입니다. OFF에서는 러너에서 내려받은 JavaScript를 정적으로 분석하고, 탐지한 자격증명을 미검증으로 기록합니다. OFF에서는 Discord 알림도 생략합니다. ON을 쓰려면 `QA_VERIFICATION_TOKEN`을 먼저 등록하세요. 탐지값이 등록된 테스트 토큰과 정확히 일치할 때만 그 토큰으로 GitHub API에 인증을 확인합니다. 그 밖의 탐지값은 러너 안에서만 처리합니다. OFF에서도 선택한 모드에 따른 공개 아카이브 조회, 크롤링과 HTTP 상태 확인은 진행됩니다.
 
 `full`에서 **screenshots** 옵션은 기본적으로 꺼져 있습니다. 켜면 20개 작업에서 브라우저 캡처가 추가되어 페이지의 JavaScript와 하위 리소스 요청이 발생할 수 있습니다. 예약 실행은 설정되어 있지 않습니다. 같은 저장소의 중복 워크플로 실행은 concurrency로 제한됩니다.
 
@@ -70,6 +70,12 @@ api.partner.example
 ```bash
 python host_inventory.py enrich --file current.html --output reviewed.html --evidence openapi.yaml --evidence sample.har --baseline previous.html
 ```
+
+## 쪽빛문고의 검색·상세 보기 기록
+
+`TARGET_DOMAINS`에 쪽빛문고의 정확한 호스트가 등록되어 있으면 `full` 실행이 브라우저로 도서 검색과 상세 보기를 확인합니다. 스크린샷 수집과 자격증명 외부 검증을 꺼도 이 두 동작은 기록됩니다. 실행이 끝나면 기존 `passive-recon-master-report-secured`에서 HTML을 열고 **기능별 요청·응답 → 업무 → 동작**을 펼치세요.
+
+입력이나 클릭으로 실제 수신한 응답의 메서드·경로·상태, 선별한 헤더, 크기와 해시를 볼 수 있습니다. 화면 안에서만 처리된 동작은 신규 전송 0건으로 표시됩니다. 대시보드의 URL 검사 수와 기능별 응답 수는 따로 집계합니다. 이전 보고서에는 실행 당시 수집한 기록만 표시됩니다.
 
 ## 보관한 브라우저 보고서에서 패킷 확인
 

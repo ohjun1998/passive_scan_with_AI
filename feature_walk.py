@@ -304,9 +304,10 @@ def evaluate_proof(result):
 
 
 class Gate:
-    def __init__(self, origin, limit, static_roots=()):
+    def __init__(self, origin, limit, static_roots=(), *, get_form_path=None):
         self.origin, self.limit = origin, limit
         self.static_roots=tuple(static_roots)
+        self.form_destination = origin + checked_path(get_form_path) if get_form_path else "'none'"
         self.sent = 0
         self.last = 0.0
         self.serial = asyncio.Lock()
@@ -372,7 +373,7 @@ class Gate:
                     row["note"]="리디렉션을 따라가지 않음"
                 deliver={k:v for k,v in head.items() if k!="content-length"}
                 # Restrict browser-originated side effects; all actual HTTP uses exchange().
-                deliver["content-security-policy"]=(deliver.get("content-security-policy","")+", " if deliver.get("content-security-policy") else "")+"form-action 'none'; frame-src 'none'; object-src 'none'; worker-src 'none'"
+                deliver["content-security-policy"]=(deliver.get("content-security-policy","")+", " if deliver.get("content-security-policy") else "")+f"form-action {self.form_destination}; frame-src 'none'; object-src 'none'; worker-src 'none'"
                 await route.fulfill(status=status,headers=deliver,body=data)
                 if proof_event is not None and 200<=status<300:
                     proof_event.set()
@@ -447,12 +448,12 @@ def expected_screen(feature):
     return criteria
 
 
-async def exercise(c, provider, model, port, limit, progress):
+async def exercise(c, provider, model, port, limit, progress, *, get_form_path=None):
     try:
         from playwright.async_api import async_playwright, Error as BrowserError
     except ImportError:
         raise RuntimeError("기능 실사용에는 requirements-web.txt 설치가 필요합니다.") from None
-    gate=Gate(c["origin"],limit,c.get("static_roots", ()))
+    gate=Gate(c["origin"],limit,c.get("static_roots", ()),get_form_path=get_form_path)
     remaining=c["features"].copy()
     sessions=feature_roles.prepared_sessions(c["origin"]) if any(f.get("audience") for f in remaining) else {}
     results=[]
