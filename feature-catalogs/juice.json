@@ -57,6 +57,10 @@
       "id": "language-list",
       "name": "지원 언어 목록 보기",
       "open": "/rest/languages",
+      "open_json_list": {
+        "fields": {"key": "text", "lang": "text", "percentage": "number", "gauge": "text"},
+        "allow_empty": false
+      },
       "expect_url": "/rest/languages",
       "labels": [],
       "activity": "지원 언어 조회"

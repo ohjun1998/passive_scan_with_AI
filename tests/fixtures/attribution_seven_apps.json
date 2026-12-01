@@ -1,0 +1,25 @@
+{
+  "run_id": 46567867196,
+  "rubric": "Count the page document and business data that directly serve the gesture. Static scripts, images, stylesheets and fonts are supporting traffic. Exclude inventory-count calls with unclear relevance to product search. Identical repeated business responses count independently.",
+  "sites": ["DVBank Lab", "LOOP Community", "OWASP BenchmarkJava", "OWASP Juice Shop", "OWASP VulnerableApp", "OopsSec Store", "VulnBank"],
+  "review": {
+    "VulnBank": {
+      "blog": {"blog-007": 2}, "careers": {"careers-007": 2}, "compliance": {"compliance-007": 2},
+      "privacy": {"privacy-007": 2}, "terms": {"terms-007": 2},
+      "biller-list": {"biller-list-016": 4}, "merchant-history": {"merchant-history-012": 2}
+    },
+    "OWASP Juice Shop": {
+      "search": {"search-045": "unknown", "search-046": 4},
+      "details": {"details-045": "unknown", "details-046": 4, "details-050": 5, "details-051": 5}
+    },
+    "OopsSec Store": {
+      "product-search": {"product-search-033": 2, "product-search-035": 2, "product-search-062": 2},
+      "product-detail": {"product-detail-033": 2, "product-detail-035": 2, "product-detail-062": 2, "product-detail-072": 3}
+    },
+    "OWASP BenchmarkJava": {"category-index": {"category-index-006": 1}},
+    "LOOP Community": {
+      "filter-board": {"filter-board-007": 1}, "search-posts": {"search-posts-007": 2},
+      "reset-filter": {"reset-filter-007": 1, "reset-filter-008": 2}
+    }
+  }
+}

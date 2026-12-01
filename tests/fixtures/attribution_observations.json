@@ -1,0 +1,72 @@
+[
+  {
+    "name": "연속 조회와 늦은 응답",
+    "actions": [
+      {"id":"a1", "start_ms":100, "end_ms":240},
+      {"id":"a2", "start_ms":260, "end_ms":390},
+      {"id":"a3", "start_ms":430, "end_ms":520}
+    ],
+    "packets": [
+      {"id":"p1", "type":"fetch", "start_ms":125, "end_ms":460, "initiator":"event"},
+      {"id":"p2", "type":"image", "start_ms":128, "end_ms":180},
+      {"id":"p3", "type":"fetch", "start_ms":145, "end_ms":210, "initiator":"timer"},
+      {"id":"p4", "type":"xhr", "start_ms":276, "end_ms":297},
+      {"id":"p5", "type":"fetch", "start_ms":282, "end_ms":899, "initiator":"prefetch"},
+      {"id":"p6", "type":"stylesheet", "start_ms":450, "end_ms":481},
+      {"id":"p7", "type":"fetch", "start_ms":621, "end_ms":633}
+    ]
+  },
+  {
+    "name": "같은 시각의 백그라운드 조회와 지연 시작",
+    "actions": [
+      {"id":"a1", "start_ms":100, "end_ms":175},
+      {"id":"a2", "start_ms":190, "end_ms":290},
+      {"id":"a3", "start_ms":310, "end_ms":385}
+    ],
+    "packets": [
+      {"id":"p1", "type":"document", "start_ms":115, "end_ms":140},
+      {"id":"p2", "type":"fetch", "start_ms":206, "end_ms":232},
+      {"id":"p3", "type":"fetch", "start_ms":223, "end_ms":270},
+      {"id":"p4", "type":"xhr", "start_ms":331, "end_ms":369},
+      {"id":"p5", "type":"fetch", "start_ms":392, "end_ms":415},
+      {"id":"p6", "type":"script", "start_ms":338, "end_ms":341}
+    ]
+  },
+  {
+    "name": "동작 시간 겹침과 경계",
+    "actions": [
+      {"id":"a1", "start_ms":100, "end_ms":200},
+      {"id":"a2", "start_ms":180, "end_ms":240},
+      {"id":"a3", "start_ms":240, "end_ms":310}
+    ],
+    "packets": [
+      {"id":"p1", "type":"xhr", "start_ms":120, "end_ms":151},
+      {"id":"p2", "type":"xhr", "start_ms":192, "end_ms":250},
+      {"id":"p3", "type":"fetch", "start_ms":200, "end_ms":222},
+      {"id":"p4", "type":"document", "start_ms":240, "end_ms":265},
+      {"id":"p5", "type":"font", "start_ms":242, "end_ms":305}
+    ]
+  },
+  {
+    "name": "일부 시각과 리소스 종류 누락",
+    "actions": [
+      {"id":"a1", "start_ms":100, "end_ms":200},
+      {"id":"a2", "start_ms":300}
+    ],
+    "packets": [
+      {"id":"p1", "type":"fetch", "end_ms":165},
+      {"id":"p2", "type":"xhr", "start_ms":147, "end_ms":310},
+      {"id":"p3", "type":"fetch", "start_ms":340, "end_ms":360},
+      {"id":"p4", "start_ms":150, "end_ms":180},
+      {"id":"p5", "type":"fetch", "start_ms":285, "end_ms":295, "initiator":"timer"}
+    ]
+  },
+  {
+    "name": "네트워크 없는 화면 전환",
+    "actions": [
+      {"id":"a1", "start_ms":100, "end_ms":200},
+      {"id":"a2", "start_ms":240, "end_ms":380}
+    ],
+    "packets": []
+  }
+]

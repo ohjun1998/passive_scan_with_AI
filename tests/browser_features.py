@@ -228,3 +228,17 @@ class FeatureBrowserTests(unittest.TestCase):
             result=read_dashboard(out)[0]["featureWalk"]["features"][0]
             self.assertEqual(result["state"],"화면 확인")
             self.assertEqual([(r["phase"],r["path"]) for r in result["rows"]],[(0,"/delayed"),(1,"/late")])
+            from packet_attribution import assign_packets, observations_from_walk
+            opening, lookup, proceed = result["phases"]
+            self.assertEqual([p["kind"] for p in result["phases"]], ["open", "interaction", "interaction"])
+            self.assertTrue(all(p["operation_completed"] for p in result["phases"]))
+            self.assertLessEqual(opening["end_ms"], lookup["start_ms"])
+            self.assertLessEqual(lookup["end_ms"], proceed["start_ms"])
+            response = result["rows"][1]
+            self.assertLessEqual(lookup["start_ms"], response["start_ms"])
+            self.assertLess(response["start_ms"], lookup["end_ms"])
+            self.assertLessEqual(response["start_ms"], response["dispatch_ms"])
+            self.assertLessEqual(response["dispatch_ms"], response["end_ms"])
+            self.assertEqual(response["ms"], round(response["end_ms"] - response["dispatch_ms"]))
+            trace, = observations_from_walk({"features":[result]})
+            self.assertEqual(assign_packets(trace["actions"], trace["packets"]), {"p1":None, "p2":"a2"})

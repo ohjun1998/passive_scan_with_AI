@@ -443,11 +443,16 @@ function candidatePanel(site,siteIndex) {
     const controls=group.indices.map(i=>inv.unmatched[i]).filter(Boolean);
     if(!controls.length) continue;
     const options=group.kind==='options', form=group.kind==='form', description=group.kind==='description';
-    const detail=options?'선택지 '+controls.length+'개':form?'입력·조회 요소 '+controls.length+'개':description?'기능 소개 문구':escape(controls[0].role);
+    const cards=group.kind==='product_cards';
+    const detail=cards?'상품 링크 '+controls.length+'개':options?'선택지 '+controls.length+'개':form?'입력·조회 요소 '+controls.length+'개':description?'기능 소개 문구':escape(controls[0].role);
     const context=[audienceName(group.audience),group.context||'패널 문맥 미기록'].filter(Boolean).map(escape).join(' · ');
     output[description?'descriptions':'controls'].push('<li><details class="candidate-group"><summary>'+escape(group.name)+' · '+
       detail+'</summary><p>'+context+'</p>'+
-      (options||form?'<p>'+controls.map(c=>escape(c.name)).join(' · ')+'</p>':'')+
+      (cards?'<p>'+ (group.basis==='pinned_source'?'당시 홈에서 관찰한 상품명과 고정 버전의 카드 소스를 대조했습니다.':'같은 화면에서 반복되는 카드 구조와 상품 상세 경로를 관찰했습니다.')+
+        ' 개별 상품의 실행 여부는 동작 기록에서 확인할 수 있습니다.</p>':'')+
+      (cards && group.basis==='pinned_source' && typeof group.source_url==='string' && group.source_url.startsWith('https://github.com/')?
+        '<p><a href="'+escape(group.source_url)+'" target="_blank" rel="noopener noreferrer">대조한 상품 카드 소스</a></p>':'')+
+      (options||form||cards?'<p>'+controls.map(c=>escape(c.name)).join(' · ')+'</p>':'')+
       (description?'<p>'+escape(controls[0].description)+'</p>':'')+
       observationLocations(controls.flatMap(c=>c.on||[]),site,siteIndex)+'</details></li>');
   }
@@ -534,6 +539,12 @@ function proofTotals(sites) {
   }
   return counts;
 }
+function listValidation(check) {
+  if(!check) return '';
+  const labels={nonempty:'목록 확인',empty:'정상 빈 목록',invalid:'본문 검증 실패',unavailable:'본문 검증 기록 없음'};
+  return '<p class="json-list-result"><strong>JSON 목록 검증 · '+escape(labels[check.state]||'판정 미확인')+'</strong>'+
+    (Number.isSafeInteger(check.count)?' · '+check.count+'개':'')+(check.reason?' · '+escape(check.reason):'')+'</p>';
+}
 function phaseEvidence({f,phase,rows,completed},siteIndex=0) {
   const checks=phase.proof||[], verifiedIds=new Set(checks.flatMap(c=>c.matches));
   const buckets=new Map(), verified=[];
@@ -562,6 +573,7 @@ function phaseEvidence({f,phase,rows,completed},siteIndex=0) {
     '<p>실행 기록 · '+escape(f.name)+' · '+escape(phase.action)+(completed===false?' · 동작 완료 미확인':'')+'</p><p>'+
     delivery+(blocked?' · 전송 전 차단 '+blocked+'건':'')+'</p>'+
     (phase.index===f.phases?.slice(-1)[0]?.index?'<p>시나리오 결과 · '+badge(f.state)+(f.note?' · '+escape(f.note):'')+'</p>':'')+
+    (phase.index===0?listValidation(f.json_list_check):'')+
     (verified.length?'<div class="verified-exchanges"><h5>지정한 GET의 성공 응답 '+verified.length+'건</h5>'+verified.map(exchangeDetail).join('')+'</div>':'')+
     missing+details+'</section>';
 }
@@ -600,6 +612,22 @@ function replayPanel(site,siteIndex) {
     }).join('')+'</details>';
 }
 
+function attributionPanel(evaluation) {
+  if(!evaluation) return '';
+  const {fixture,archive}=evaluation, scored=archive.score;
+  const pct=x=>Number.isFinite(x)?(100*x).toFixed(1)+'%':'산출 불가';
+  const num=x=>escape(String(x));
+  const row=(label,data)=>'<tr><th scope="row">'+label+'</th>'+
+    [data.packet_count,data.true_links,data.assigned,data.correct,data.false_inclusions,data.missed_links,
+     pct(data.precision),pct(data.recall)].map(n=>'<td>'+num(n)+'</td>').join('')+'</tr>';
+  return '<article class="panel panel-pad feature-review"><details class="attribution-review"><summary><strong>예상 GET을 가린 패킷 분류 평가</strong></summary>'+
+    '<p>추정기는 요청 경로와 검증 조건을 보지 않습니다. 동작 시간과 요청 시작 시각을 대조하고, 별도로 표시한 정답으로 평가합니다. 잘못된 동작에 연결하면 오분류와 누락에 각각 1건을 셉니다.</p>'+
+    '<div class="table-wrap"><table aria-label="패킷 분류 평가"><thead><tr><th>평가 기록</th><th>평가 패킷</th><th>정답 연결</th><th>추정 연결</th><th>정확한 연결</th><th>오분류</th><th>누락</th><th>정밀도</th><th>재현율</th></tr></thead><tbody>'+
+    row('통제된 합성 기록',fixture)+row('기존 7개 사이트 기록',scored)+'</tbody></table></div>'+
+    '<p>합성 기록 '+num(fixture.trace_count)+'개에는 동작 '+num(fixture.action_count)+'개가 있습니다. 오분류 중 백그라운드 요청이 '+num(fixture.background_inclusions)+'건, 다른 동작으로 연결한 요청이 '+num(fixture.wrong_action)+'건입니다.</p>'+
+    '<p>기존 기록에서 사용자 동작 '+num(archive.observed_actions)+'개 중 '+num(archive.actions_with_responses)+'개가 응답 '+num(archive.received)+'건을 받았습니다. 용도가 불분명한 '+num(archive.uncertain)+'건을 제외했습니다. 기존 파일에는 요청 소요 시간만 있어서 동작과 요청의 시작 시각을 맞출 수 없습니다. 사람이 업무 응답으로 표시한 '+num(scored.true_links)+'건은 모두 연결을 보류했습니다.</p></details></article>';
+}
+
 function featureOverview() {
   const sites=featureRuns(), all=sites.flatMap(s=>s.features);
   const rows=all.flatMap(f=>f.rows);
@@ -632,7 +660,7 @@ function featureOverview() {
     metric('업무별 관찰 목록',activities.reduce((n,groups)=>n+groups.filter(g=>!g.supporting).length,0),'개','공통 화면 조작 별도 집계','features','status','green')+
     metric('수신한 응답',rows.filter(r=>r.state==='response').length,'건','동일 요청의 반복 포함','features','url','')+
     metric('전송 전 차단',rows.filter(r=>r.state==='blocked').length,'건','해당 요청은 서버에 도달하지 않음','features','shield','amber')+'</div>'+proofSummary+siteSummary(sites)+
-    '<p>요청 경로와 선별된 헤더, 응답 크기와 해시를 기록합니다. 쿼리 값, 인증 정보와 본문 원문은 생략합니다.</p>'+panels.join('')+coveragePanel(sites)+modelSummary;
+    '<p>요청 경로와 선별된 헤더, 응답 크기와 해시를 기록합니다. 쿼리 값, 인증 정보와 본문 원문은 생략합니다.</p>'+panels.join('')+coveragePanel(sites)+attributionPanel(run.attributionEvaluation)+modelSummary;
 }
 function overview() {
   if(Array.isArray(run.publicRecords))return publicOverview();

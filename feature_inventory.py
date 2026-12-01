@@ -46,6 +46,68 @@ VISIBLE_CONTROLS = r"""({privateView, approved, words}) => {
     const panel=panels.get(el);
     return panel.label+(panel.key && names.get(panel.key)>1?' #'+panel.ordinal:'');
   };
+  // Compare destinations within this snapshot. Only the template and structural
+  // position of a confirmed group leave the page, never a product identifier.
+  const cards=new Map();
+  if(!privateView) {
+    const headings='h1,h2,h3,h4,h5,h6,[role=heading]';
+    const containers=new Map(), singleTitle=new Map();
+    const position=el=>{
+      const path=[];
+      while(el.parentElement) {
+        path.unshift(Array.prototype.indexOf.call(el.parentElement.children,el));
+        el=el.parentElement;
+      }
+      return path.join('.');
+    };
+    const structure=(root,node)=>{
+      const tags=[];
+      for(;;node=node.parentElement) {
+        tags.unshift(node.tagName.includes('-')?'CUSTOM':node.tagName);
+        if(node===root) return tags.join('.');
+      }
+    };
+    for(const link of document.querySelectorAll('a[href]')) {
+      if(link.hasAttribute('download') || (link.getAttribute('role') || 'link')!=='link' ||
+          link.closest('nav,[role=navigation],[role=menu],form') || !visible(link)) continue;
+      let url;
+      try {url=new URL(link.getAttribute('href'),document.baseURI);} catch {continue;}
+      if(url.origin!==location.origin || !['http:','https:'].includes(url.protocol) ||
+          url.username || url.password || url.search || url.hash) continue;
+      const route=/^\/(products?)\/([a-z0-9][a-z0-9-]{0,95})\/?$/i.exec(url.pathname);
+      if(!route) continue;
+      const wrapper=link.closest('article,li,[role=listitem],.product-card,.productCard,[itemtype$="/Product"]');
+      if(wrapper && !singleTitle.has(wrapper)) singleTitle.set(wrapper,wrapper.querySelectorAll(headings).length===1);
+      const title=link.querySelector(headings) || link.closest(headings) || wrapper?.querySelector(headings);
+      if(!title || !visible(title)) continue;
+      const name=contextLabel(title.innerText);
+      if(!name) continue;
+      // Stand-alone "view", "add" and "wishlist" links in the card are separate actions.
+      if(!link.contains(title) && !title.contains(link) && normalize(link.innerText)!==normalize(name)) continue;
+      const id=route[2].toLowerCase(), slug=normalize(name).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+      const keyed=/^(?:\d+|c[a-z0-9]{24}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/.test(id);
+      if(!keyed && !(id===slug && /^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(id) &&
+          !/(?:^|-)(?:add|cart|checkout|create|delete|edit|filter|login|new|order|remove|save|search|settings|update|wishlist)(?:-|$)/.test(id))) continue;
+      const card=singleTitle.get(wrapper) ? wrapper : link.contains(title)?link:null;
+      if(!card?.parentElement || !card.contains(title)) continue;
+      const shape=[structure(card,link),structure(card,title),route[1].toLowerCase()].join(':');
+      const parent=card.parentElement;
+      if(!containers.has(parent)) containers.set(parent,new Map());
+      const byShape=containers.get(parent);
+      if(!byShape.has(shape)) byShape.set(shape,[]);
+      byShape.get(shape).push({card,link,name,id});
+    }
+    for(const [parent,byShape] of containers) {
+      for(const [shape,members] of byShape) {
+        const ids=new Set(members.map(m=>m.id)), labels=new Set(members.map(m=>normalize(m.name)));
+        const pairs=new Set(members.map(m=>JSON.stringify([m.id,normalize(m.name)])));
+        if(new Set(members.map(m=>m.card)).size<2 || ids.size<2 || ids.size!==pairs.size || labels.size!==pairs.size) continue;
+        const group=position(parent)+':'+shape;
+        const panel=parent.closest(panelSelector);
+        for(const {link,name} of members) cards.set(link,{group,name,context:panel?panelName(panel):''});
+      }
+    }
+  }
   const radioFieldsets=new Set();
   for(const fieldset of document.querySelectorAll('fieldset')) {
     const names=new Set(Array.from(fieldset.querySelectorAll('input[type=radio]')).filter(input=>input.closest('fieldset')===fieldset).map(input=>input.name));
@@ -67,7 +129,8 @@ VISIBLE_CONTROLS = r"""({privateView, approved, words}) => {
     const input=['INPUT','SELECT','TEXTAREA'].includes(tag);
     const adjacent=input && el.previousElementSibling?.tagName==='LABEL' && !el.previousElementSibling.htmlFor ? el.previousElementSibling.textContent : '';
     const caption=tag==='INPUT' && ['button','submit','reset'].includes(el.type) ? el.getAttribute('value') : '';
-    const label=explicit || el.labels?.[0]?.textContent || adjacent || el.getAttribute('placeholder') || caption ||
+    const card=cards.get(el);
+    const label=explicit || card?.name || el.labels?.[0]?.textContent || adjacent || el.getAttribute('placeholder') || caption ||
       (['menu','menubar','group','dialog','navigation','form','tablist','listbox'].includes(role) || ['INPUT','SELECT','TEXTAREA'].includes(tag)?'':el.innerText) ||
       el.querySelector('img[alt]')?.alt || el.title || (tag==='SELECT'?'선택 목록':'');
     let name=label.trim().split('\n').map(v=>v.trim()).find(Boolean);
@@ -80,7 +143,7 @@ VISIBLE_CONTROLS = r"""({privateView, approved, words}) => {
     const choice=['radio','menuitemradio','option'].includes(role) &&
       (el.closest('select,[role=radiogroup],[role=listbox]') || (radioFieldsets.has(fieldset) && fieldset));
     const choiceGroup=choice?panelName(choice):'';
-    const identity=JSON.stringify([role,key,context,choiceGroup]);
+    const identity=JSON.stringify([role,key,context,choiceGroup,card?.group]);
     if(seen.has(identity)) continue;
     seen.add(identity);
     if(!permitted(key)) {
@@ -88,6 +151,10 @@ VISIBLE_CONTROLS = r"""({privateView, approved, words}) => {
       continue;
     }
     const item={role,name:name.slice(0,96),context,choice_group:choiceGroup};
+    if(card && normalize(name)===normalize(card.name)) {
+      item.card_group=card.group;
+      item.card_context=card.context;
+    }
     const sibling=el.nextElementSibling;
     if(!privateView && role==='heading' && sibling?.tagName==='P' && sibling.getClientRects().length && getComputedStyle(sibling).visibility!=='hidden' && !sibling.closest('[hidden],[aria-hidden=true]'))
       item.description=sibling.innerText.trim().slice(0,300);
@@ -117,12 +184,16 @@ def clean(label):
     return " ".join(label.split())[:96]
 
 
-def record_label(session, role, name, audience, where, *, scene="", screen="", context="", choice_group=""):
+def record_label(session, role, name, audience, where, *, scene="", screen="", context="", choice_group="",
+                 card_group="", card_context=""):
     key=(audience,role,normal(name))
     evidence={"role":role,"name":name,"audience":audience,"on":[]}
     if scene:
         key+=(screen or scene,context,choice_group)
         evidence.update(scene=scene,screen=screen,context=context,choice_group=choice_group)
+    if card_group and audience=="public" and role=="link":
+        key+=(scene,card_group)
+        evidence.update(card_group=card_group,card_context=card_context)
     seen=session["controls"].setdefault(key,evidence)
     if where not in seen["on"]:
         seen["on"].append(where)
@@ -160,7 +231,8 @@ async def observe(page, session, feature_id, phase, allowed_labels=None, audienc
         if not label:
             continue
         seen = record_label(session,item["role"],label,audience,feature_id+" · "+phase,scene=feature_id,
-                            screen=snapshot.get("screen",""),context=item.get("context",""),choice_group=item.get("choice_group",""))
+                            screen=snapshot.get("screen",""),context=item.get("context",""),choice_group=item.get("choice_group",""),
+                            card_group=item.get("card_group",""),card_context=item.get("card_context",""))
         if audience == "public" and item.get("description"):
             description = clean(item["description"])
             if description and "description" not in seen:
@@ -222,6 +294,11 @@ def candidate_groups(controls, features):
             context_key,title=forms[index]
             kind="form"
             key=(kind,context_key)
+        elif role=="link" and audience=="public" and isinstance(control.get("card_group"),str) and control["card_group"]:
+            kind="product_cards"
+            title="상품 상세 조회"
+            key=(kind,audience,scene,screen,control.get("card_context",""),control["card_group"])
+            context=" · ".join(filter(None,(screen,control.get("card_context",""))))
         elif role in CHOICES:
             choice_group=control.get("choice_group","")
             # Older reports have no DOM panel names. Use only an observed,
@@ -236,7 +313,17 @@ def candidate_groups(controls, features):
                 key=(kind,audience,control.get("screen") or scene,panel,choice_group or "language-menu",role)
         group=groups.setdefault(key,{"kind":kind,"name":title,"audience":audience,"context":context,"indices":[]})
         group["indices"].append(index)
-    return list(groups.values())
+    result=[]
+    for group in groups.values():
+        if group["kind"]=="product_cards":
+            indices=group["indices"]
+            if len({normal(controls[i]["name"]) for i in indices})<2:
+                for i in indices:
+                    result.append({**group,"kind":"control","name":controls[i]["name"],"indices":[i]})
+                continue
+            group["basis"]="observed_dom"
+        result.append(group)
+    return result
 
 
 def reconcile(profile, results, session):

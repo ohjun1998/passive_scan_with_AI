@@ -28,6 +28,10 @@
       "id": "public-posts",
       "name": "공개 게시글 목록 보기",
       "open": "/api/community/vuln/posts",
+      "open_json_list": {
+        "fields": {"ID": "integer", "TITLE": "text", "CATEGORY": "text"},
+        "allow_empty": true
+      },
       "expect_url": "/api/community/vuln/posts",
       "labels": [
         "전체 글"

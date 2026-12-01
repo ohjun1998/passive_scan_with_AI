@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import hashlib
 import http.client
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -30,6 +31,7 @@ MUTATION = re.compile(r"(?:^|[/?.&=_-])(?:logout|signout|delete|remove|destroy|c
 SAFE_HEADERS = ("content-type", "content-length", "cache-control", "content-security-policy",
                 "referrer-policy", "x-content-type-options", "x-frame-options")
 BODY_LIMIT = 12 * 1024 * 1024
+JSON_CHECK_LIMIT = 1024 * 1024
 
 
 def checked_path(value):
@@ -75,6 +77,15 @@ def catalog(path):
         if f.get("audience","public") not in feature_roles.ROLE_NAMES:
             raise ValueError("지원하는 QA 역할을 선택하세요.")
         checked_path(f["open"])
+        if "open_json_list" in f:
+            schema = f["open_json_list"]
+            if not isinstance(schema, dict) or set(schema) != {"fields", "allow_empty"} or type(schema["allow_empty"]) is not bool:
+                raise ValueError("시작 화면 목록의 필드와 빈 목록 허용 여부를 지정하세요.")
+            fields = schema["fields"]
+            if (not isinstance(fields, dict) or not 1 <= len(fields) <= 12
+                    or any(not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]{0,63}", name)
+                           or kind not in ("integer", "number", "text") for name, kind in fields.items())):
+                raise ValueError("시작 화면 목록에서 확인할 필드와 형식을 지정하세요.")
         for route in f.get("session_paths",[]):
             if route not in [f["open"], *f.get("requests",[])]:
                 raise ValueError("세션 사용 경로는 해당 시나리오의 등록된 경로여야 합니다.")
@@ -225,6 +236,8 @@ def apply_activity_labels(walk, profile):
         f=catalog_features.get(journey["id"])
         if f is None or f.get("audience","public")!=journey.get("audience","public"):
             continue
+        if "open_json_list" in f and "json_list_check" not in journey:
+            journey["json_list_check"] = {"state": "unavailable", "reason": "이 실행에 목록 본문 검증 기록이 없습니다."}
         steps=f.get("click",[])
         for phase in journey.get("phases",[]):
             index=phase["index"]
@@ -248,11 +261,28 @@ def apply_activity_labels(walk, profile):
     return walk
 
 
+def elapsed_ms(current):
+    return (time.monotonic_ns() - current["_clock_origin_ns"]) / 1_000_000
+
+
+def finish_phase(current):
+    # The receipt's eventual completion may be later than this observation window.
+    phase = current.pop("_window", None)
+    if phase is not None:
+        phase["end_ms"] = elapsed_ms(current)
+
+
 def start_phase(result, current, index, name, targets):
+    if "_clock_origin_ns" not in current:
+        current["_clock_origin_ns"] = time.monotonic_ns()
+    finish_phase(current)
     current.update(action=name, phase=index, proof_targets=tuple(dict.fromkeys(targets)))
     current["proof_events"]=[asyncio.Event() for _ in current["proof_targets"]]
-    result["phases"].append({"index":index, "action":name,
-                             "proof":[{"method":"GET","path":p.partition("?")[0],"matches":[]} for p in current["proof_targets"]]})
+    phase = {"index":index, "action":name, "kind":"open" if index == 0 else "interaction",
+             "start_ms":elapsed_ms(current), "operation_completed":False,
+             "proof":[{"method":"GET","path":p.partition("?")[0],"matches":[]} for p in current["proof_targets"]]}
+    result["phases"].append(phase)
+    current["_window"] = phase
 
 
 async def await_phase_proof(current):
@@ -283,6 +313,8 @@ class Gate:
         self.stop = ""
 
     async def handle(self, route, paths, rows, feature):
+        # Browser request observed before any admission queue or relay throttling.
+        observed_ms = elapsed_ms(feature)
         req=route.request
         parts=urlsplit(req.url)
         path=parts.path+("?" + parts.query if parts.query else "")
@@ -290,9 +322,12 @@ class Gate:
         label=feature["id"]
         row={"id":f"{label}-{len(rows)+1:03d}","method":req.method,
              "path":path.partition("?")[0] if local else "(다른 출처)", "type":req.resource_type, "action":feature["action"]}
+        row["start_ms"] = observed_ms
         row["phase"]=feature.get("phase",0)
         targets=feature.get("proof_targets", ())
         speculative=any("prefetch" in req.headers.get(h,"").lower() for h in ("purpose","sec-purpose")) or "next-router-prefetch" in req.headers
+        if speculative:
+            row["initiator"] = "prefetch"
         proof_event=None
         if local and req.method=="GET" and path in targets and not speculative and req.resource_type in ("document","xhr","fetch"):
             row["_proof_slot"]=targets.index(path)
@@ -323,13 +358,14 @@ class Gate:
             await asyncio.sleep(max(0,1-(time.monotonic()-self.last)))
             self.last=time.monotonic()
             self.sent+=1
-            start=time.monotonic()
+            row["dispatch_ms"] = elapsed_ms(feature)
             try:
                 token = feature.get("session") if path in feature.get("session_paths", ()) else None
                 status, head, data, sent=await asyncio.to_thread(exchange,self.origin,path,req.method,req.headers.get("accept","*/*"),token,
                     feature.get("audience")=="customer" and req.resource_type=="document")
+                row["end_ms"] = elapsed_ms(feature)
                 row.update(state="response",status=status,headers=head,request_headers=sent,bytes=len(data),
-                           sha256=hashlib.sha256(data).hexdigest(),ms=round((time.monotonic()-start)*1000))
+                           sha256=hashlib.sha256(data).hexdigest(),ms=round(row["end_ms"] - row["dispatch_ms"]))
                 if status==429 or status>=500:
                     self.stop=f"HTTP {status} 수신"
                 if 300<=status<400 and status!=304:
@@ -342,6 +378,7 @@ class Gate:
                     proof_event.set()
             except (OSError, ValueError, http.client.HTTPException) as exc:
                 self.stop="연결 또는 응답 처리 중단"
+                row["end_ms"] = elapsed_ms(feature)
                 row.update(state="failed",note=type(exc).__name__)
                 await route.abort()
 
@@ -353,10 +390,50 @@ async def settle(page, browser_error):
         pass
 
 
+def json_field_matches(value, kind):
+    if kind == "integer":
+        return type(value) is int
+    if kind == "number":
+        return type(value) is int or (type(value) is float and math.isfinite(value))
+    return kind == "text" and isinstance(value, str) and bool(value.strip())
+
+
+def check_json_list(raw, content_type, schema):
+    """Check a previously received document. Export verdicts without names, values or body text."""
+    mime = content_type.partition(";")[0].strip().lower()
+    if mime != "application/json" and not (mime.startswith("application/") and mime.endswith("+json")):
+        return {"state": "invalid", "reason": "응답의 콘텐츠 형식이 JSON이 아닙니다."}
+    if len(raw) > JSON_CHECK_LIMIT:
+        return {"state": "unavailable", "reason": "응답이 목록 본문 검증 한도(1 MiB)를 초과했습니다."}
+
+    def reject_constant(_):
+        raise ValueError("invalid JSON number")
+
+    try:
+        items = json.loads(raw, parse_constant=reject_constant)
+    except (ValueError, RecursionError):
+        return {"state": "invalid", "reason": "응답을 JSON으로 해석할 수 없습니다."}
+    if not isinstance(items, list):
+        return {"state": "invalid", "reason": "응답의 최상위 값이 목록이 아닙니다."}
+    if not items:
+        if schema["allow_empty"]:
+            return {"state": "empty", "count": 0, "reason": "허용된 빈 JSON 목록을 확인했습니다."}
+        return {"state": "invalid", "count": 0, "reason": "항목이 하나 이상 필요한 목록에 빈 배열이 반환됐습니다."}
+    for item in items:
+        if not isinstance(item, dict):
+            return {"state": "invalid", "reason": "목록에 객체가 아닌 항목이 있습니다."}
+        if not all(json_field_matches(item.get(name), kind) for name, kind in schema["fields"].items()):
+            return {"state": "invalid", "reason": "목록 항목의 필수 필드 또는 값 형식이 일치하지 않습니다."}
+    return {"state": "nonempty", "count": len(items), "reason": "모든 항목의 필수 필드와 값 형식을 확인했습니다."}
+
+
 def expected_screen(feature):
     conditions = (("expect_title","페이지 제목 포함"), ("expect_url","최종 경로"), ("expect_heading","표시된 제목"),
                   ("expect_text","표시된 문구"), ("expect_excerpt","표시된 문구 일부"), ("expect_hidden","숨겨진 문구"))
     criteria = [name + " · " + feature[key] for key, name in conditions if key in feature]
+    if "open_json_list" in feature:
+        schema = feature["open_json_list"]
+        criteria.append(("빈 목록 허용" if schema["allow_empty"] else "항목 1개 이상") + " · JSON 목록 필드 " + ", ".join(schema["fields"]))
     if feature.get("result_panel"):
         criteria.insert(0, "결과 영역 · " + feature["result_panel"]["caption"])
     if "result_list" in feature:
@@ -421,7 +498,10 @@ async def exercise(c, provider, model, port, limit, progress):
                 progress(feature["name"]+" 실행 중")
                 rows=[]
                 result={"id":key,"name":feature["name"],"state":"미확인","rows":rows,"criteria":expected_screen(feature)}
-                action = {"id":key, "action":"화면 열기", "business":set(feature.get("business", []))}
+                if "open_json_list" in feature:
+                    result["json_list_check"] = {"state": "unavailable", "reason": "검증할 시작 화면의 성공 응답을 받지 못했습니다."}
+                action = {"id":key, "action":"화면 열기", "business":set(feature.get("business", [])),
+                          "_clock_origin_ns": time.monotonic_ns()}
                 audience=feature.get("audience","public")
                 token=sessions.get(audience)
                 result["audience"]=audience
@@ -455,11 +535,20 @@ async def exercise(c, provider, model, port, limit, progress):
                     response=await page.goto(c["origin"]+feature["open"],wait_until="domcontentloaded",timeout=120000)
                     if not response or not 200<=response.status<300:
                         raise ValueError("등록한 화면이 열리지 않았습니다.")
+                    action["_window"]["operation_completed"] = True
                     result["actions"].append("화면 열기")
                     await await_phase_proof(action)
+                    if schema := feature.get("open_json_list"):
+                        try:
+                            result["json_list_check"] = check_json_list(await response.body(), response.headers.get("content-type", ""), schema)
+                        except BrowserError:
+                            result["json_list_check"] = {"state": "unavailable", "reason": "브라우저에서 이미 수신한 목록 응답 본문을 읽을 수 없습니다."}
+                        if result["json_list_check"]["state"] not in ("nonempty", "empty"):
+                            raise ValueError(result["json_list_check"]["reason"])
                     if feature.get("click"):
                         await settle(page, BrowserError)
                     await feature_inventory.observe(page, ui_inventory, key, "화면 열기", allowed_labels, audience)
+                    finish_phase(action)
                     for index,step in enumerate(feature.get("click",[]),1):
                         if gate.stop:
                             break
@@ -492,6 +581,7 @@ async def exercise(c, provider, model, port, limit, progress):
                             await control.press("Enter")
                         else:
                             await control.click()
+                        action["_window"]["operation_completed"] = True
                         result["actions"].append(action["action"])
                         feature_inventory.record_action(ui_inventory,step,key,action["action"],audience,allowed_labels)
                         if step.get("expect"):
@@ -502,6 +592,7 @@ async def exercise(c, provider, model, port, limit, progress):
                         await await_phase_proof(action)
                         await settle(page, BrowserError)
                         await feature_inventory.observe(page, ui_inventory, key, action["action"], allowed_labels, audience)
+                        finish_phase(action)
                     if not gate.stop:
                         result_area = page
                         if panel := feature.get("result_panel"):
@@ -552,6 +643,7 @@ async def exercise(c, provider, model, port, limit, progress):
                 except (BrowserError,ValueError) as exc:
                     result["note"]=str(exc).splitlines()[0][:160]
                 finally:
+                    finish_phase(action)
                     # Finish admitted requests before closing this feature's isolated context.
                     await ctx.unroute_all(behavior="wait")
                     await ctx.close()
