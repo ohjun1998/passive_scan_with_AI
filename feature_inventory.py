@@ -32,7 +32,10 @@ VISIBLE_CONTROLS = r"""({privateView, approved, words}) => {
       (el.hasAttribute('aria-expanded') || el.hasAttribute('aria-haspopup')?'button':'');
     if(!roles.has(role)) continue;
     const explicit=el.getAttribute('aria-label') || el.getAttribute('aria-labelledby')?.split(/\s+/).map(id=>document.getElementById(id)?.textContent||'').join(' ');
-    const label=explicit || el.labels?.[0]?.textContent || el.getAttribute('placeholder') ||
+    const input=['INPUT','SELECT','TEXTAREA'].includes(tag);
+    const adjacent=input && el.previousElementSibling?.tagName==='LABEL' && !el.previousElementSibling.htmlFor ? el.previousElementSibling.textContent : '';
+    const caption=tag==='INPUT' && ['button','submit','reset'].includes(el.type) ? el.getAttribute('value') : '';
+    const label=explicit || el.labels?.[0]?.textContent || adjacent || el.getAttribute('placeholder') || caption ||
       (['menu','menubar','group','dialog','navigation','form','tablist','listbox'].includes(role) || ['INPUT','SELECT','TEXTAREA'].includes(tag)?'':el.innerText) ||
       el.querySelector('img[alt]')?.alt || el.title || (tag==='SELECT'?'선택 목록':'');
     let name=label.trim().split('\n').map(v=>v.trim()).find(Boolean);
@@ -94,7 +97,7 @@ def record_action(session, step, feature_id, action, audience, allowed_labels):
 
 async def observe(page, session, feature_id, phase, allowed_labels=None, audience="public"):
     snapshot = await page.evaluate(VISIBLE_CONTROLS, {
-        "privateView": audience != "public", "approved": sorted(allowed_labels or session.get("public_labels", ())),
+        "privateView": audience != "public", "approved": sorted(allowed_labels if allowed_labels is not None else session.get("public_labels", ())),
         "words": UI_WORDS if audience != "public" else []})
     if snapshot.get("privateCounts"):
         session.setdefault("withheld", []).append({"scene":feature_id, "phase":phase, "audience":audience,
@@ -114,16 +117,19 @@ async def observe(page, session, feature_id, phase, allowed_labels=None, audienc
 def reconcile(profile, results, session):
     entries = {}
     aliases = {}
+    visibility = {}
     for item in profile.get("reference", []):
         key = item["id"]
         entries[key] = {"id":key, "name":item["name"], "state":item["state"], "basis":item["basis"],
                         "source":True, "audience":item.get("audience","customer" if item["state"]=="로그인 필요" else "public"), "family":item.get("family",""), "observed":False, "controls":[]}
+        visibility[key]=set(item.get("visible_to",[entries[key]["audience"]]))
         for label in item.get("labels", []):
             aliases.setdefault(normal(label), set()).add(key)
     for f in profile["features"]:
         key = f["id"]
         entries[key] = {"id":key, "name":f["name"], "state":"미실행", "basis":"등록된 조회 동작",
                         "source":key in entries, "audience":f.get("audience","public"), "family":f.get("family",""), "observed":False, "controls":[]}
+        visibility.setdefault(key, set()).add(entries[key]["audience"])
         for label in f.get("labels", []):
             aliases.setdefault(normal(label), set()).add(key)
     for f in results:
@@ -132,7 +138,7 @@ def reconcile(profile, results, session):
         e["basis"] = f.get("note") or " · ".join(f.get("actions", [])) or f["state"]
     unmatched = []
     for c in session["controls"].values():
-        keys = {key for key in aliases.get(normal(c["name"]),set()) if entries[key]["audience"] == c.get("audience","public")}
+        keys = {key for key in aliases.get(normal(c["name"]),set()) if c.get("audience","public") in visibility[key]}
         if not keys:
             unmatched.append(c)
         for key in keys:
@@ -149,6 +155,7 @@ def reconcile(profile, results, session):
             state = "목록 누락" if entry is None else "목록 확인"
             if entry is not None and "label" in item:
                 seen = any(c["name"]==item["label"] and c["role"]==item["role"]
+                           and c.get("audience","public")==item.get("audience",entry["audience"])
                            and any(where.startswith(item["scene"]+" · ") for where in c["on"])
                            for c in entry["controls"])
                 state = "화면 근거 확인" if seen else "화면 근거 누락"

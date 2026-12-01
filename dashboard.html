@@ -386,7 +386,7 @@ function inventoryEvidence(entry) {
   if(!entry.discovery) return '';
   const evidence=entry.controls.map(c=>{
     const scene=c.on?.[0] || '';
-    return '<li><b>'+escape(c.name)+'</b> · '+escape(c.role)+' · '+escape(scene)+
+    return '<li><b>'+escape(c.name)+'</b> · '+escape(c.role)+' · '+escape(audienceName(c.audience||'public'))+' · '+escape(scene)+
       (c.description?'<p>'+escape(c.description)+'</p>':'')+'</li>';
   }).join('');
   return '<p>'+[entry.family,audienceName(entry.audience),entry.discovery].filter(Boolean).map(escape).join(' · ')+'</p>'+
@@ -417,13 +417,23 @@ function familyPanel(site,siteIndex) {
       }).join('')+'</details>';
   }).join('');
 }
-function inventoryPanel(site) {
+function inventoryPanel(site,siteIndex) {
   const inv=site.inventory;
   if(!inv) return '';
   const ref=typeof inv.source==='string' && inv.source.startsWith('https://github.com/')?
     '<a href="'+escape(inv.source)+'" rel="noreferrer noopener" target="_blank">대조한 앱 버전</a>':'';
   const seen=inv.items.filter(e=>e.observed).map(e=>'<li>'+escape(e.name)+' · '+e.controls.map(c=>escape(c.name)).join(', ')+'</li>').join('');
-  const unclassified=inv.unmatched.map(c=>'<li>'+escape(c.name)+' <small>'+escape(audienceName(c.audience||'public'))+' · '+escape(c.role)+' · '+c.on.map(escape).join(' / ')+'</small>'+(c.description?'<p>'+escape(c.description)+'</p>':'')+'</li>').join('');
+  const unclassified=inv.unmatched.map(c=>{
+    const locations=(c.on||[]).map(where=>{
+      const [id,...rest]=where.split(' · '), journey=site.features.find(f=>f.id===id);
+      if(!journey) return escape(where);
+      const phaseName=rest.join(' · '), phase=journey.phases?.find(p=>p.action===phaseName);
+      return '<button class="link-btn" data-journey-site="'+siteIndex+'" data-journey-id="'+escape(id)+'"'+
+        (phase?' data-phase="'+escape(phase.index)+'"':'')+'>'+escape(journey.name)+' · '+escape(phaseName)+'</button>';
+    });
+    return '<li><details><summary>'+escape(c.name)+' · '+escape(audienceName(c.audience||'public'))+' · '+escape(c.role)+
+      '</summary>'+(c.description?'<p>'+escape(c.description)+'</p>':'')+'관찰한 화면과 동작 '+locations.join(' ')+'</details></li>';
+  }).join('');
   const groups=(inv.groups||[]).map(g=>'<li><b>'+escape(g.name)+'</b> '+badge(g.state)+' · '+g.indices.map(i=>escape(inv.unmatched[i]?.name)).join(', ')+'</li>').join('');
   return baselinePanel(inv)+'<details class="coverage-state"><summary>발견한 화면 요소 '+escape(inv.visible_controls)+'개 · 기능과 연결되지 않은 요소 '+inv.unmatched.length+'개</summary>'+
     '<p>'+ref+(inv.truncated?' · 일부 화면에서 표시 요소 수집 한도 도달':'')+'</p>'+
@@ -431,7 +441,7 @@ function inventoryPanel(site) {
     (seen?'<h4>대조 목록과 일치한 요소</h4><ul>'+seen+'</ul>':'')+
     (groups?'<h4>AI가 묶은 추가 후보</h4><p>'+(inv.group_origin?escape(inv.group_origin)+' ':'')+'표시 이름을 바탕으로 한 AI 분류입니다. 배너 닫기처럼 다른 기능에서 사용한 요소도 포함됩니다. 독립적으로 확인한 기능은 위의 점검 범위에서 볼 수 있습니다.</p><ul>'+groups+'</ul>':'')+
     (inv.group_error?'<p>'+escape(inv.group_error)+'</p>':'')+
-    (unclassified?'<h4>기능과 연결되지 않은 요소와 관찰 위치</h4><ul>'+unclassified+'</ul>':'')+'</details>';
+    (unclassified?'<h4>기능과 연결되지 않은 요소와 관찰 위치</h4><p>요소를 펼치면 그 요소가 보였던 동작으로 이동합니다. 요소 자체의 실행 여부는 별도로 확인해야 합니다.</p><ul>'+unclassified+'</ul>':'')+'</details>';
 }
 function journeyTraffic(f) {
   const actions=f.phases?.length?f.phases:[...new Set([...(f.actions||[]), ...f.rows.map(r=>r.action).filter(Boolean)])].map(action=>({action}));
@@ -444,10 +454,25 @@ function journeyTraffic(f) {
       (check.matches.length?'해당 단계의 성공 응답 '+check.matches.map(escape).join(', '):'해당 단계의 성공 응답 없음')+'</div>').join('');
 
     const sent=rows.filter(r=>r.state==='response'||r.state==='failed');
-    return '<section class="action-evidence"><h4>'+escape(action)+'</h4><p>'+
+    return '<section class="action-evidence"'+(phase.index!==undefined?' data-phase-index="'+escape(phase.index)+'"':'')+'><h4>'+escape(action)+'</h4><p>'+
       (sent.length?'전송 '+sent.length+'건':'신규 전송 0건')+' · 차단 '+rows.filter(r=>r.state==='blocked').length+'건</p>'+
       proof+rows.map(exchangeDetail).join('')+'</section>';
   }).join('');
+}
+
+function actionIndex(site,siteIndex) {
+  const items=site.features.flatMap(f=>(f.phases||[]).filter(p=>p.index>0).map(p=>{
+    const rows=f.rows.filter(r=>r.phase===p.index), received=rows.filter(r=>r.state==='response');
+    const verified=p.proof.flatMap(check=>check.matches);
+    const label=p.proof.length?(p.proof.every(check=>check.matches.length)?'지정 응답 확인':'지정 응답 누락'):
+      received.length?'통신 관찰':rows.some(r=>r.state==='failed')?'전송 오류':rows.some(r=>r.state==='blocked')?'전송 전 차단':'신규 전송 0건';
+    return '<tr><td>'+escape(f.name)+'</td><td><button class="link-btn" data-journey-site="'+siteIndex+'" data-journey-id="'+escape(f.id)+
+      '" data-phase="'+escape(p.index)+'">'+escape(p.action)+'</button></td><td>'+badge(label)+'</td><td>'+
+      (verified.length?verified.map(escape).join(', '):'—')+'</td></tr>';
+  }));
+  return items.length?'<details class="coverage-state"><summary>사용자 동작별 통신 · '+items.length+'단계</summary>'+
+    '<div class="table-wrap"><table><thead><tr><th>기능</th><th>동작</th><th>통신 결과</th><th>근거 응답 ID</th></tr></thead><tbody>'+
+    items.join('')+'</tbody></table></div></details>':'';
 }
 
 function featureOverview() {
@@ -477,7 +502,7 @@ function featureOverview() {
       '<p>'+escape(site.origin)+' · '+modelInfo+runLink+'</p>'+
       (site.started?'<p>브라우저 실행 '+escape(dateLabel({generated:site.started}))+' ~ '+escape(dateLabel({generated:site.finished}))+'</p>':'')+
       (site.ledger_verified?'<p>실행 전후 비교 · 테스트 고객 잔액과 청구서 납부·가맹점 결제·거래 건수가 일치했습니다.</p>':'')+
-      (site.stop?'<p><strong>중단 사유</strong> '+escape(site.stop)+'</p>':'')+familyPanel(site,sites.indexOf(site))+inventoryPanel(site)+groups+'</article>';
+      (site.stop?'<p><strong>중단 사유</strong> '+escape(site.stop)+'</p>':'')+familyPanel(site,sites.indexOf(site))+actionIndex(site,sites.indexOf(site))+inventoryPanel(site,sites.indexOf(site))+groups+'</article>';
   });
   return intro('기능별 요청·응답','앱에서 실행한 기능을 열면 해당 동작 중 발생한 HTTP 요청과 응답을 볼 수 있습니다.')+
     '<div class="kpis">'+metric('대상 앱',sites.length,'개','이번 실행에 포함된 앱','features','asset','')+
@@ -577,7 +602,7 @@ function render() {
   }
   $('content').innerHTML=body;
   for (const link of $('content').querySelectorAll('[data-journey-id]')) {
-    link.onclick=()=>{const el=document.getElementById('journey-'+link.dataset.journeySite+'-'+link.dataset.journeyId);if(el){el.open=true;el.scrollIntoView();}};
+    link.onclick=()=>{const el=document.getElementById('journey-'+link.dataset.journeySite+'-'+link.dataset.journeyId);if(el){el.open=true;const phase=Array.from(el.querySelectorAll('[data-phase-index]')).find(p=>p.dataset.phaseIndex===link.dataset.phase);(phase||el).scrollIntoView();}};
   }
   if(table){drawRows();if(view==='ai')handoff();}
 }

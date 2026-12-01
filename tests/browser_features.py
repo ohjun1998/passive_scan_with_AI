@@ -182,3 +182,20 @@ class FeatureBrowserTests(unittest.TestCase):
             self.assertEqual([(r["phase"],r["status"]) for r in f["rows"] if r["path"]=="/items"],[(0,200),(1,404)])
             self.assertEqual(f["phases"][1]["proof"][0]["matches"],[])
 
+    def test_unregistered_menu_items_survive_a_long_catalog_without_being_opened(self):
+        from feature_inventory import VISIBLE_CONTROLS
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
+            page=browser.new_page()
+            page.set_content("<main>"+''.join('<a href="#item">Item '+str(i)+'</a>' for i in range(210))+
+                             '<button aria-expanded="false" onclick="this.nextElementSibling.hidden=false">Tools</button>'
+                             '<div hidden><div role="tab">Bulletins</div></div><label>Username</label>'
+                             '<input value="sensitive"><input type="submit" value="Find"></main>')
+            page.get_by_role("button",name="Tools").click()
+            data=page.evaluate(VISIBLE_CONTROLS,{"privateView":False,"approved":[],"words":[]})
+            self.assertTrue(data["truncated"])
+            self.assertEqual(len(data["items"]),180)
+            labels={(x["role"],x["name"]) for x in data["items"]}
+            self.assertTrue({("tab","Bulletins"),("input","Username"),("button","Find")}.issubset(labels))
+            self.assertNotIn("sensitive",str(data["items"]))
+            browser.close()

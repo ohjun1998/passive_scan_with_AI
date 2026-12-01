@@ -73,3 +73,11 @@ class FeatureInventoryTests(unittest.TestCase):
         self.assertFalse(evaluate_proof(result))
         self.assertEqual([p["proof"][0]["matches"] for p in result["phases"]],[["1"],[]])
         self.assertNotIn("_proof_slot",result["rows"][0])
+
+    def test_public_menu_can_be_visible_while_the_feature_requires_login(self):
+        profile={"features":[],"reference":[dict(id="messages",name="쪽지함",labels=["Inbox"],
+                 state="로그인 필요",basis="계정 전용",visible_to=["public","customer"])]}
+        session={"controls":{1:dict(name="Inbox",role="button",on=["home · 화면 열기"],audience="public")},"truncated":False}
+        entry=reconcile(profile,[],session)["items"][0]
+        self.assertTrue(entry["observed"])
+        self.assertEqual((entry["state"],entry["audience"]),("로그인 필요","customer"))

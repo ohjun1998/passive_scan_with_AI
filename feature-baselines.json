@@ -222,7 +222,11 @@
     },
     {
       "id": "mail",
-      "name": "쪽지함"
+      "name": "쪽지함",
+      "role": "button",
+      "label": "쪽지함",
+      "scene": "home",
+      "audience": "public"
     },
     {
       "id": "reset-filter",

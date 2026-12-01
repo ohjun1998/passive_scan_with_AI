@@ -177,7 +177,11 @@
       "labels": [
         "쪽지함"
       ],
-      "basis": "회원 전용 쪽지함"
+      "basis": "회원 전용 쪽지함",
+      "visible_to": [
+        "public",
+        "customer"
+      ]
     },
     {
       "id": "profile",
@@ -186,7 +190,11 @@
       "labels": [
         "내 프로필"
       ],
-      "basis": "개인 프로필은 인증 필요"
+      "basis": "개인 프로필은 인증 필요",
+      "visible_to": [
+        "public",
+        "customer"
+      ]
     },
     {
       "id": "signup",
