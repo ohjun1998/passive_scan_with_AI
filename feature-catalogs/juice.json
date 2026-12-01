@@ -195,7 +195,11 @@
           "name": "Show/hide account menu"
         }
       ],
-      "expect_text": "Login"
+      "expect_control": {
+        "role": "menuitem",
+        "name": "Go to login page"
+      },
+      "omit_images": true
     },
     {
       "id": "language-menu",
@@ -224,7 +228,11 @@
           "name": "Language selection menu"
         }
       ],
-      "expect_text": "English"
+      "expect_control": {
+        "role": "radio",
+        "name": "English"
+      },
+      "omit_images": true
     }
   ],
   "source": "https://github.com/juice-shop/juice-shop/blob/v20.3.0/frontend/src/app",

@@ -107,6 +107,13 @@ def catalog(path):
                 raise ValueError("제품 링크에는 확인할 상품 표시 이름이 필요합니다.")
             if step.get("role") not in ("link","button","tab","menuitem","textbox","searchbox","combobox") or not isinstance(step.get("name",""),str) or len(step.get("name",""))>100 or not any(step.get(x) for x in ("name","placeholder","contains_text","unique_role")):
                 raise ValueError("클릭할 요소의 역할과 표시 이름이 필요합니다.")
+        control=f.get("expect_control")
+        if control is not None and (not isinstance(control,dict) or control.get("role") not in
+                ("button","link","tab","menuitem","menuitemradio","menuitemcheckbox","radio","checkbox","combobox","searchbox","heading")
+                or not isinstance(control.get("name"),str) or not 1<=len(control["name"].strip())<=100):
+            raise ValueError("확인할 화면 요소의 역할과 표시 이름을 지정하세요.")
+        if type(f.get("omit_images",False)) is not bool:
+            raise ValueError("이미지 생략 설정에는 참 또는 거짓을 지정하세요.")
         listing=f.get("result_list")
         if listing is not None:
             if (not isinstance(listing,dict) or not re.fullmatch(r"[.#][A-Za-z][\w-]{0,63}",listing.get("container",""))
@@ -114,7 +121,7 @@ def catalog(path):
                     or not isinstance(listing.get("empty"),str) or not listing["empty"].strip()
                     or type(listing.get("min_cells",0)) is not int or not 0<=listing.get("min_cells",0)<=30):
                 raise ValueError("목록 결과의 위치·행·빈 상태 문구를 확인하세요.")
-        if not listing and not any(isinstance(f.get(k),str) and f[k].strip() for k in ("expect_title","expect_text","expect_url","expect_heading","expect_excerpt")):
+        if not listing and not control and not any(isinstance(f.get(k),str) and f[k].strip() for k in ("expect_title","expect_text","expect_url","expect_heading","expect_excerpt")):
             raise ValueError("완료를 확인할 제목, 표시 문구 또는 URL을 지정하세요.")
     return c
 
@@ -245,6 +252,8 @@ class Gate:
                     pass
             if not denied and (not local or req.method not in ("GET","HEAD") or req.post_data_buffer is not None or (path not in paths and not static)):
                 denied="등록 범위 밖 요청"
+            if not denied and feature.get("omit_images") and req.resource_type=="image":
+                denied="이 시나리오에서 이미지 생략"
             if not denied and self.sent>=self.limit:
                 denied=self.stop="요청 예산 소진"
             if denied:
@@ -292,6 +301,9 @@ def expected_screen(feature):
         criteria.insert(0, "결과 영역 · " + feature["result_panel"]["caption"])
     if "result_list" in feature:
         criteria.append("목록의 데이터 행 또는 지정된 빈 상태 문구")
+    if "expect_control" in feature:
+        control=feature["expect_control"]
+        criteria.append("표시된 요소 · "+control["role"]+" · "+control["name"])
     if "expect_option" in feature:
         criteria.append("선택 가능한 항목 · " + feature["expect_option"]["label"])
     criteria.extend("HTTP 2xx · " + path for path in feature.get("require_response",[]))
@@ -369,7 +381,7 @@ async def exercise(c, provider, model, port, limit, progress):
                     browser=await pw.chromium.launch(executable_path=chrome or pw.chromium.executable_path,
                         args=["--proxy-server=http://127.0.0.1:9","--proxy-bypass-list=<-loopback>","--disable-quic",
                               "--force-webrtc-ip-handling-policy=disable_non_proxied_udp","--disable-background-networking"])
-                action.update(audience=audience,session=token,session_paths=set(feature.get("session_paths",[])))
+                action.update(omit_images=feature.get("omit_images",False),audience=audience,session=token,session_paths=set(feature.get("session_paths",[])))
                 allowed_labels=None if audience=="public" else approved_labels.get(audience,set())
                 paths=set(c.get("resources",[]))|set(feature.get("requests",[]))|{feature["open"]}
                 ctx=await browser.new_context(service_workers="block",offline=True,accept_downloads=False)
@@ -431,6 +443,8 @@ async def exercise(c, provider, model, port, limit, progress):
                         if panel := feature.get("result_panel"):
                             result_area = page.locator(panel["selector"]).filter(has=page.get_by_text(panel["caption"],exact=True))
                             await result_area.wait_for(state="visible")
+                        if expected:=feature.get("expect_control"):
+                            await result_area.get_by_role(expected["role"],name=expected["name"],exact=True).first.wait_for(state="visible",timeout=15000)
                         if "expect_text" in feature:
                             await result_area.get_by_text(feature["expect_text"],exact=True).first.wait_for(state="visible", timeout=30000)
                         if listing := feature.get("result_list"):

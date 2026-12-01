@@ -51,7 +51,7 @@ class App(BaseHTTPRequestHandler):
                 <script>fetch('/catalog', {method:'POST',body:'x'}).catch(()=>{});
                 fetch('/logout').catch(()=>{});</script>""",
             "/detail": b"<h1>Product detail</h1>",
-            "/list": b"""<p>Old item</p><button aria-label="Details" onclick="document.querySelector('.result').hidden=false"><span>Apple</span></button>
+            "/list": b"""<img src="/image.png"><p>Old item</p><button aria-label="Details" onclick="document.querySelector('.result').hidden=false"><span>Apple</span></button>
                 <button aria-label="Details"><span>Green Apple</span></button>
                 <section class="result" hidden><h2>Results</h2><p>Selected apple</p></section>""",
         }
@@ -130,7 +130,8 @@ class FeatureBrowserTests(unittest.TestCase):
             profile = {"read_only":True,"origin":f"http://127.0.0.1:{site.server_port}",
                 "features":[{"id":"selection","name":"선택 결과","open":"/list",
                     "click":[{"role":"button","name":"Details","exact_descendant":"Apple"}],
-                    "result_panel":{"selector":".result","caption":"Results"},
+                    "result_panel":{"selector":".result","caption":"Results"},"expect_control":{"role":"heading","name":"Results"},
+                    "requests":["/image.png"],"omit_images":True,
                     "expect_text":"Selected apple","expect_hidden":"Old item"}]}
             config = folder/"profile.json"
             config.write_text(json.dumps(profile),encoding="utf-8")
@@ -140,6 +141,8 @@ class FeatureBrowserTests(unittest.TestCase):
             self.assertEqual(result["state"],"화면 확인")
             self.assertEqual(result["actions"],["화면 열기","Details 클릭"])
             self.assertEqual(walk["sent"],1)
+            self.assertNotIn("/image.png",site.received)
+            self.assertTrue(any(r.get("note")=="이 시나리오에서 이미지 생략" for r in result["rows"]))
             self.assertIn("결과 영역 · Results",result["criteria"])
 
     def test_prepared_role_list_and_unavailable_role(self):
