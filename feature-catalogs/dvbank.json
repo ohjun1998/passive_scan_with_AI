@@ -15,7 +15,10 @@
       "name": "로그인 양식 보기",
       "open": "/",
       "expect_title": "DVBank Lab",
-      "expect_text": "VulnerableBank Login"
+      "expect_text": "VulnerableBank Login",
+      "labels": [
+        "VulnerableBank Login"
+      ]
     }
   ],
   "source": "https://github.com/mamgad/DVBLab/blob/cdcd3174a5712d58aaa99b059b76ef2504a75aee/frontend/src/App.js",

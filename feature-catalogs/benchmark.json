@@ -16,7 +16,10 @@
       "id": "home",
       "name": "벤치마크 안내 열기",
       "open": "/benchmark/",
-      "expect_title": "OWASP Benchmark"
+      "expect_title": "OWASP Benchmark",
+      "labels": [
+        "OWASP Benchmark Test Case Index"
+      ]
     },
     {
       "id": "category-index",
@@ -26,7 +29,10 @@
       "click": [
         {
           "role": "link",
-          "name": "Weak Hashing Algorithm Category"
+          "name": "Weak Hashing Algorithm Category",
+          "proof": [
+            "/benchmark/hash-Index.html"
+          ]
         }
       ],
       "requests": [

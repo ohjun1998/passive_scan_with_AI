@@ -6,27 +6,64 @@ import re
 import unicodedata
 
 # Only presentation labels are read. Form values, DOM IDs and link targets stay in the browser.
-VISIBLE_CONTROLS = """() => {
-  const result = new Map();
-  const elements = document.querySelectorAll('h1,h2,h3,h4,[role=heading],nav[aria-label],[role=navigation][aria-label],[role=menu][aria-label],[role=menubar][aria-label],[role=group][aria-label],a[href],button,summary,select,input:not([type=hidden]),[role=button],[role=link],[role=tab],[role=menuitem]');
-  for (const el of elements) {
-    if (!el.getClientRects().length || el.closest('[hidden],[inert],[aria-hidden=true]') || getComputedStyle(el).visibility!=='visible') continue;
-    const role=el.getAttribute('role') || ({H1:'heading',H2:'heading',H3:'heading',H4:'heading',NAV:'navigation',A:'link',BUTTON:'button',SUMMARY:'button',SELECT:'select',INPUT:el.type==='submit'?'button':'input'})[el.tagName];
-    const labelled=el.getAttribute('aria-labelledby')?.split(/\\s+/).map(id=>document.getElementById(id)?.textContent||'').join(' ');
-    const label=el.getAttribute('aria-label') || labelled || el.labels?.[0]?.textContent || el.getAttribute('placeholder') ||
-       (['INPUT','SELECT'].includes(el.tagName)?'':el.innerText) || el.querySelector('img[alt]')?.alt || el.title || (el.tagName==='SELECT'?'선택 목록':'');
-    if(!label || !role) continue;
-    let name=label.trim().split('\\n').map(s=>s.trim()).filter(Boolean)[0]?.slice(0,96);
+# Reviewed UI words can be composed into new labels without exporting arbitrary
+# account or record text from authenticated pages. Other labels are counted locally.
+UI_WORDS = """account accounts activity address all balance bank banking bill bills biller billers
+card cards category charge contact customer dashboard detail details download downloads export
+filter filters help history home invoice invoices language list merchant menu messages my
+new notifications order orders overview pay payment payments preferences profile recent
+receipt receipts refresh reports rewards saved search settings shipping show statement statements
+support summary transaction transactions transfer transfers view wallet
+계정 거래 거래내역 결제 결제내역 고객 고객센터 공지 내 내역 대시보드 도움말 목록 배송 보기
+설정 알림 언어 영수증 요약 이체 잔액 주문 주문내역 조회 청구서 카드 필터 환불""".split()
+
+VISIBLE_CONTROLS = r"""({privateView, approved, words}) => {
+  const approvedSet=new Set(approved), vocabulary=new Set(words), groups=new Map(), priority=[];
+  const counts={}, seen=new Set();
+  const normalize=v=>v.normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ');
+  const elements=document.querySelectorAll('h1,h2,h3,h4,h5,h6,nav[aria-label],form[aria-label],a[href],button,summary,select,textarea,input:not([type=hidden]),[role],[aria-expanded],[aria-haspopup]');
+  const roles=new Set('heading navigation form menu menubar group dialog tablist button link tab menuitem menuitemradio menuitemcheckbox radio checkbox switch combobox select input textbox searchbox treeitem listbox option'.split(' '));
+  for(const el of elements) {
+    if(!el.getClientRects().length || el.closest('[hidden],[inert],[aria-hidden=true]') || getComputedStyle(el).visibility!=='visible') continue;
+    const tag=el.tagName;
+    const role=el.getAttribute('role')?.toLowerCase() || (/^H[1-6]$/.test(tag)?'heading':
+      ({NAV:'navigation',FORM:'form',A:'link',BUTTON:'button',SUMMARY:'button',SELECT:'select',TEXTAREA:'input',
+        INPUT:['button','submit','reset'].includes(el.type)?'button':['checkbox','radio'].includes(el.type)?el.type:'input'})[tag]) ||
+      (el.hasAttribute('aria-expanded') || el.hasAttribute('aria-haspopup')?'button':'');
+    if(!roles.has(role)) continue;
+    const explicit=el.getAttribute('aria-label') || el.getAttribute('aria-labelledby')?.split(/\s+/).map(id=>document.getElementById(id)?.textContent||'').join(' ');
+    const input=['INPUT','SELECT','TEXTAREA'].includes(tag);
+    const adjacent=input && el.previousElementSibling?.tagName==='LABEL' && !el.previousElementSibling.htmlFor ? el.previousElementSibling.textContent : '';
+    const caption=tag==='INPUT' && ['button','submit','reset'].includes(el.type) ? el.getAttribute('value') : '';
+    const label=explicit || el.labels?.[0]?.textContent || adjacent || el.getAttribute('placeholder') || caption ||
+      (['menu','menubar','group','dialog','navigation','form','tablist','listbox'].includes(role) || ['INPUT','SELECT','TEXTAREA'].includes(tag)?'':el.innerText) ||
+      el.querySelector('img[alt]')?.alt || el.title || (tag==='SELECT'?'선택 목록':'');
+    let name=label.trim().split('\n').map(v=>v.trim()).find(Boolean);
     if(!name) continue;
     if(/^BenchmarkTest[0-9]+$/.test(name)) name='개별 실습 항목';
-    const key=role+' '+name;
-    if(result.has(key)) continue;
-    if(result.size>=180) return {items:Array.from(result.values()),truncated:true};
+    const key=normalize(name), identity=role+' '+key;
+    if(seen.has(identity)) continue;
+    seen.add(identity);
+    if(privateView && !approvedSet.has(key) && !(key.length<=60 && key.split(' ').every(w=>vocabulary.has(w)))) {
+      counts[role]=(counts[role]||0)+1;
+      continue;
+    }
+    const item={role,name:name.slice(0,96)};
     const sibling=el.nextElementSibling;
-    const description=role==='heading' && sibling?.tagName==='P' && sibling.getClientRects().length && getComputedStyle(sibling).visibility!=='hidden' && !sibling.closest('[hidden],[aria-hidden=true]') ? sibling.innerText.trim().slice(0,300) : '';
-    result.set(key,{role,name,description});
+    if(!privateView && role==='heading' && sibling?.tagName==='P' && sibling.getClientRects().length && getComputedStyle(sibling).visibility!=='hidden' && !sibling.closest('[hidden],[aria-hidden=true]'))
+      item.description=sibling.innerText.trim().slice(0,300);
+    if(approvedSet.has(key)) priority.push(item);
+    else {
+      if(!groups.has(role)) groups.set(role,[]);
+      groups.get(role).push(item);
+    }
   }
-  return {items:Array.from(result.values()),truncated:false};
+  const items=priority.slice(0,180), buckets=[...groups.values()];
+  // A long grid of product links must not crowd out a menu, heading or tab.
+  for(let i=0;items.length<180 && buckets.some(b=>i<b.length);i++) {
+    for(const b of buckets) if(i<b.length && items.length<180) items.push(b[i]);
+  }
+  return {items, privateCounts:counts, truncated:priority.length+buckets.reduce((n,b)=>n+b.length,0)>items.length};
 }"""
 
 
@@ -59,14 +96,19 @@ def record_action(session, step, feature_id, action, audience, allowed_labels):
 
 
 async def observe(page, session, feature_id, phase, allowed_labels=None, audience="public"):
-    snapshot = await page.evaluate(VISIBLE_CONTROLS)
+    snapshot = await page.evaluate(VISIBLE_CONTROLS, {
+        "privateView": audience != "public", "approved": sorted(allowed_labels if allowed_labels is not None else session.get("public_labels", ())),
+        "words": UI_WORDS if audience != "public" else []})
+    if snapshot.get("privateCounts"):
+        session.setdefault("withheld", []).append({"scene":feature_id, "phase":phase, "audience":audience,
+                                                  "roles":snapshot["privateCounts"]})
     session["truncated"] |= snapshot["truncated"]
     for item in snapshot["items"]:
         label = clean(item["name"])
-        if not label or (allowed_labels is not None and normal(label) not in allowed_labels):
+        if not label:
             continue
         seen = record_label(session,item["role"],label,audience,feature_id+" · "+phase)
-        if allowed_labels is None and item.get("description"):
+        if audience == "public" and item.get("description"):
             description = clean(item["description"])
             if description and "description" not in seen:
                 seen["description"] = description
@@ -75,16 +117,19 @@ async def observe(page, session, feature_id, phase, allowed_labels=None, audienc
 def reconcile(profile, results, session):
     entries = {}
     aliases = {}
+    visibility = {}
     for item in profile.get("reference", []):
         key = item["id"]
         entries[key] = {"id":key, "name":item["name"], "state":item["state"], "basis":item["basis"],
                         "source":True, "audience":item.get("audience","customer" if item["state"]=="로그인 필요" else "public"), "family":item.get("family",""), "observed":False, "controls":[]}
+        visibility[key]=set(item.get("visible_to",[entries[key]["audience"]]))
         for label in item.get("labels", []):
             aliases.setdefault(normal(label), set()).add(key)
     for f in profile["features"]:
         key = f["id"]
         entries[key] = {"id":key, "name":f["name"], "state":"미실행", "basis":"등록된 조회 동작",
                         "source":key in entries, "audience":f.get("audience","public"), "family":f.get("family",""), "observed":False, "controls":[]}
+        visibility.setdefault(key, set()).add(entries[key]["audience"])
         for label in f.get("labels", []):
             aliases.setdefault(normal(label), set()).add(key)
     for f in results:
@@ -93,7 +138,7 @@ def reconcile(profile, results, session):
         e["basis"] = f.get("note") or " · ".join(f.get("actions", [])) or f["state"]
     unmatched = []
     for c in session["controls"].values():
-        keys = {key for key in aliases.get(normal(c["name"]),set()) if entries[key]["audience"] == c.get("audience","public")}
+        keys = {key for key in aliases.get(normal(c["name"]),set()) if c.get("audience","public") in visibility[key]}
         if not keys:
             unmatched.append(c)
         for key in keys:
@@ -110,12 +155,13 @@ def reconcile(profile, results, session):
             state = "목록 누락" if entry is None else "목록 확인"
             if entry is not None and "label" in item:
                 seen = any(c["name"]==item["label"] and c["role"]==item["role"]
+                           and c.get("audience","public")==item.get("audience",entry["audience"])
                            and any(where.startswith(item["scene"]+" · ") for where in c["on"])
                            for c in entry["controls"])
                 state = "화면 근거 확인" if seen else "화면 근거 누락"
             baseline.append({**item,"result":state})
     return {"items":list(entries.values()),"baseline":baseline,"unmatched":unmatched,"source":profile.get("source",""),
-            "truncated":session["truncated"],"visible_controls":len(session["controls"])}
+            "truncated":session["truncated"],"withheld":session.get("withheld", []),"visible_controls":len(session["controls"])}
 
 
 def traffic_kind(method, path, resource, feature):
@@ -129,9 +175,9 @@ def traffic_kind(method, path, resource, feature):
 
 
 def model_options(remaining, session):
-    observed = {normal(c["name"]) for c in session["controls"].values()}
+    observed = {(c.get("audience", "public"), normal(c["name"])) for c in session["controls"].values()}
     return [{"id":f["id"], "name":f["name"],
-             "visible_labels":[s for s in f.get("labels", []) if normal(s) in observed][:5]}
+             "visible_labels":[s for s in f.get("labels", []) if (f.get("audience","public"), normal(s)) in observed][:5]}
             for f in remaining]
 
 STATES = ["조회 후보", "상태 변경 제외", "로그인 필요", "영향 미확인"]
@@ -163,14 +209,16 @@ def validate_groups(answer, indices):
 def group_controls(inventory, provider, model, port, request):
     groups = []
     controls = inventory["unmatched"]
-    for start in range(0, len(controls), 24):
-        batch = {i:{k:controls[i][k] for k in ("role","name","description") if k in controls[i]}
-                 for i in range(start,min(start+24,len(controls)))}
-        try:
-            reply = request(provider,model,port,GROUP_PROMPT,batch,GROUP_SCHEMA,2200)
-            checked = validate_groups(reply,batch)
-            groups.extend(checked)
-        except (KeyError, TypeError, ValueError, OSError, IndexError, http.client.HTTPException):
-            inventory["group_error"] = "일부 요소의 AI 분류를 완료하지 못했습니다. 관측 원본을 확인하세요."
-            break
+    by_audience = {}
+    for index, control in enumerate(controls):
+        by_audience.setdefault(control.get("audience","public"), []).append(index)
+    for audience, indices in by_audience.items():
+        for start in range(0, len(indices), 24):
+            batch = {i:{k:controls[i][k] for k in ("role","name","description") if k in controls[i]}
+                     for i in indices[start:start+24]}
+            try:
+                reply = request(provider,model,port,GROUP_PROMPT,batch,GROUP_SCHEMA,2200)
+                groups.extend({**g,"audience":audience} for g in validate_groups(reply,batch))
+            except (KeyError, TypeError, ValueError, OSError, IndexError, http.client.HTTPException):
+                inventory["group_error"] = "일부 요소의 AI 분류를 완료하지 못했습니다. 관측 원본을 확인하세요."
     inventory["groups"] = groups

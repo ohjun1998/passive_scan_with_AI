@@ -89,6 +89,10 @@ def catalog(path):
         steps = f.get("click", [])
         if not isinstance(steps,list) or len(steps)>8:
             raise ValueError("기능별 클릭은 최대 8단계입니다.")
+        for spec in [f.get("open_proof", []), *(step.get("proof", []) for step in steps)]:
+            if not isinstance(spec, list) or len(spec)>8 or any(not isinstance(path,str) or
+                    path not in [f["open"], *f.get("requests",[])] for path in spec):
+                raise ValueError("단계별 GET 응답 근거는 등록된 조회 경로여야 합니다.")
         for step in steps:
             if step.get("within") not in (None, "navigation", "dialog", "main") or type(step.get("optional", False)) is not bool:
                 raise ValueError("클릭할 화면 영역 또는 선택 단계를 확인하세요.")
@@ -103,6 +107,13 @@ def catalog(path):
                 raise ValueError("제품 링크에는 확인할 상품 표시 이름이 필요합니다.")
             if step.get("role") not in ("link","button","tab","menuitem","textbox","searchbox","combobox") or not isinstance(step.get("name",""),str) or len(step.get("name",""))>100 or not any(step.get(x) for x in ("name","placeholder","contains_text","unique_role")):
                 raise ValueError("클릭할 요소의 역할과 표시 이름이 필요합니다.")
+        control=f.get("expect_control")
+        if control is not None and (not isinstance(control,dict) or control.get("role") not in
+                ("button","link","tab","menuitem","menuitemradio","menuitemcheckbox","radio","checkbox","combobox","searchbox","heading")
+                or not isinstance(control.get("name"),str) or not 1<=len(control["name"].strip())<=100):
+            raise ValueError("확인할 화면 요소의 역할과 표시 이름을 지정하세요.")
+        if type(f.get("omit_images",False)) is not bool:
+            raise ValueError("이미지 생략 설정에는 참 또는 거짓을 지정하세요.")
         listing=f.get("result_list")
         if listing is not None:
             if (not isinstance(listing,dict) or not re.fullmatch(r"[.#][A-Za-z][\w-]{0,63}",listing.get("container",""))
@@ -110,7 +121,7 @@ def catalog(path):
                     or not isinstance(listing.get("empty"),str) or not listing["empty"].strip()
                     or type(listing.get("min_cells",0)) is not int or not 0<=listing.get("min_cells",0)<=30):
                 raise ValueError("목록 결과의 위치·행·빈 상태 문구를 확인하세요.")
-        if not listing and not any(isinstance(f.get(k),str) and f[k].strip() for k in ("expect_title","expect_text","expect_url","expect_heading","expect_excerpt")):
+        if not listing and not control and not any(isinstance(f.get(k),str) and f[k].strip() for k in ("expect_title","expect_text","expect_url","expect_heading","expect_excerpt")):
             raise ValueError("완료를 확인할 제목, 표시 문구 또는 URL을 지정하세요.")
     return c
 
@@ -191,6 +202,21 @@ def exchange(origin, path, method, accept, token=None, cookie=False):
         conn.close()
 
 
+def start_phase(result, current, index, name, targets):
+    current.update(action=name, phase=index, proof_targets=tuple(dict.fromkeys(targets)))
+    result["phases"].append({"index":index, "action":name,
+                             "proof":[{"method":"GET","path":p.partition("?")[0],"matches":[]} for p in current["proof_targets"]]})
+
+
+def evaluate_proof(result):
+    phases={p["index"]:p for p in result["phases"]}
+    for row in result["rows"]:
+        slot=row.pop("_proof_slot", None)
+        if slot is not None and row.get("state")=="response" and 200<=row["status"]<300:
+            phases[row["phase"]]["proof"][slot]["matches"].append(row["id"])
+    return all(item["matches"] for phase in phases.values() for item in phase["proof"])
+
+
 class Gate:
     def __init__(self, origin, limit, static_roots=()):
         self.origin, self.limit = origin, limit
@@ -208,6 +234,11 @@ class Gate:
         label=feature["id"]
         row={"id":f"{label}-{len(rows)+1:03d}","method":req.method,
              "path":path.partition("?")[0] if local else "(다른 출처)", "type":req.resource_type, "action":feature["action"]}
+        row["phase"]=feature.get("phase",0)
+        targets=feature.get("proof_targets", ())
+        speculative=any("prefetch" in req.headers.get(h,"").lower() for h in ("purpose","sec-purpose")) or "next-router-prefetch" in req.headers
+        if local and req.method=="GET" and path in targets and not speculative and req.resource_type in ("document","xhr","fetch"):
+            row["_proof_slot"]=targets.index(path)
         row["traffic"]=feature_inventory.traffic_kind(req.method,parts.path,req.resource_type,feature)
         rows.append(row)
         async with self.serial:
@@ -221,6 +252,8 @@ class Gate:
                     pass
             if not denied and (not local or req.method not in ("GET","HEAD") or req.post_data_buffer is not None or (path not in paths and not static)):
                 denied="등록 범위 밖 요청"
+            if not denied and feature.get("omit_images") and req.resource_type=="image":
+                denied="이 시나리오에서 이미지 생략"
             if not denied and self.sent>=self.limit:
                 denied=self.stop="요청 예산 소진"
             if denied:
@@ -268,6 +301,9 @@ def expected_screen(feature):
         criteria.insert(0, "결과 영역 · " + feature["result_panel"]["caption"])
     if "result_list" in feature:
         criteria.append("목록의 데이터 행 또는 지정된 빈 상태 문구")
+    if "expect_control" in feature:
+        control=feature["expect_control"]
+        criteria.append("표시된 요소 · "+control["role"]+" · "+control["name"])
     if "expect_option" in feature:
         criteria.append("선택 가능한 항목 · " + feature["expect_option"]["label"])
     criteria.extend("HTTP 2xx · " + path for path in feature.get("require_response",[]))
@@ -284,7 +320,11 @@ async def exercise(c, provider, model, port, limit, progress):
     sessions=feature_roles.prepared_sessions(c["origin"]) if any(f.get("audience") for f in remaining) else {}
     results=[]
     calls=0
-    ui_inventory = {"controls":{}, "truncated":False}
+    approved_labels={}
+    for item in [*c.get("reference",[]), *remaining]:
+        role=item.get("audience","customer" if item.get("state")=="로그인 필요" else "public")
+        approved_labels.setdefault(role,set()).update(feature_inventory.normal(x) for x in item.get("labels",[]))
+    ui_inventory = {"controls":{}, "truncated":False, "public_labels":approved_labels.get("public",set())}
     async with async_playwright() as pw:
         browser = None
         try:
@@ -326,6 +366,7 @@ async def exercise(c, provider, model, port, limit, progress):
                 token=sessions.get(audience)
                 result["audience"]=audience
                 result["actions"] = []
+                result["phases"] = []
                 results.append(result)
                 if audience!="public" and not token:
                     result.update(state="로그인 필요",note="해당 역할의 준비된 로컬 세션 없음")
@@ -340,9 +381,8 @@ async def exercise(c, provider, model, port, limit, progress):
                     browser=await pw.chromium.launch(executable_path=chrome or pw.chromium.executable_path,
                         args=["--proxy-server=http://127.0.0.1:9","--proxy-bypass-list=<-loopback>","--disable-quic",
                               "--force-webrtc-ip-handling-policy=disable_non_proxied_udp","--disable-background-networking"])
-                action.update(audience=audience,session=token,session_paths=set(feature.get("session_paths",[])))
-                allowed_labels=None if audience=="public" else {feature_inventory.normal(label)
-                    for row in c.get("reference",[]) for label in row.get("labels",[])}
+                action.update(omit_images=feature.get("omit_images",False),audience=audience,session=token,session_paths=set(feature.get("session_paths",[])))
+                allowed_labels=None if audience=="public" else approved_labels.get(audience,set())
                 paths=set(c.get("resources",[]))|set(feature.get("requests",[]))|{feature["open"]}
                 ctx=await browser.new_context(service_workers="block",offline=True,accept_downloads=False)
                 try:
@@ -351,6 +391,7 @@ async def exercise(c, provider, model, port, limit, progress):
                     await ctx.route_web_socket("**/*", lambda ws: ws.close())
                     page=await ctx.new_page()
                     page.set_default_timeout(8000)
+                    start_phase(result,action,0,"화면 열기",[feature["open"], *feature.get("open_proof",[])])
                     response=await page.goto(c["origin"]+feature["open"],wait_until="domcontentloaded",timeout=120000)
                     if not response or not 200<=response.status<300:
                         raise ValueError("등록한 화면이 열리지 않았습니다.")
@@ -358,7 +399,7 @@ async def exercise(c, provider, model, port, limit, progress):
                     if feature.get("click"):
                         await settle(page, BrowserError)
                     await feature_inventory.observe(page, ui_inventory, key, "화면 열기", allowed_labels, audience)
-                    for step in feature.get("click",[]):
+                    for index,step in enumerate(feature.get("click",[]),1):
                         if gate.stop:
                             break
                         area = page.get_by_role(step["within"]) if step.get("within") else page
@@ -380,7 +421,9 @@ async def exercise(c, provider, model, port, limit, progress):
                             paths.add(href)
                         label = step.get("label") or step.get("name") or step.get("placeholder") or step.get("contains_text")
                         kind = step.get("kind","click")
-                        action["action"] = label + {"fill":" 입력", "enter":" 검색 실행", "click":" 클릭","select":" 선택"}[kind]
+                        phase_name = label + {"fill":" 입력", "enter":" 검색 실행", "click":" 클릭","select":" 선택"}[kind]
+                        targets=[href] if step.get("product_link") else []
+                        start_phase(result,action,index,phase_name,[*targets,*step.get("proof",[])])
                         if kind == "fill":
                             await control.fill(step["value"])
                         elif kind == "select":
@@ -400,6 +443,8 @@ async def exercise(c, provider, model, port, limit, progress):
                         if panel := feature.get("result_panel"):
                             result_area = page.locator(panel["selector"]).filter(has=page.get_by_text(panel["caption"],exact=True))
                             await result_area.wait_for(state="visible")
+                        if expected:=feature.get("expect_control"):
+                            await result_area.get_by_role(expected["role"],name=expected["name"],exact=True).first.wait_for(state="visible",timeout=15000)
                         if "expect_text" in feature:
                             await result_area.get_by_text(feature["expect_text"],exact=True).first.wait_for(state="visible", timeout=30000)
                         if listing := feature.get("result_list"):
@@ -446,6 +491,8 @@ async def exercise(c, provider, model, port, limit, progress):
                     # Finish admitted requests before closing this feature's isolated context.
                     await ctx.unroute_all(behavior="wait")
                     await ctx.close()
+                    if not evaluate_proof(result) and result["state"]=="화면 확인":
+                        result.update(state="미확인",note="해당 동작에서 요구한 GET 성공 응답을 확인하지 못했습니다.")
                 if gate.stop:
                     result["state"]="중단"
             results.extend({"id":f["id"],"name":f["name"],"state":"미실행","rows":[]} for f in remaining)

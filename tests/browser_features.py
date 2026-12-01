@@ -43,16 +43,20 @@ class App(BaseHTTPRequestHandler):
         if self.path=="/my-list":
             self.server.session_headers.append(self.headers.get("Authorization"))
         pages = {
-            "/my-list": b'<table><tbody id="rows"><tr><td>Fixture</td><td>Complete</td></tr></tbody></table>',
+            "/items": b'[]',
+            "/refresh": b"""<button onclick="fetch('/items')">Refresh</button>
+                <p>Current results</p><script>fetch('/items')</script>""",
+            "/my-list": b'<button>Order History</button><button>Personal Example Name</button><table><tbody id="rows"><tr><td>Fixture</td><td>Complete</td></tr></tbody></table>',
             "/catalog": b"""<nav><a href="/detail">Details</a></nav>
                 <script>fetch('/catalog', {method:'POST',body:'x'}).catch(()=>{});
                 fetch('/logout').catch(()=>{});</script>""",
             "/detail": b"<h1>Product detail</h1>",
-            "/list": b"""<p>Old item</p><button aria-label="Details" onclick="document.querySelector('.result').hidden=false"><span>Apple</span></button>
+            "/list": b"""<img src="/image.png"><p>Old item</p><button aria-label="Details" onclick="document.querySelector('.result').hidden=false"><span>Apple</span></button>
                 <button aria-label="Details"><span>Green Apple</span></button>
                 <section class="result" hidden><h2>Results</h2><p>Selected apple</p></section>""",
         }
-        self.answer(429 if self.path == "/busy" else 200, pages.get(self.path,b""), "text/html")
+        status=404 if self.path=="/items" and self.server.received.count("/items")==2 else 200
+        self.answer(429 if self.path == "/busy" else status, pages.get(self.path,b""), "text/html")
 
     def do_POST(self):
         if self.path != "/v1/chat/completions":
@@ -126,7 +130,8 @@ class FeatureBrowserTests(unittest.TestCase):
             profile = {"read_only":True,"origin":f"http://127.0.0.1:{site.server_port}",
                 "features":[{"id":"selection","name":"선택 결과","open":"/list",
                     "click":[{"role":"button","name":"Details","exact_descendant":"Apple"}],
-                    "result_panel":{"selector":".result","caption":"Results"},
+                    "result_panel":{"selector":".result","caption":"Results"},"expect_control":{"role":"heading","name":"Results"},
+                    "requests":["/image.png"],"omit_images":True,
                     "expect_text":"Selected apple","expect_hidden":"Old item"}]}
             config = folder/"profile.json"
             config.write_text(json.dumps(profile),encoding="utf-8")
@@ -136,6 +141,8 @@ class FeatureBrowserTests(unittest.TestCase):
             self.assertEqual(result["state"],"화면 확인")
             self.assertEqual(result["actions"],["화면 열기","Details 클릭"])
             self.assertEqual(walk["sent"],1)
+            self.assertNotIn("/image.png",site.received)
+            self.assertTrue(any(r.get("note")=="이 시나리오에서 이미지 생략" for r in result["rows"]))
             self.assertIn("결과 영역 · Results",result["criteria"])
 
     def test_prepared_role_list_and_unavailable_role(self):
@@ -158,3 +165,40 @@ class FeatureBrowserTests(unittest.TestCase):
             self.assertFalse(walk["features"][1]["rows"])
             self.assertEqual(site.session_headers,["Bearer "+token])
             self.assertNotIn(token,result_path.read_text())
+            self.assertIn("Order History",[c["name"] for c in walk["inventory"]["unmatched"]])
+            self.assertNotIn("Personal Example Name",result_path.read_text())
+            self.assertTrue(walk["inventory"]["withheld"])
+
+    def test_initial_response_does_not_pass_failed_refresh(self):
+        with TemporaryDirectory() as tmp, serving(ThreadingHTTPServer(("127.0.0.1",0),App)) as site:
+            site.received=[]
+            folder=Path(tmp)
+            profile={"read_only":True,"origin":f"http://127.0.0.1:{site.server_port}","features":[
+                {"id":"refresh","name":"목록 새로고침","open":"/refresh","requests":["/items"],
+                 "click":[{"role":"button","name":"Refresh","proof":["/items"]}],"expect_text":"Current results"}]}
+            path=folder/"config.json"
+            path.write_text(json.dumps(profile))
+            report=run_features(path,folder/"out",provider="catalog",progress=lambda msg:None)
+            data=read_dashboard(report)[0]["featureWalk"]
+            f=data["features"][0]
+            self.assertEqual(f["state"],"미확인")
+            self.assertEqual([(r["phase"],r["status"]) for r in f["rows"] if r["path"]=="/items"],[(0,200),(1,404)])
+            self.assertEqual(f["phases"][1]["proof"][0]["matches"],[])
+
+    def test_unregistered_menu_items_survive_a_long_catalog_without_being_opened(self):
+        from feature_inventory import VISIBLE_CONTROLS
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
+            page=browser.new_page()
+            page.set_content("<main>"+''.join('<a href="#item">Item '+str(i)+'</a>' for i in range(210))+
+                             '<button aria-expanded="false" onclick="this.nextElementSibling.hidden=false">Tools</button>'
+                             '<div hidden><div role="tab">Bulletins</div></div><label>Username</label>'
+                             '<input value="sensitive"><input type="submit" value="Find"></main>')
+            page.get_by_role("button",name="Tools").click()
+            data=page.evaluate(VISIBLE_CONTROLS,{"privateView":False,"approved":[],"words":[]})
+            self.assertTrue(data["truncated"])
+            self.assertEqual(len(data["items"]),180)
+            labels={(x["role"],x["name"]) for x in data["items"]}
+            self.assertTrue({("tab","Bulletins"),("input","Username"),("button","Find")}.issubset(labels))
+            self.assertNotIn("sensitive",str(data["items"]))
+            browser.close()

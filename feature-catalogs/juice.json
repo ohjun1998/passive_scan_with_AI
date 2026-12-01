@@ -87,7 +87,10 @@
           "role": "textbox",
           "unique_role": true,
           "label": "Apple",
-          "expect": "Apple Juice (1000ml)"
+          "expect": "Apple Juice (1000ml)",
+          "proof": [
+            "/rest/products/search?q="
+          ]
         }
       ],
       "requests": [
@@ -133,12 +136,18 @@
           "role": "textbox",
           "unique_role": true,
           "label": "Apple",
-          "expect": "Apple Juice (1000ml)"
+          "expect": "Apple Juice (1000ml)",
+          "proof": [
+            "/rest/products/search?q="
+          ]
         },
         {
           "role": "button",
           "name": "Click for more information about the product",
-          "exact_descendant": "Apple Juice (1000ml)"
+          "exact_descendant": "Apple Juice (1000ml)",
+          "proof": [
+            "/rest/products/1/reviews"
+          ]
         }
       ],
       "requests": [
@@ -158,6 +167,72 @@
       "labels": [
         "Click for more information about the product"
       ]
+    },
+    {
+      "id": "account-menu",
+      "name": "비로그인 계정 메뉴 펼치기",
+      "labels": [
+        "Show/hide account menu"
+      ],
+      "open": "/",
+      "requests": [
+        "/rest/products/search?q=",
+        "/rest/products/search",
+        "/rest/languages",
+        "/assets/i18n/en.json",
+        "/rest/admin/application-version",
+        "/rest/admin/application-configuration",
+        "/api/Quantitys/"
+      ],
+      "click": [
+        {
+          "role": "button",
+          "name": "Close Welcome Banner",
+          "optional": true
+        },
+        {
+          "role": "button",
+          "name": "Show/hide account menu"
+        }
+      ],
+      "expect_control": {
+        "role": "menuitem",
+        "name": "Go to login page"
+      },
+      "omit_images": true
+    },
+    {
+      "id": "language-menu",
+      "name": "언어 선택 메뉴 펼치기",
+      "labels": [
+        "Language selection menu"
+      ],
+      "open": "/",
+      "requests": [
+        "/rest/products/search?q=",
+        "/rest/products/search",
+        "/rest/languages",
+        "/assets/i18n/en.json",
+        "/rest/admin/application-version",
+        "/rest/admin/application-configuration",
+        "/api/Quantitys/"
+      ],
+      "click": [
+        {
+          "role": "button",
+          "name": "Close Welcome Banner",
+          "optional": true
+        },
+        {
+          "role": "button",
+          "name": "Language selection menu"
+        }
+      ],
+      "expect_control": {
+        "role": "radio",
+        "name": "English"
+      },
+      "omit_images": true
     }
   ],
   "source": "https://github.com/juice-shop/juice-shop/blob/v20.3.0/frontend/src/app",
@@ -223,7 +298,26 @@
         "Go to order history"
       ],
       "basis": "계정 전용 주문 기록"
+    },
+    {
+      "id": "account-menu",
+      "name": "비로그인 계정 메뉴 펼치기",
+      "labels": [
+        "Show/hide account menu"
+      ],
+      "state": "미실행",
+      "basis": "고정 버전의 공개 화면에서 확인한 조회 동작"
+    },
+    {
+      "id": "language-menu",
+      "name": "언어 선택 메뉴 펼치기",
+      "labels": [
+        "Language selection menu"
+      ],
+      "state": "미실행",
+      "basis": "고정 버전의 공개 화면에서 확인한 조회 동작"
     }
   ],
-  "baseline": "juice"
+  "baseline": "juice",
+  "request_limit": 235
 }
