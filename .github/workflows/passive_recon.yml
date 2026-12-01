@@ -913,7 +913,9 @@ jobs:
       if: steps.bookshop.outputs.enabled == 'true'
       run: |
         python -m pip install playwright
-        python -m playwright install --with-deps chromium
+        if ! command -v google-chrome >/dev/null && ! command -v chromium >/dev/null; then
+          python -m playwright install --with-deps chromium
+        fi
 
     - name: 쪽빛문고 검색과 상세 보기 기록
       if: steps.bookshop.outputs.enabled == 'true'
@@ -930,45 +932,6 @@ jobs:
           options+=(--feature-walk "$RUNNER_TEMP/bookshop-walk.json")
         fi
         python -u txt_to_excel.py "${options[@]}"
-
-    - name: 생성된 HTML의 HTTP 결과 확인
-      env:
-        BOOKSHOP: ${{ steps.bookshop.outputs.enabled }}
-      run: |
-        python - <<'PYREPORT' | tee -a "$GITHUB_STEP_SUMMARY"
-        import os
-        from collections import Counter
-        from pathlib import Path
-        from urllib.parse import urlsplit
-        from report_dashboard import read_dashboard
-
-        [report] = Path("reports").glob("passive_recon_report_*.html")
-        current = read_dashboard(report)[0]
-        counts = Counter(row[2] for row in current["urls"] if row[2].isdigit())
-        print("HTML URL 수:", len(current["urls"]))
-        print("HTML HTTP 상태별 URL 수:", dict(sorted(counts.items())))
-        if len(current["scope"]) == 1:
-            roots = {row[2] for row in current["urls"] if row[1] == current["scope"][0]
-                     and urlsplit(row[0]).scheme == "https" and urlsplit(row[0]).path in ("", "/")
-                     and not urlsplit(row[0]).query and not urlsplit(row[0]).fragment}
-            print("HTML HTTPS 첫 페이지 상태:", ", ".join(sorted(roots)) or "기록 없음")
-        if os.environ.get("BOOKSHOP") == "true" and not (current.get("featureWalk") or {}).get("features"):
-            raise ValueError("등록된 쪽빛문고의 기능 기록이 최종 HTML에 없습니다.")
-        if current.get("featureWalk"):
-            walk = current["featureWalk"]
-            for feature in walk["features"]:
-                print(f"기능 확인 · {feature['name']} · {feature['state']}")
-                if feature.get("note"):
-                    print(f"  화면 확인 메모 · {feature['note']}")
-                for phase in feature.get("phases", []):
-                    rows = [r for r in feature["rows"] if r.get("phase") == phase["index"]]
-                    responses = [r for r in rows if r.get("state") == "response"]
-                    print(f"  {phase.get('activity', feature['name'])} / {phase['action']} · HTTP 응답 {len(responses)}건")
-                    for proof in phase.get("proof", []):
-                        for row in responses:
-                            if row["id"] in proof["matches"]:
-                                print(f"    {row['method']} {row['path']} → HTTP {row['status']}")
-        PYREPORT
 
     - name: 🗂️ 에러 로그 취합 및 최종 리포트 금고 봉인
       run: |
@@ -987,6 +950,37 @@ jobs:
         name: passive-recon-master-report-secured
         path: reports/passive_recon_report_secured.zip
         retention-days: 14
+
+    - name: 생성된 HTML의 HTTP 결과 확인
+      env:
+        BOOKSHOP: ${{ steps.bookshop.outputs.enabled }}
+      shell: bash
+      run: |
+        python - <<'PYREPORT' | tee -a "$GITHUB_STEP_SUMMARY"
+        import os
+        from collections import Counter
+        from pathlib import Path
+        from urllib.parse import urlsplit
+        from report_dashboard import read_dashboard
+
+        [report] = Path("reports").glob("passive_recon_report_*.html")
+        current = read_dashboard(report)[0]
+        counts = Counter(row[2] for row in current["urls"] if row[2].isdigit())
+        print("HTML URL 수:", len(current["urls"]))
+        print("HTML HTTP 상태별 URL 수:", dict(sorted(counts.items())))
+        if len(current["scope"]) == 1:
+            roots = {row[2] for row in current["urls"] if row[1] == current["scope"][0]
+                     and urlsplit(row[0]).scheme == "https" and urlsplit(row[0]).path in ("", "/")
+                     and not urlsplit(row[0]).query and not urlsplit(row[0]).fragment}
+            print("HTML HTTPS 첫 페이지 상태:", ", ".join(sorted(roots)) or "기록 없음")
+        if os.environ.get("BOOKSHOP") == "true":
+            from bookshop_audit import print_bookshop_audit
+            print_bookshop_audit(current)
+        PYREPORT
+
+    - name: 데스크톱·모바일에서 쪽빛문고 HTML의 패킷 분류 확인
+      if: steps.bookshop.outputs.enabled == 'true'
+      run: python tests/verify_bookshop_html.py reports/passive_recon_report_*.html
 
     - name: 디스코드 배송
       if: inputs.mode != 'full' || inputs.external_verification

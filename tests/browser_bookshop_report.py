@@ -1,46 +1,47 @@
 from pathlib import Path
-import shutil
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
-from playwright.sync_api import expect, sync_playwright
-
+from bookshop_walk import BOOKSHOP_HOST, capture
+from browser_bookshop import CATALOGUE
 from report_dashboard import generate_dashboard
-from test_bookshop_report import HOST, walk_fixture
 from test_dashboard import sample_workbook
+from verify_bookshop_html import verify_report
 
 
 class BookshopViewerTests(unittest.TestCase):
-    def test_mixed_report_opens_action_exchange_and_preserves_old_navigation(self):
-        with TemporaryDirectory() as directory:
+    def test_search_and_detail_packets_are_readable_on_mobile_and_desktop(self):
+        stylesheet = '<link href="/assets/store.css" rel="stylesheet">'
+        script = '<script src="/assets/catalogue.js"></script>'
+        listing = CATALOGUE.replace("<main>", stylesheet + script + "<main>")
+        detail = '<meta charset="utf-8">' + stylesheet + '<h1>파랑을 수집하는 시간</h1>'
+        responses = {
+            "/catalogue/": ("text/html; charset=utf-8", listing),
+            "/catalogue/?q=%ED%8C%8C%EB%9E%91&category=": ("text/html; charset=utf-8", listing),
+            "/books/blue-hour/": ("text/html; charset=utf-8", detail),
+            "/assets/store.css": ("text/css", "body {color:#123}"),
+            "/assets/catalogue.js": ("text/javascript", "// fixture"),
+        }
+
+        def get_response(origin, path, method, accept, *session):
+            self.assertEqual(origin, "https://" + BOOKSHOP_HOST)
+            self.assertEqual(method, "GET")
+            mime, body = responses[path]
+            return 200, {"content-type": mime}, body.encode(), {"Accept": accept}
+
+        with TemporaryDirectory() as directory, patch("feature_walk.exchange", side_effect=get_response):
             work = Path(directory)
+            walk = capture(BOOKSHOP_HOST, work / "capture.json")
+            journey, = walk["features"]
+            amounts = [sum(r["phase"] == p["index"] and r["state"] == "response" for r in journey["rows"])
+                       for p in journey["phases"]]
+            self.assertEqual(amounts, [3, 0, 3, 2])
             previous = work / "previous"
             previous.mkdir()
             wb = sample_workbook()
             self.addCleanup(wb.close)
-            generate_dashboard(wb, previous / "passive_recon_report_old.html", [HOST], [], work / "empty")
+            generate_dashboard(wb, previous / "passive_recon_report_old.html", [BOOKSHOP_HOST], [], work / "empty")
             report = work / "dashboard.html"
-            generate_dashboard(wb, report, [HOST], [], previous, response_counts={"302": 1}, feature_walk=walk_fixture())
-            with sync_playwright() as pw:
-                browser = pw.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
-                for width in (1280, 390):
-                    with self.subTest(width=width):
-                        page = browser.new_page(viewport={"width": width, "height": 800})
-                        page.goto(report.as_uri())
-                        expect(page.get_by_role("columnheader", name="URL 검사 수신 응답")).to_be_visible()
-                        if width == 390:
-                            page.get_by_role("button", name="메뉴 열기").click()
-                        nav = page.locator("#navigation").get_by_role("button", name="기능별 요청·응답", exact=True)
-                        nav.click()
-                        page.locator(".activity-group > summary").filter(has_text="도서 검색").click()
-                        page.locator(".activity-action > summary").filter(has_text="검색 버튼 클릭").click()
-                        expect(page.locator(".verified-exchanges summary")).to_contain_text("GET /search")
-                        page.locator(".verified-exchanges summary").click()
-                        exchange = page.locator(".verified-exchanges .exchange")
-                        expect(exchange.get_by_role("heading", name="요청", exact=True)).to_be_visible()
-                        expect(exchange.get_by_role("heading", name="응답", exact=True)).to_be_visible()
-                        page.locator("#runSelect").select_option("1")
-                        expect(page.get_by_role("heading", name="수집 결과 요약")).to_be_visible()
-                        expect(nav).to_have_count(0)
-                        page.close()
-                browser.close()
+            generate_dashboard(wb, report, [BOOKSHOP_HOST], [], previous, response_counts={"302": 1}, feature_walk=walk)
+            verify_report(report)

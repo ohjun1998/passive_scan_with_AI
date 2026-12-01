@@ -210,7 +210,59 @@ td,th{padding:11px 12px}
 .gallery-card img{display:block;width:100%;height:165px;object-fit:contain;background:var(--bg)}
 .detail-line>span:last-child{overflow-wrap:anywhere;min-width:0;text-align:right}.handoff{padding:12px 18px;border-top:1px solid var(--line)}.handoff textarea{width:100%;background:var(--panel-solid);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px}.summary-select{margin:12px 0}.detail-url img{width:100%;height:auto}.dashboard-grid{align-items:stretch}
 .feature-site,.feature-review{margin:16px 0}.feature-site p,.feature-group small{color:var(--muted);overflow-wrap:anywhere}.feature-group{padding:10px 0;border-top:1px solid var(--line)}.feature-group summary{cursor:pointer;overflow-wrap:anywhere}.feature-group small{margin-inline-start:12px}.exchange{margin:8px 0 0 12px;padding:8px;border:1px solid var(--line);border-radius:8px}.exchange pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}.exchange h5{margin:10px 0 2px}.exchange p{margin:6px 0}
-.coverage-state,.action-evidence{margin:12px 0;border-top:1px solid var(--line);padding-top:8px}.coverage-state summary{cursor:pointer}.coverage-item{margin:12px}.coverage-state li,.action-evidence{overflow-wrap:anywhere}.recon-note{margin:0 0 15px;padding:13px 16px;border-left:3px solid var(--accent);background:var(--panel);line-height:1.65;overflow-wrap:anywhere}.recon-sources{margin-bottom:15px}.recon-sources summary{cursor:pointer}.recon-facts{margin:12px 0;padding-left:20px;line-height:1.8;overflow-wrap:anywhere}.detail-note{overflow-wrap:anywhere}tbody tr[data-row]{cursor:pointer}tbody tr[data-row]:hover{background:var(--accent-bg)}.action-evidence h4{margin:10px 0 2px}</style>
+.coverage-state,.action-evidence{margin:12px 0;border-top:1px solid var(--line);padding-top:8px}.coverage-state summary{cursor:pointer}.coverage-item{margin:12px}.coverage-state li,.action-evidence{overflow-wrap:anywhere}.recon-note{margin:0 0 15px;padding:13px 16px;border-left:3px solid var(--accent);background:var(--panel);line-height:1.65;overflow-wrap:anywhere}.recon-sources{margin-bottom:15px}.recon-sources summary{cursor:pointer}.recon-facts{margin:12px 0;padding-left:20px;line-height:1.8;overflow-wrap:anywhere}.detail-note{overflow-wrap:anywhere}tbody tr[data-row]{cursor:pointer}tbody tr[data-row]:hover{background:var(--accent-bg)}.action-evidence h4{margin:10px 0 2px}
+.feature-stats{display:flex;flex-wrap:wrap;gap:12px 32px;margin:14px 0 20px;padding:14px 20px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.classification-audit{margin:12px 0;padding:10px 14px;border-left:3px solid var(--green);background:var(--green-bg);border-radius:0 7px 7px 0}
+.classification-audit[data-audit-state="review"]{border-color:var(--amber);background:var(--amber-bg)}
+.classification-audit>div{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+.classification-audit strong{font-size:14px}.classification-audit span,.classification-audit ul{font-size:13px}
+.classification-audit ul{margin:8px 0 2px;padding-left:18px;line-height:1.55;overflow-wrap:anywhere}
+.feature-stats>div{display:grid;gap:5px;min-width:76px}
+.feature-stats dt,.group-count,.action-count,.exchange-meta,.scenario-outcome,.exchange-hash{font-size:12px;color:var(--muted)}
+.feature-stats dd{margin:0;font-size:22px;font-weight:730;font-variant-numeric:tabular-nums}
+.feature-stats small{font-size:12px;margin-left:4px;color:var(--muted);font-weight:500}
+.feature-site h4{font-size:15px;margin:19px 0 10px}
+.activity-group{margin:8px 0;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--panel-solid);min-width:0}
+.activity-group summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px}
+.activity-group>summary,.activity-action>summary,.exchange>summary{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:10px;padding:14px;list-style:none;line-height:1.45;cursor:pointer}
+.activity-group>summary::-webkit-details-marker,.activity-action>summary::-webkit-details-marker,.exchange>summary::-webkit-details-marker{display:none}
+.activity-group>summary:before,.activity-action>summary:before,.exchange>summary:before{content:"";width:6px;height:6px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)}
+.activity-group[open]>summary:before,.activity-action[open]>summary:before,.exchange[open]>summary:before{transform:rotate(45deg)}
+.activity-group>summary strong{font-size:16px}
+.activity-group[open]>summary{border-bottom:1px solid var(--line)}
+.activity-group>summary:hover,.activity-action>summary:hover,.exchange>summary:hover{background:var(--accent-bg);border-radius:10px}
+.activity-section{margin:12px 14px 16px}
+.activity-section>h5,.verified-exchanges>h5{margin:0 0 4px;font-size:12px;color:var(--muted);font-weight:650}
+.activity-action{border-bottom:1px solid var(--line)}
+.activity-action:last-child{border-bottom:0}
+.activity-action>summary{font-weight:650;padding:11px 6px}
+.action-count{font-weight:550;white-space:nowrap;font-variant-numeric:tabular-nums}
+.action-evidence{margin:0 0 12px 14px;padding:4px 0 0 12px;border:0;border-left:2px solid var(--line);min-width:0}
+.verified-exchanges>h5{color:var(--green)}
+.exchange{min-width:0;margin:6px 0;border-radius:9px;padding:0;background:var(--panel-solid)}
+.exchange>summary{padding:10px;gap:8px}
+.exchange>summary code,.exchange pre,.exchange-hash code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.exchange>summary code{font-size:13px;overflow-wrap:anywhere;color:var(--text);line-height:1.5}
+.exchange-detail{padding:10px;border-top:1px solid var(--line)}
+.exchange-meta{margin:0 0 8px}
+.http-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.http-pair section{padding:10px;min-width:0;background:var(--bg);border-radius:7px}
+.http-pair h5{margin:0 0 6px;font-size:12px;color:var(--muted)}
+.http-pair pre{margin:0;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.exchange-hash{font-size:11px;line-height:1.55}
+.other-exchanges{margin:5px 0}
+.other-exchanges>summary{padding:6px 2px;color:var(--muted);font-size:13px}
+.feature-site .missing-proof{color:var(--amber)}
+.no-exchanges,.scenario-outcome{line-height:1.6;margin:5px 0}
+@media(max-width:640px){
+  .feature-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:13px 16px}
+  .activity-group>summary{grid-template-columns:9px minmax(0,1fr);gap:2px 9px;padding:12px}
+  .group-count{grid-column:2;font-size:11px}
+  .activity-section{margin:11px 9px}
+  .action-evidence{margin-left:3px;padding-left:8px}
+  .http-pair{grid-template-columns:minmax(0,1fr)}
+}
+</style>
 </head>
 <body>
 <div id="overlay" class="overlay" ></div>
@@ -480,13 +532,30 @@ function featureRuns() {
 function httpHeaders(headers) {
   return Object.entries(headers||{}).map(([name,value])=>escape(name)+': '+escape(value)).join('\n');
 }
+function requestLine(row, readable=false) {
+  const target=row.request_target||row.path||'';
+  let display=target;
+  if(readable && target.includes('?')) {
+    // Keep reserved delimiters encoded. The expanded request retains the exact captured target.
+    try { display=decodeURI(target); } catch { /* Keep a malformed URI as recorded. */ }
+  }
+  return escape(row.method)+' '+escape(display);
+}
 function exchangeDetail(row) {
   const received=row.state==='response';
   const outcome=received?'HTTP '+row.status:row.state==='blocked'?'전송 전 차단':row.state==='failed'?'전송 오류':'처리 결과 미확인';
-  const request=received?'<h5>요청</h5><pre>'+httpHeaders(row.request_headers)+'</pre>':'';
-  const response=received?'<h5>응답</h5><pre>'+httpHeaders(row.headers)+'</pre><p>'+escape(row.bytes)+' 바이트 · '+escape(row.ms)+' ms</p><p class="mono">SHA-256 '+escape(row.sha256)+'</p>':'<p>응답 기록 없음</p>';
-  return '<details class="exchange"><summary>'+badge(outcome)+(row.traffic?' '+badge(row.traffic):'')+' <code>'+escape(row.method)+' '+escape(row.path)+'</code></summary>'+
-    '<p>'+escape(row.id)+' · '+escape(row.type)+(row.action?' · '+escape(row.action):'')+'</p>'+request+response+(row.note?'<p>'+escape(row.note)+'</p>':'')+'</details>';
+  const tone=received && row.status>=200 && row.status<300?'green':row.state==='failed'||row.status>=500?'red':'amber';
+  const timing=Number.isFinite(row.ms)?row.ms.toLocaleString()+' ms':'';
+  const size=Number.isFinite(row.bytes)?row.bytes.toLocaleString()+' B':'';
+  const facts=[row.id,row.type,timing,size].filter(Boolean).map(escape).join(' · ');
+  const clock=[['관찰',row.start_ms],['전송',row.dispatch_ms],['응답 완료',received?row.end_ms:null]]
+    .filter(([,ms])=>Number.isFinite(ms)).map(([label,ms])=>label+' +'+ms.toLocaleString()+' ms').join(' · ');
+  const headers=(values)=>httpHeaders(values)||'기록된 헤더 없음';
+  return '<details class="exchange" data-packet-id="'+escape(row.id)+'"><summary><code>'+requestLine(row,true)+'</code><span class="badge '+tone+'">'+escape(outcome)+'</span></summary>'+
+    '<div class="exchange-detail"><div class="exchange-meta">'+facts+(clock?'<br>시나리오 시작 기준 · '+clock:'')+'</div><div class="http-pair">'+
+    '<section><h5>요청</h5><pre>'+requestLine(row)+'\n'+headers(row.request_headers)+'</pre></section>'+
+    '<section><h5>응답</h5><pre>'+(received?escape(outcome)+'\n'+headers(row.headers):'수신한 응답 없음')+'</pre></section></div>'+
+    (row.note?'<p>'+escape(row.note)+'</p>':'')+(row.sha256?'<p class="exchange-hash">SHA-256 <code>'+escape(row.sha256)+'</code></p>':'')+'</div></details>';
 }
 function coveragePanel(sites) {
   const measured=sites.filter(s=>s.inventory);
@@ -615,6 +684,7 @@ function inventoryPanel(site,siteIndex) {
 }
 function activityGroups(site) {
   const groups=new Map();
+  const unmatchedIds=new Set(site.classificationAudit?.unmatchedIds||[]);
   for(const f of site.features) {
     const rows=f.rows||[], audience=f.audience||'public';
     const labelled=(f.phases||[]).map(phase=>({phase,rows:[]}));
@@ -657,76 +727,91 @@ function activityGroups(site) {
       const completed=phase.index!==-1 && Array.isArray(f.actions)?(remaining.get(action)||0)>0:null;
       if(completed) remaining.set(action,remaining.get(action)-1);
       if(!actions.has(action)) actions.set(action,[]);
-      actions.get(action).push({f,phase,rows,opening,completed});
+      actions.get(action).push({f,phase,rows,opening,completed,unmatchedIds});
     }
   }
   return [...groups.values()];
 }
 
-function proofTotals(sites) {
-  const counts={open:[0,0],action:[0,0]};
-  for(const site of sites) for(const f of site.features) for(const p of f.phases||[]) {
-    const pair=p.index===0?counts.open:counts.action;
-    for(const check of p.proof||[]) {pair[1]++;if(check.matches.length)pair[0]++;}
-  }
-  return counts;
-}
 function listValidation(check) {
   if(!check) return '';
   const labels={nonempty:'목록 확인',empty:'정상 빈 목록',invalid:'본문 검증 실패',unavailable:'본문 검증 기록 없음'};
   return '<p class="json-list-result"><strong>JSON 목록 검증 · '+escape(labels[check.state]||'판정 미확인')+'</strong>'+
     (Number.isSafeInteger(check.count)?' · '+check.count+'개':'')+(check.reason?' · '+escape(check.reason):'')+'</p>';
 }
-function phaseEvidence({f,phase,rows,completed},siteIndex=0) {
-  const checks=phase.proof||[], verifiedIds=new Set(checks.flatMap(c=>c.matches));
-  const buckets=new Map(), verified=[];
-  let received=0, blocked=0, failed=0, unknown=0;
-  for(const r of rows) {
-    if(r.state==='response') received++;
-    if(r.state==='blocked') blocked++;
-    if(r.state==='failed') failed++;
-    if(!['response','blocked','failed'].includes(r.state)) unknown++;
-    if(r.state==='response' && verifiedIds.has(r.id) && r.status>=200 && r.status<300) {
-      verified.push(r);continue;
+const packetLabels={
+  core:'핵심 요청', static:'정적 리소스', related:'기능 관련 후보', background:'백그라운드 통신', other:'기타 관찰 통신', unmatched:'기능 연결 미확정',
+  blocked:'전송 전 차단', failed:'전송 오류', unknown:'처리 결과 미확인'
+};
+function phasePackets(phase,rows,unmatchedIds) {
+  const checks=phase.proof||[], matched=new Set();
+  const buckets=Object.fromEntries(Object.keys(packetLabels).map(kind=>[kind,[]]));
+  for(const row of rows) {
+    if(unmatchedIds?.has(row.id)) {
+      buckets.unmatched.push(row);
+      continue;
     }
-    const label=r.state==='blocked'?'전송 전 차단':r.state==='failed'?'전송 오류':r.state!=='response'?'처리 결과 미확인':
-      r.traffic==='정적 리소스'?'정적 리소스':r.traffic==='백그라운드'?'백그라운드 통신':
-      r.traffic==='기능 관련'?'기능 관련으로 분류된 통신':'기타 관찰 통신';
-    if(!buckets.has(label))buckets.set(label,[]);
-    buckets.get(label).push(r);
+    if(row.state!=='response') {
+      const kind=row.state==='blocked'?'blocked':row.state==='failed'?'failed':'unknown';
+      buckets[kind].push(row);
+      continue;
+    }
+    const proof=checks.filter(check=>row.id && check.matches?.includes(row.id) &&
+      check.method===row.method && check.path===row.path && row.status>=200 && row.status<300 &&
+      (row.phase==null || row.phase===phase.index) && row.initiator!=='prefetch' &&
+      (!row.type || ['document','xhr','fetch'].includes(row.type)));
+    if(proof.length) {
+      proof.forEach(check=>matched.add(check));
+      buckets.core.push(row);
+    } else if(row.traffic==='정적 리소스' || ['image','font','stylesheet','script','media'].includes(row.type)) {
+      buckets.static.push(row);
+    } else if(row.traffic==='백그라운드' || row.initiator==='prefetch') {
+      buckets.background.push(row);
+    } else if(row.traffic==='기능 관련') {
+      buckets.related.push(row);
+    } else {
+      buckets.other.push(row);
+    }
   }
-  const ordered=['기능 관련으로 분류된 통신','기타 관찰 통신','백그라운드 통신','정적 리소스','전송 전 차단','전송 오류','처리 결과 미확인'];
-  const details=ordered.filter(k=>buckets.has(k)).map(k=>'<details class="other-exchanges"><summary>'+
-    escape(k)+' '+buckets.get(k).length+'건</summary>'+buckets.get(k).map(exchangeDetail).join('')+'</details>').join('');
-  const missing=checks.filter(c=>!c.matches.length).map(c=>'<p>'+badge('성공 응답 미확인')+' <code>'+escape(c.method)+' '+escape(c.path)+'</code></p>').join('');
-  const delivery=received||failed||unknown?'수신 기록 '+received+'건'+(failed?' · 전송 오류 '+failed+'건':'')+
-    (unknown?' · 처리 결과 미확인 '+unknown+'건':''):'신규 전송 0건';
-  return '<section class="action-evidence" id="evidence-'+siteIndex+'-'+escape(f.id)+'-'+escape(phase.index)+'" data-phase-index="'+escape(phase.index)+'">'+
-    '<p>실행 기록 · '+escape(f.name)+' · '+escape(phase.action)+(completed===false?' · 동작 완료 미확인':'')+'</p><p>'+
-    delivery+(blocked?' · 전송 전 차단 '+blocked+'건':'')+'</p>'+
-    (phase.index===f.phases?.slice(-1)[0]?.index?'<p>시나리오 결과 · '+badge(f.state)+(f.note?' · '+escape(f.note):'')+'</p>':'')+
-    (phase.index===0?listValidation(f.json_list_check):'')+
-    (verified.length?'<div class="verified-exchanges"><h5>지정한 GET의 성공 응답 '+verified.length+'건</h5>'+verified.map(exchangeDetail).join('')+'</div>':'')+
-    missing+details+'</section>';
+  return {buckets,missing:checks.filter(check=>!matched.has(check))};
 }
-
+function phaseEvidence({f,phase,rows,completed,unmatchedIds},siteIndex=0) {
+  const {buckets,missing}=phasePackets(phase,rows,unmatchedIds);
+  const extras=Object.entries(buckets).filter(([key,list])=>key!=='core' && list.length).map(([key,list])=>
+    '<details class="other-exchanges" data-packet-kind="'+key+'"><summary>'+packetLabels[key]+' '+list.length+'건</summary>'+
+    list.map(exchangeDetail).join('')+'</details>').join('');
+  const missingProof=missing.map(check=>'<p class="missing-proof">성공 응답 미확인 · <code>'+requestLine(check,true)+'</code></p>').join('');
+  const incomplete=completed===false?'<p class="missing-proof">이 동작의 완료를 확인하지 못했습니다.</p>':'';
+  const last=phase.index===f.phases?.slice(-1)[0]?.index;
+  const window=Number.isFinite(phase.start_ms) && Number.isFinite(phase.end_ms)?
+    '<p class="exchange-meta">동작 구간 · 시나리오 시작 후 '+phase.start_ms.toLocaleString()+'–'+phase.end_ms.toLocaleString()+' ms</p>':'';
+  return '<section class="action-evidence" id="evidence-'+siteIndex+'-'+escape(f.id)+'-'+escape(phase.index)+'" data-phase-index="'+escape(phase.index)+'">'+
+    incomplete+window+(phase.index===0?listValidation(f.json_list_check):'')+
+    (buckets.core.length?'<div class="verified-exchanges" data-packet-kind="core"><h5>핵심 요청 '+buckets.core.length+'건</h5>'+
+      buckets.core.map(exchangeDetail).join('')+'</div>':'')+
+    missingProof+extras+(!rows.length?'<p class="no-exchanges">이 동작에서 관찰한 요청이 없습니다.</p>':'')+
+    (last?'<p class="scenario-outcome">'+escape(f.name)+' · '+badge(f.state)+(f.note?' · '+escape(f.note):'')+'</p>':'')+'</section>';
+}
 function activityPanel(groups,siteIndex) {
   return groups.map(group=>{
-    const observations=[...group.actions.values()].flat();
-    const distinctJourneys=new Set(observations.map(o=>o.f.id));
-    const userActions=[...group.actions.entries()].filter(([,occ])=>!occ[0].opening && occ[0].phase.index!==-1);
-    const openings=[...group.actions.entries()].filter(([,occ])=>occ[0].opening);
-    const unknown=[...group.actions.entries()].filter(([,occ])=>occ[0].phase.index===-1);
+    const entries=[...group.actions.entries()];
+    const observations=entries.flatMap(([,occ])=>occ);
+    const userActions=entries.filter(([,occ])=>!occ[0].opening && occ[0].phase.index!==-1);
+    const openings=entries.filter(([,occ])=>occ[0].opening);
+    const unknown=entries.filter(([,occ])=>occ[0].phase.index===-1);
     const incomplete=observations.filter(o=>o.completed===false).length;
     const failedOutcomes=observations.filter(o=>o.phase.index===o.f.phases?.slice(-1)[0]?.index && o.f.state!=='화면 확인').length;
-    const section=(title,entries)=>entries.length?'<div class="activity-section"><h5>'+title+'</h5>'+
-      entries.map(([action,occ])=>'<details class="activity-action"><summary>'+escape(action)+' · '+occ.length+'회 기록</summary>'+
-        occ.map(o=>phaseEvidence(o,siteIndex)).join('')+'</details>').join('')+'</div>':'';
-    return '<details class="activity-group feature-group"><summary><strong>'+escape(group.name)+'</strong> · '+
-      escape(audienceName(group.audience))+' · 동작 기록 '+observations.length+'건'+
-      (incomplete?' · 수행 미확인 '+incomplete+'건':'')+(failedOutcomes?' · 결과 미확인 '+failedOutcomes+'건':'')+'</summary>'+
-      section('사용자 동작',userActions)+section('화면 진입',openings)+section('단계 미지정',unknown)+
-      '<p>연결된 시나리오 '+distinctJourneys.size+'개</p></details>';
+    const responses=observations.reduce((count,o)=>count+o.rows.filter(r=>r.state==='response').length,0);
+    const section=(title,items)=>items.length?'<div class="activity-section"><h5>'+title+'</h5>'+
+      items.map(([action,occ])=>{
+        const count=occ.reduce((n,o)=>n+o.rows.filter(r=>r.state==='response').length,0);
+        return '<details class="activity-action"><summary><span>'+escape(action)+'</span><span class="action-count">응답 '+count+'건</span></summary>'+
+          occ.map(o=>(occ.length>1?'<p class="scenario-outcome">'+escape(o.f.name)+'</p>':'')+phaseEvidence(o,siteIndex)).join('')+'</details>';
+      }).join('')+'</div>':'';
+    return '<details class="activity-group feature-group"><summary><strong>'+escape(group.name)+'</strong><span class="group-count">'+
+      escape(audienceName(group.audience))+' · 동작 '+observations.length+'회 · 응답 '+responses+'건'+
+      (incomplete?' · 수행 미확인 '+incomplete+'회':'')+(failedOutcomes?' · 결과 미확인 '+failedOutcomes+'회':'')+'</span></summary>'+
+      section('화면 진입',openings)+section('사용자 동작',userActions)+section('단계 미지정',unknown)+'</details>';
   }).join('');
 }
 
@@ -760,6 +845,14 @@ function attributionPanel(evaluation) {
     '<p>기존 기록에서 사용자 동작 '+num(archive.observed_actions)+'개 중 '+num(archive.actions_with_responses)+'개가 응답 '+num(archive.received)+'건을 받았습니다. 용도가 불분명한 '+num(archive.uncertain)+'건을 제외했습니다. 기존 파일에는 요청 소요 시간만 있어서 동작과 요청의 시작 시각을 맞출 수 없습니다. 사람이 업무 응답으로 표시한 '+num(scored.true_links)+'건은 모두 연결을 보류했습니다.</p></details></article>';
 }
 
+function classificationAuditPanel(audit) {
+  if(!audit || !['verified','review'].includes(audit.state)) return '';
+  const verdict=audit.state==='verified'?'일치':'확인 필요';
+  const checked=Number.isSafeInteger(audit.checked)?'<span>대조한 기록 '+audit.checked.toLocaleString()+'건</span>':'';
+  const issues=(audit.issues||[]).map(note=>'<li>'+escape(note)+'</li>').join('');
+  return '<section class="classification-audit" data-audit-state="'+audit.state+'"><div><strong>기능·패킷 분류 대조 · '+verdict+
+    '</strong>'+checked+'</div>'+(issues?'<ul>'+issues+'</ul>':'')+'</section>';
+}
 function featureOverview() {
   const sites=featureRuns(), all=sites.flatMap(s=>s.features);
   const rows=all.flatMap(f=>f.rows);
@@ -782,17 +875,18 @@ function featureOverview() {
       '<p>'+escape(site.origin)+' · '+modelInfo+runLink+'</p>'+
       (site.started?'<p>브라우저 실행 '+escape(dateLabel({generated:site.started}))+' ~ '+escape(dateLabel({generated:site.finished}))+'</p>':'')+
       (site.ledger_verified?'<p>실행 전후 비교 · 테스트 고객 잔액과 청구서 납부·가맹점 결제·거래 건수가 일치했습니다.</p>':'')+
-      (site.stop?'<p><strong>중단 사유</strong> '+escape(site.stop)+'</p>':'')+'<h4>관찰한 업무와 동작</h4>'+activityPanel(groups.filter(g=>!g.supporting),index)+common+replayPanel(site,index)+familyPanel(site,index)+inventoryPanel(site,index)+'</article>';
+      (site.stop?'<p><strong>중단 사유</strong> '+escape(site.stop)+'</p>':'')+classificationAuditPanel(site.classificationAudit)+'<h4>업무별 요청·응답</h4>'+activityPanel(groups.filter(g=>!g.supporting),index)+common+replayPanel(site,index)+familyPanel(site,index)+inventoryPanel(site,index)+'</article>';
   });
-  const totals=proofTotals(sites);
-  const proofSummary=(totals.open[1]+totals.action[1])?'<p>지정 GET 확인 · 사용자 동작 '+totals.action.join(' / ')+
-    '개 · 화면 진입 '+totals.open.join(' / ')+'개</p>':'';
-  return intro('기능별 요청·응답','업무를 펼치면 사용자 동작과 화면 진입 시점의 통신을 확인할 수 있습니다.')+
-    '<div class="kpis">'+metric('대상 앱',sites.length,'개','이번 실행에 포함된 앱','features','asset','')+
-    metric('업무별 관찰 목록',activities.reduce((n,groups)=>n+groups.filter(g=>!g.supporting).length,0),'개','공통 화면 조작 별도 집계','features','status','green')+
-    metric('수신한 응답',rows.filter(r=>r.state==='response').length,'건','동일 요청의 반복 포함','features','url','')+
-    metric('전송 전 차단',rows.filter(r=>r.state==='blocked').length,'건','해당 요청은 서버에 도달하지 않음','features','shield','amber')+'</div>'+proofSummary+siteSummary(sites)+
-    '<p>요청 경로와 선별된 헤더, 응답 크기와 해시를 기록합니다. 쿼리 값, 인증 정보와 본문 원문은 생략합니다.</p>'+panels.join('')+coveragePanel(sites)+attributionPanel(run.attributionEvaluation)+modelSummary;
+  const allObservations=activities.flatMap(groups=>groups.flatMap(g=>[...g.actions.values()].flat()));
+  const packets=allObservations.map(o=>phasePackets(o.phase,o.rows,o.unmatchedIds).buckets);
+  const count=kind=>packets.reduce((n,buckets)=>n+buckets[kind].length,0);
+  const observed=activities.reduce((n,groups)=>n+groups.filter(g=>!g.supporting).length,0);
+  const stat=(label,value,unit)=>'<div><dt>'+label+'</dt><dd>'+value.toLocaleString()+'<small>'+unit+'</small></dd></div>';
+  return intro('기능별 요청·응답','업무와 동작을 펼쳐 핵심 요청과 함께 로드된 파일을 확인하세요.')+
+    '<dl class="feature-stats">'+stat('관찰한 업무',observed,'개')+stat('수신한 응답',rows.filter(r=>r.state==='response').length,'건')+
+    stat('핵심 요청',count('core'),'건')+stat('정적 리소스',count('static'),'건')+'</dl>'+
+    panels.join('')+siteSummary(sites)+coveragePanel(sites)+attributionPanel(run.attributionEvaluation)+modelSummary;
+
 }
 function overview() {
   if(run.archiveRecon) return archiveOverview(run.archiveRecon);
