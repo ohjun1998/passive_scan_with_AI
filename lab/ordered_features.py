@@ -16,7 +16,7 @@ app=sys.argv[1]
 profile=feature_walk.catalog(root/'feature-catalogs'/(app+'.json'))
 raw=(root/'lab/subscription-order.json').read_bytes()
 order=json.loads(raw)[app]
-new_journeys=['bill-form','biller-list','bill-history','merchant-history'] if app=='vulnbank' else []
+new_journeys=[f['id'] for f in profile['features'] if f['id'] not in order]
 order=order+new_journeys
 features={f['id']:f for f in profile['features']}
 assert order[0]=='home' and len(order)==len(features) and set(order)==set(features)
@@ -36,5 +36,5 @@ if app=='vulnbank':
     w['ledger_verified']=True
 assert [f['id'] for f in w['features']]==order
 w['started']=started;w['finished']=datetime.now(timezone.utc).isoformat(timespec='seconds')
-w['planning']={'source':'이전 ChatGPT 실행 순서 재사용 · 신규 역할 조회는 등록 순서','model':'gpt-6.2-sol','effort':'ultra','order':order,'fixed_additions':new_journeys,'plan_sha256':sha256(raw).hexdigest()}
+w['planning']={'source':'이전 ChatGPT 실행 순서 재사용 · 추가 조회는 등록 순서','model':'gpt-6.2-sol','effort':'ultra','order':order,'fixed_additions':new_journeys,'plan_sha256':sha256(raw).hexdigest()}
 write_dashboard(report,runs)

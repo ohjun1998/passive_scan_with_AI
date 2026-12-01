@@ -62,7 +62,10 @@
         },
         {
           "role": "link",
-          "name": "Privacy Policy"
+          "name": "Privacy Policy",
+          "proof": [
+            "/privacy"
+          ]
         }
       ],
       "requests": [
@@ -86,7 +89,10 @@
         },
         {
           "role": "link",
-          "name": "Terms of Service"
+          "name": "Terms of Service",
+          "proof": [
+            "/terms"
+          ]
         }
       ],
       "requests": [
@@ -110,7 +116,10 @@
         },
         {
           "role": "link",
-          "name": "Compliance"
+          "name": "Compliance",
+          "proof": [
+            "/compliance"
+          ]
         }
       ],
       "requests": [
@@ -134,7 +143,10 @@
         },
         {
           "role": "link",
-          "name": "Careers"
+          "name": "Careers",
+          "proof": [
+            "/careers"
+          ]
         }
       ],
       "requests": [
@@ -158,7 +170,10 @@
         },
         {
           "role": "link",
-          "name": "Blog"
+          "name": "Blog",
+          "proof": [
+            "/blog"
+          ]
         }
       ],
       "requests": [
@@ -296,7 +311,10 @@
           "role": "combobox",
           "name": "Bill Category",
           "kind": "select",
-          "value": "Utilities"
+          "value": "Utilities",
+          "proof": [
+            "/api/billers/by-category/1"
+          ]
         }
       ],
       "requests": [
@@ -322,7 +340,10 @@
       "expect_option": {
         "name": "Biller",
         "label": "City Water"
-      }
+      },
+      "open_proof": [
+        "/api/bill-categories"
+      ]
     },
     {
       "id": "bill-history",
@@ -365,7 +386,10 @@
         "container": "#bill-payments-list",
         "item": ".payment-item",
         "empty": "No bill payments found"
-      }
+      },
+      "open_proof": [
+        "/api/bill-payments/history"
+      ]
     },
     {
       "id": "merchant-history",
@@ -386,7 +410,10 @@
         },
         {
           "role": "button",
-          "name": "Refresh payments"
+          "name": "Refresh payments",
+          "proof": [
+            "/api/v1/payments"
+          ]
         }
       ],
       "requests": [

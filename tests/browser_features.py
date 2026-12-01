@@ -43,7 +43,10 @@ class App(BaseHTTPRequestHandler):
         if self.path=="/my-list":
             self.server.session_headers.append(self.headers.get("Authorization"))
         pages = {
-            "/my-list": b'<table><tbody id="rows"><tr><td>Fixture</td><td>Complete</td></tr></tbody></table>',
+            "/items": b'[]',
+            "/refresh": b"""<button onclick="fetch('/items')">Refresh</button>
+                <p>Current results</p><script>fetch('/items')</script>""",
+            "/my-list": b'<button>Order History</button><button>Personal Example Name</button><table><tbody id="rows"><tr><td>Fixture</td><td>Complete</td></tr></tbody></table>',
             "/catalog": b"""<nav><a href="/detail">Details</a></nav>
                 <script>fetch('/catalog', {method:'POST',body:'x'}).catch(()=>{});
                 fetch('/logout').catch(()=>{});</script>""",
@@ -52,7 +55,8 @@ class App(BaseHTTPRequestHandler):
                 <button aria-label="Details"><span>Green Apple</span></button>
                 <section class="result" hidden><h2>Results</h2><p>Selected apple</p></section>""",
         }
-        self.answer(429 if self.path == "/busy" else 200, pages.get(self.path,b""), "text/html")
+        status=404 if self.path=="/items" and self.server.received.count("/items")==2 else 200
+        self.answer(429 if self.path == "/busy" else status, pages.get(self.path,b""), "text/html")
 
     def do_POST(self):
         if self.path != "/v1/chat/completions":
@@ -158,3 +162,23 @@ class FeatureBrowserTests(unittest.TestCase):
             self.assertFalse(walk["features"][1]["rows"])
             self.assertEqual(site.session_headers,["Bearer "+token])
             self.assertNotIn(token,result_path.read_text())
+            self.assertIn("Order History",[c["name"] for c in walk["inventory"]["unmatched"]])
+            self.assertNotIn("Personal Example Name",result_path.read_text())
+            self.assertTrue(walk["inventory"]["withheld"])
+
+    def test_initial_response_does_not_pass_failed_refresh(self):
+        with TemporaryDirectory() as tmp, serving(ThreadingHTTPServer(("127.0.0.1",0),App)) as site:
+            site.received=[]
+            folder=Path(tmp)
+            profile={"read_only":True,"origin":f"http://127.0.0.1:{site.server_port}","features":[
+                {"id":"refresh","name":"목록 새로고침","open":"/refresh","requests":["/items"],
+                 "click":[{"role":"button","name":"Refresh","proof":["/items"]}],"expect_text":"Current results"}]}
+            path=folder/"config.json"
+            path.write_text(json.dumps(profile))
+            report=run_features(path,folder/"out",provider="catalog",progress=lambda msg:None)
+            data=read_dashboard(report)[0]["featureWalk"]
+            f=data["features"][0]
+            self.assertEqual(f["state"],"미확인")
+            self.assertEqual([(r["phase"],r["status"]) for r in f["rows"] if r["path"]=="/items"],[(0,200),(1,404)])
+            self.assertEqual(f["phases"][1]["proof"][0]["matches"],[])
+

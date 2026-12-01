@@ -89,6 +89,10 @@ def catalog(path):
         steps = f.get("click", [])
         if not isinstance(steps,list) or len(steps)>8:
             raise ValueError("기능별 클릭은 최대 8단계입니다.")
+        for spec in [f.get("open_proof", []), *(step.get("proof", []) for step in steps)]:
+            if not isinstance(spec, list) or len(spec)>8 or any(not isinstance(path,str) or
+                    path not in [f["open"], *f.get("requests",[])] for path in spec):
+                raise ValueError("단계별 GET 응답 근거는 등록된 조회 경로여야 합니다.")
         for step in steps:
             if step.get("within") not in (None, "navigation", "dialog", "main") or type(step.get("optional", False)) is not bool:
                 raise ValueError("클릭할 화면 영역 또는 선택 단계를 확인하세요.")
@@ -191,6 +195,21 @@ def exchange(origin, path, method, accept, token=None, cookie=False):
         conn.close()
 
 
+def start_phase(result, current, index, name, targets):
+    current.update(action=name, phase=index, proof_targets=tuple(dict.fromkeys(targets)))
+    result["phases"].append({"index":index, "action":name,
+                             "proof":[{"method":"GET","path":p.partition("?")[0],"matches":[]} for p in current["proof_targets"]]})
+
+
+def evaluate_proof(result):
+    phases={p["index"]:p for p in result["phases"]}
+    for row in result["rows"]:
+        slot=row.pop("_proof_slot", None)
+        if slot is not None and row.get("state")=="response" and 200<=row["status"]<300:
+            phases[row["phase"]]["proof"][slot]["matches"].append(row["id"])
+    return all(item["matches"] for phase in phases.values() for item in phase["proof"])
+
+
 class Gate:
     def __init__(self, origin, limit, static_roots=()):
         self.origin, self.limit = origin, limit
@@ -208,6 +227,11 @@ class Gate:
         label=feature["id"]
         row={"id":f"{label}-{len(rows)+1:03d}","method":req.method,
              "path":path.partition("?")[0] if local else "(다른 출처)", "type":req.resource_type, "action":feature["action"]}
+        row["phase"]=feature.get("phase",0)
+        targets=feature.get("proof_targets", ())
+        speculative=any("prefetch" in req.headers.get(h,"").lower() for h in ("purpose","sec-purpose")) or "next-router-prefetch" in req.headers
+        if local and req.method=="GET" and path in targets and not speculative and req.resource_type in ("document","xhr","fetch"):
+            row["_proof_slot"]=targets.index(path)
         row["traffic"]=feature_inventory.traffic_kind(req.method,parts.path,req.resource_type,feature)
         rows.append(row)
         async with self.serial:
@@ -284,7 +308,11 @@ async def exercise(c, provider, model, port, limit, progress):
     sessions=feature_roles.prepared_sessions(c["origin"]) if any(f.get("audience") for f in remaining) else {}
     results=[]
     calls=0
-    ui_inventory = {"controls":{}, "truncated":False}
+    approved_labels={}
+    for item in [*c.get("reference",[]), *remaining]:
+        role=item.get("audience","customer" if item.get("state")=="로그인 필요" else "public")
+        approved_labels.setdefault(role,set()).update(feature_inventory.normal(x) for x in item.get("labels",[]))
+    ui_inventory = {"controls":{}, "truncated":False, "public_labels":approved_labels.get("public",set())}
     async with async_playwright() as pw:
         browser = None
         try:
@@ -326,6 +354,7 @@ async def exercise(c, provider, model, port, limit, progress):
                 token=sessions.get(audience)
                 result["audience"]=audience
                 result["actions"] = []
+                result["phases"] = []
                 results.append(result)
                 if audience!="public" and not token:
                     result.update(state="로그인 필요",note="해당 역할의 준비된 로컬 세션 없음")
@@ -341,8 +370,7 @@ async def exercise(c, provider, model, port, limit, progress):
                         args=["--proxy-server=http://127.0.0.1:9","--proxy-bypass-list=<-loopback>","--disable-quic",
                               "--force-webrtc-ip-handling-policy=disable_non_proxied_udp","--disable-background-networking"])
                 action.update(audience=audience,session=token,session_paths=set(feature.get("session_paths",[])))
-                allowed_labels=None if audience=="public" else {feature_inventory.normal(label)
-                    for row in c.get("reference",[]) for label in row.get("labels",[])}
+                allowed_labels=None if audience=="public" else approved_labels.get(audience,set())
                 paths=set(c.get("resources",[]))|set(feature.get("requests",[]))|{feature["open"]}
                 ctx=await browser.new_context(service_workers="block",offline=True,accept_downloads=False)
                 try:
@@ -351,6 +379,7 @@ async def exercise(c, provider, model, port, limit, progress):
                     await ctx.route_web_socket("**/*", lambda ws: ws.close())
                     page=await ctx.new_page()
                     page.set_default_timeout(8000)
+                    start_phase(result,action,0,"화면 열기",[feature["open"], *feature.get("open_proof",[])])
                     response=await page.goto(c["origin"]+feature["open"],wait_until="domcontentloaded",timeout=120000)
                     if not response or not 200<=response.status<300:
                         raise ValueError("등록한 화면이 열리지 않았습니다.")
@@ -358,7 +387,7 @@ async def exercise(c, provider, model, port, limit, progress):
                     if feature.get("click"):
                         await settle(page, BrowserError)
                     await feature_inventory.observe(page, ui_inventory, key, "화면 열기", allowed_labels, audience)
-                    for step in feature.get("click",[]):
+                    for index,step in enumerate(feature.get("click",[]),1):
                         if gate.stop:
                             break
                         area = page.get_by_role(step["within"]) if step.get("within") else page
@@ -380,7 +409,9 @@ async def exercise(c, provider, model, port, limit, progress):
                             paths.add(href)
                         label = step.get("label") or step.get("name") or step.get("placeholder") or step.get("contains_text")
                         kind = step.get("kind","click")
-                        action["action"] = label + {"fill":" 입력", "enter":" 검색 실행", "click":" 클릭","select":" 선택"}[kind]
+                        phase_name = label + {"fill":" 입력", "enter":" 검색 실행", "click":" 클릭","select":" 선택"}[kind]
+                        targets=[href] if step.get("product_link") else []
+                        start_phase(result,action,index,phase_name,[*targets,*step.get("proof",[])])
                         if kind == "fill":
                             await control.fill(step["value"])
                         elif kind == "select":
@@ -446,6 +477,8 @@ async def exercise(c, provider, model, port, limit, progress):
                     # Finish admitted requests before closing this feature's isolated context.
                     await ctx.unroute_all(behavior="wait")
                     await ctx.close()
+                    if not evaluate_proof(result) and result["state"]=="화면 확인":
+                        result.update(state="미확인",note="해당 동작에서 요구한 GET 성공 응답을 확인하지 못했습니다.")
                 if gate.stop:
                     result["state"]="중단"
             results.extend({"id":f["id"],"name":f["name"],"state":"미실행","rows":[]} for f in remaining)

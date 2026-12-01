@@ -55,7 +55,10 @@
         {
           "role": "button",
           "name": "Search",
-          "expect": "Artisan Sourdough Bread"
+          "expect": "Artisan Sourdough Bread",
+          "proof": [
+            "/api/products/search?q=sourdough"
+          ]
         }
       ],
       "requests": [
@@ -86,7 +89,10 @@
         {
           "role": "button",
           "name": "Search",
-          "expect": "Artisan Sourdough Bread"
+          "expect": "Artisan Sourdough Bread",
+          "proof": [
+            "/api/products/search?q=sourdough"
+          ]
         },
         {
           "role": "link",
@@ -154,6 +160,15 @@
         "Contact",
         "Contact Us"
       ]
+    },
+    {
+      "id": "gift-cards",
+      "name": "기프트 카드 안내 보기",
+      "labels": [
+        "Gift Cards"
+      ],
+      "open": "/gift-cards",
+      "expect_heading": "Gift Cards"
     }
   ],
   "source": "https://github.com/kOaDT/oss-oopssec-store/blob/ed7ae9b8b17dc17fd8617e9c79bd7222ca842374/app",
@@ -281,6 +296,15 @@
         "My Orders"
       ],
       "basis": "회원 주문 화면"
+    },
+    {
+      "id": "gift-cards",
+      "name": "기프트 카드 안내 보기",
+      "labels": [
+        "Gift Cards"
+      ],
+      "state": "미실행",
+      "basis": "고정 버전의 공개 화면에서 확인한 조회 동작"
     }
   ],
   "request_limit": 280,

@@ -62,3 +62,14 @@ class FeatureInventoryTests(unittest.TestCase):
         self.assertEqual(session["controls"][("public","button","open search")]["on"],["search · Open search 클릭"])
         record_action(session,{"role":"button","name":"Private"},"search","Private 클릭","merchant",set())
         self.assertEqual(len(session["controls"]),1)
+
+    def test_step_evidence_is_not_shared_between_steps_with_same_name_or_endpoint(self):
+        from feature_walk import evaluate_proof, start_phase
+        result={"phases":[],"rows":[]}
+        current={}
+        for i,status in [(1,200),(2,404)]:
+            start_phase(result,current,i,"Refresh",["/items"])
+            result["rows"].append({"phase":i,"id":str(i),"state":"response","status":status,"_proof_slot":0})
+        self.assertFalse(evaluate_proof(result))
+        self.assertEqual([p["proof"][0]["matches"] for p in result["phases"]],[["1"],[]])
+        self.assertNotIn("_proof_slot",result["rows"][0])

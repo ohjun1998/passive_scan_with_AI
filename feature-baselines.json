@@ -9,19 +9,31 @@
     },
     {
       "id": "bill-form",
-      "name": "청구서 납부 양식"
+      "name": "청구서 납부 양식",
+      "role": "button",
+      "label": "Pay Bill",
+      "scene": "bill-form"
     },
     {
       "id": "biller-list",
-      "name": "납부처 목록"
+      "name": "납부처 목록",
+      "role": "select",
+      "label": "Biller",
+      "scene": "biller-list"
     },
     {
       "id": "bill-history",
-      "name": "고객 납부 내역"
+      "name": "고객 납부 내역",
+      "role": "heading",
+      "label": "Bill Payments",
+      "scene": "bill-history"
     },
     {
       "id": "bill-submit",
-      "name": "납부 확정"
+      "name": "납부 확정",
+      "role": "button",
+      "label": "Pay Now",
+      "scene": "bill-form"
     },
     {
       "id": "merchant",
@@ -32,11 +44,17 @@
     },
     {
       "id": "merchant-history",
-      "name": "가맹점 결제 내역"
+      "name": "가맹점 결제 내역",
+      "role": "button",
+      "label": "Refresh payments",
+      "scene": "merchant-history"
     },
     {
       "id": "merchant-charge",
-      "name": "가맹점 청구 확정"
+      "name": "가맹점 청구 확정",
+      "role": "button",
+      "label": "Charge Card",
+      "scene": "merchant-history"
     }
   ],
   "dvbank": [
@@ -54,6 +72,13 @@
     {
       "id": "transfer",
       "name": "이체 확정"
+    },
+    {
+      "id": "home",
+      "name": "로그인 양식 보기",
+      "role": "heading",
+      "label": "VulnerableBank Login",
+      "scene": "home"
     }
   ],
   "juice": [
@@ -66,11 +91,31 @@
     },
     {
       "id": "details",
-      "name": "상품 상세"
+      "name": "상품 상세",
+      "role": "button",
+      "label": "Click for more information about the product",
+      "scene": "details"
     },
     {
       "id": "basket",
-      "name": "장바구니 담기"
+      "name": "장바구니 담기",
+      "role": "button",
+      "label": "Add to Basket",
+      "scene": "search"
+    },
+    {
+      "id": "account-menu",
+      "name": "비로그인 계정 메뉴 펼치기",
+      "role": "button",
+      "label": "Show/hide account menu",
+      "scene": "account-menu"
+    },
+    {
+      "id": "language-menu",
+      "name": "언어 선택 메뉴 펼치기",
+      "role": "button",
+      "label": "Language selection menu",
+      "scene": "language-menu"
     }
   ],
   "oops": [
@@ -83,7 +128,10 @@
     },
     {
       "id": "product-detail",
-      "name": "상품 상세"
+      "name": "상품 상세",
+      "role": "heading",
+      "label": "Artisan Sourdough Bread",
+      "scene": "product-detail"
     },
     {
       "id": "checkout",
@@ -91,13 +139,26 @@
     },
     {
       "id": "cart-add",
-      "name": "장바구니 담기"
+      "name": "장바구니 담기",
+      "role": "button",
+      "label": "Add to cart",
+      "scene": "home"
+    },
+    {
+      "id": "gift-cards",
+      "name": "기프트 카드 안내 보기",
+      "role": "heading",
+      "label": "Gift Cards",
+      "scene": "gift-cards"
     }
   ],
   "benchmark": [
     {
       "id": "home",
-      "name": "벤치마크 안내"
+      "name": "벤치마크 안내",
+      "role": "heading",
+      "label": "OWASP Benchmark Test Case Index",
+      "scene": "home"
     },
     {
       "id": "category-index",
@@ -108,7 +169,10 @@
     },
     {
       "id": "exercise",
-      "name": "개별 연습 항목"
+      "name": "개별 연습 항목",
+      "role": "link",
+      "label": "개별 실습 항목",
+      "scene": "category-index"
     }
   ],
   "vulnerableapp": [
@@ -121,11 +185,17 @@
     },
     {
       "id": "challenge",
-      "name": "연습 모드"
+      "name": "연습 모드",
+      "role": "button",
+      "label": "Challenge",
+      "scene": "home"
     },
     {
       "id": "scanner",
-      "name": "스캐너 실습"
+      "name": "스캐너 실습",
+      "role": "button",
+      "label": "Scanner",
+      "scene": "home"
     }
   ],
   "loop": [
@@ -138,15 +208,28 @@
     },
     {
       "id": "search-posts",
-      "name": "게시글 검색"
+      "name": "게시글 검색",
+      "role": "button",
+      "label": "검색",
+      "scene": "search-posts"
     },
     {
       "id": "write",
-      "name": "게시글 작성"
+      "name": "게시글 작성",
+      "role": "button",
+      "label": "글쓰기",
+      "scene": "home"
     },
     {
       "id": "mail",
       "name": "쪽지함"
+    },
+    {
+      "id": "reset-filter",
+      "name": "게시판 필터 후 전체 글로 돌아가기",
+      "role": "button",
+      "label": "전체 글",
+      "scene": "reset-filter"
     }
   ]
 }

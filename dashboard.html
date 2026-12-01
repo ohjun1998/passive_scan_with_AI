@@ -358,7 +358,12 @@ function coveragePanel(sites) {
         '<button class="link-btn" data-journey-id="'+escape(entry.id)+'" data-journey-site="'+sites.indexOf(site)+'">동작과 통신 열기</button>':'')+'</div>').join('')+
       (!group.length?'<p>해당 항목 없음</p>':'')+'</details>';
   }).join('');
-  return '<article class="panel panel-pad feature-review"><h3>기능 점검 범위</h3><p>대조 목록 '+entries.length+'개 항목. 실행 결과와 기능 존재의 근거를 각각 표시합니다. 시나리오 통과율은 등록된 조회 동작 기준입니다.</p>'+bins+'</article>';
+  const baselines=measured.flatMap(s=>s.inventory.baseline||[]);
+  const checks=measured.flatMap(s=>s.features.flatMap(f=>(f.phases||[]).flatMap(p=>p.proof||[])));
+  const evidence='<p>기준 업무 '+baselines.length+'개 중 지정 화면에서 확인 '+baselines.filter(b=>b.result==='화면 근거 확인').length+
+    '개 · 목록에서만 확인 '+baselines.filter(b=>b.result==='목록 확인').length+'개 · 누락 '+baselines.filter(b=>b.result.includes('누락')).length+'개</p>'+
+    (checks.length?'<p>동작별 GET 성공 근거 '+checks.filter(c=>c.matches.length).length+' / '+checks.length+'건</p>':'');
+  return '<article class="panel panel-pad feature-review"><h3>기능 점검 범위</h3><p>대조 목록 '+entries.length+'개 항목. 실행 결과와 기능 존재의 근거를 각각 표시합니다. 시나리오 통과율은 등록된 조회 동작 기준입니다.</p>'+evidence+bins+'</article>';
 }
 function siteSummary(sites) {
   if(sites.length<2 || !sites.every(s=>s.inventory)) return '';
@@ -394,30 +399,54 @@ function baselinePanel(inv) {
     ' 일치 · 누락 '+gaps+'개</summary><p>공식 소스에서 선정한 주요 업무를 실행 목록과 별도로 대조합니다. 화면 근거를 요구한 항목은 지정한 화면에서 관찰돼야 일치합니다.</p>'+
     '<ul>'+inv.baseline.map(b=>'<li>'+escape(b.name)+' · '+badge(b.result)+(b.label?' · '+escape(b.label):'')+'</li>').join('')+'</ul></details>';
 }
+function familyPanel(site,siteIndex) {
+  const families = new Map();
+  for(const entry of site.inventory?.items || []) {
+    if(!entry.family) continue;
+    if(!families.has(entry.family)) families.set(entry.family,[]);
+    families.get(entry.family).push(entry);
+  }
+  return [...families].map(([name,items])=>{
+    const ordered=items.slice().sort((a,b)=>Number(b.state==='기능 안내')-Number(a.state==='기능 안내'));
+    return '<details class="coverage-state family"><summary>'+escape(name)+' · 단계별 결과</summary>'+
+      ordered.map(e=>{
+        const journey=site.features.find(f=>f.id===e.id);
+        return '<div class="coverage-item"><b>'+escape(e.name)+'</b> '+badge(e.state)+inventoryEvidence(e)+
+          (journey?'<button class="link-btn" data-journey-id="'+escape(e.id)+'" data-journey-site="'+siteIndex+'">동작과 통신 열기</button>':'<p>'+escape(e.basis)+'</p>')+
+          '</div>';
+      }).join('')+'</details>';
+  }).join('');
+}
 function inventoryPanel(site) {
   const inv=site.inventory;
   if(!inv) return '';
   const ref=typeof inv.source==='string' && inv.source.startsWith('https://github.com/')?
     '<a href="'+escape(inv.source)+'" rel="noreferrer noopener" target="_blank">대조한 앱 버전</a>':'';
   const seen=inv.items.filter(e=>e.observed).map(e=>'<li>'+escape(e.name)+' · '+e.controls.map(c=>escape(c.name)).join(', ')+'</li>').join('');
-  const unclassified=inv.unmatched.map(c=>'<li>'+escape(c.name)+' <small>'+escape(c.role)+' · '+escape(c.on[0])+'</small>'+(c.description?'<p>'+escape(c.description)+'</p>':'')+'</li>').join('');
+  const unclassified=inv.unmatched.map(c=>'<li>'+escape(c.name)+' <small>'+escape(audienceName(c.audience||'public'))+' · '+escape(c.role)+' · '+c.on.map(escape).join(' / ')+'</small>'+(c.description?'<p>'+escape(c.description)+'</p>':'')+'</li>').join('');
   const groups=(inv.groups||[]).map(g=>'<li><b>'+escape(g.name)+'</b> '+badge(g.state)+' · '+g.indices.map(i=>escape(inv.unmatched[i]?.name)).join(', ')+'</li>').join('');
   return baselinePanel(inv)+'<details class="coverage-state"><summary>발견한 화면 요소 '+escape(inv.visible_controls)+'개 · 기능과 연결되지 않은 요소 '+inv.unmatched.length+'개</summary>'+
     '<p>'+ref+(inv.truncated?' · 일부 화면에서 표시 요소 수집 한도 도달':'')+'</p>'+
+    (inv.withheld?.length?'<details><summary>로그인 화면에서 이름을 숨긴 요소</summary><ul>'+inv.withheld.map(v=>'<li>'+escape(audienceName(v.audience))+' · '+escape(v.scene)+' · '+escape(v.phase)+' · '+Object.entries(v.roles).map(([k,n])=>escape(k)+' '+escape(n)).join(', ')+'</li>').join('')+'</ul></details>':'')+
     (seen?'<h4>대조 목록과 일치한 요소</h4><ul>'+seen+'</ul>':'')+
-    (groups?'<h4>AI가 묶은 추가 후보</h4><p>표시 이름을 바탕으로 한 AI 분류입니다. 배너 닫기처럼 다른 기능에서 사용한 요소도 포함됩니다. 독립적으로 확인한 기능은 위의 점검 범위에서 볼 수 있습니다.</p><ul>'+groups+'</ul>':'')+
+    (groups?'<h4>AI가 묶은 추가 후보</h4><p>'+(inv.group_origin?escape(inv.group_origin)+' ':'')+'표시 이름을 바탕으로 한 AI 분류입니다. 배너 닫기처럼 다른 기능에서 사용한 요소도 포함됩니다. 독립적으로 확인한 기능은 위의 점검 범위에서 볼 수 있습니다.</p><ul>'+groups+'</ul>':'')+
     (inv.group_error?'<p>'+escape(inv.group_error)+'</p>':'')+
     (unclassified?'<h4>기능과 연결되지 않은 요소와 관찰 위치</h4><ul>'+unclassified+'</ul>':'')+'</details>';
 }
 function journeyTraffic(f) {
-  const actions=[...new Set([...(f.actions||[]), ...f.rows.map(r=>r.action).filter(Boolean)])];
+  const actions=f.phases?.length?f.phases:[...new Set([...(f.actions||[]), ...f.rows.map(r=>r.action).filter(Boolean)])].map(action=>({action}));
+
   if(!actions.length) return f.rows.map(exchangeDetail).join('');
-  return actions.map(action=>{
-    const rows=f.rows.filter(r=>r.action===action);
+  return actions.map(phase=>{
+    const action=phase.action;
+    const rows=f.rows.filter(r=>phase.index===undefined?r.action===action:r.phase===phase.index);
+    const proof=(phase.proof||[]).map(check=>'<div class="coverage-item"><b>'+escape(check.method)+' '+escape(check.path)+'</b> · '+
+      (check.matches.length?'해당 단계의 성공 응답 '+check.matches.map(escape).join(', '):'해당 단계의 성공 응답 없음')+'</div>').join('');
+
     const sent=rows.filter(r=>r.state==='response'||r.state==='failed');
     return '<section class="action-evidence"><h4>'+escape(action)+'</h4><p>'+
       (sent.length?'전송 '+sent.length+'건':'신규 전송 0건')+' · 차단 '+rows.filter(r=>r.state==='blocked').length+'건</p>'+
-      rows.map(exchangeDetail).join('')+'</section>';
+      proof+rows.map(exchangeDetail).join('')+'</section>';
   }).join('');
 }
 
@@ -448,7 +477,7 @@ function featureOverview() {
       '<p>'+escape(site.origin)+' · '+modelInfo+runLink+'</p>'+
       (site.started?'<p>브라우저 실행 '+escape(dateLabel({generated:site.started}))+' ~ '+escape(dateLabel({generated:site.finished}))+'</p>':'')+
       (site.ledger_verified?'<p>실행 전후 비교 · 테스트 고객 잔액과 청구서 납부·가맹점 결제·거래 건수가 일치했습니다.</p>':'')+
-      (site.stop?'<p><strong>중단 사유</strong> '+escape(site.stop)+'</p>':'')+inventoryPanel(site)+groups+'</article>';
+      (site.stop?'<p><strong>중단 사유</strong> '+escape(site.stop)+'</p>':'')+familyPanel(site,sites.indexOf(site))+inventoryPanel(site)+groups+'</article>';
   });
   return intro('기능별 요청·응답','앱에서 실행한 기능을 열면 해당 동작 중 발생한 HTTP 요청과 응답을 볼 수 있습니다.')+
     '<div class="kpis">'+metric('대상 앱',sites.length,'개','이번 실행에 포함된 앱','features','asset','')+
