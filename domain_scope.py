@@ -49,7 +49,7 @@ def _ordered(rules):
     return tuple(sorted(rules, key=lambda r: (not r.excluded, r.wildcard, -len(r.base), r.base)))
 
 
-def _sections(entries):
+def _sections(entries, *, strict=False):
     sections = {"": set()}
     label = ""
     for raw in entries.splitlines():
@@ -68,11 +68,15 @@ def _sections(entries):
             entry = entry[1:].strip()
         wildcard = entry.startswith("*.")
         try:
+            if strict and any(char.isspace() or ord(char) < 32 for char in entry):
+                raise ValueError
             base = domain_name(entry[2:] if wildcard else entry)
         except ValueError:
             # Ignoring a broken exclusion could authorize its host through a wildcard.
             if excluded:
                 raise ValueError("프로그램 제외 규칙의 도메인 형식이 올바르지 않습니다.") from None
+            if strict:
+                raise ValueError("TARGET_DOMAINS에는 줄마다 호스트 또는 *.example.org 형태의 규칙을 등록하세요.") from None
             continue
         sections[label].add(ScopeRule(base, wildcard, excluded))
     return sections
@@ -134,9 +138,12 @@ class _Policy:
 
 
 def _select(host, entries):
-    sections = _sections(entries)
-    flat = sections.pop("")
-    matching = [label for label, rr in sections.items() if any(not r.excluded and r.matches(host) for r in rr)]
+    return _select_from_sections(host, _sections(entries))
+
+
+def _select_from_sections(host, sections):
+    flat = sections[""]
+    matching = [label for label, rr in sections.items() if label and any(not r.excluded and r.matches(host) for r in rr)]
     if len(matching) > 1:
         raise AmbiguousProgram("입력한 호스트가 여러 프로그램에 등록되어 있습니다. 허용 규칙을 구분하세요.")
     if matching:
@@ -152,6 +159,43 @@ def _select(host, entries):
     ancestors = {r for r in flat if r.wildcard and r.matches(namespace)}
     rules = _ordered(local | ancestors)
     return _Policy("", namespace, _ordered(local), rules, tuple(sorted(r.text for r in rules)))
+
+
+def _is_structured(sections):
+    return len(sections) > 1 or any(rule.excluded for rule in sections[""])
+
+
+def _plain_targets(sections):
+    if _is_structured(sections):
+        raise ValueError("프로그램 구역과 제외 규칙이 있는 TARGET_DOMAINS에는 collect 모드를 선택하세요.")
+    targets = sorted(rule.text for rule in sections[""])
+    if not targets:
+        raise ValueError("저장소의 TARGET_DOMAINS에 대상 호스트를 등록하세요.")
+    return targets
+
+
+def repository_targets(entries):
+    """Canonical target lines for the repository-wide jobs."""
+    return _plain_targets(_sections(entries, strict=True))
+
+
+def workflow_archive_hosts(entries, mode):
+    """An empty result selects the existing repository-wide workflow."""
+    if mode not in ("full", "bounded-probe", "collect"):
+        raise ValueError("실행 모드는 full, collect 또는 bounded-probe 중 하나를 선택하세요.")
+    sections = _sections(entries, strict=True)
+    if mode != "collect" or not _is_structured(sections):
+        targets = _plain_targets(sections)
+        if mode == "collect" and len(targets) == 1 and not targets[0].startswith("*."):
+            return targets
+        return []
+
+    candidates = sorted({rule.base for rules in sections.values() for rule in rules
+                         if not rule.wildcard and not rule.excluded})
+    hosts = [host for host in candidates if _select_from_sections(host, sections).decision(host)["state"] == "in_scope"]
+    if not hosts:
+        raise ValueError("프로그램 구역 또는 제외 규칙을 사용하려면 TARGET_DOMAINS에 수집할 정확한 호스트를 한 줄 이상 허용하세요.")
+    return hosts
 
 
 def scope_decision(host, entries):

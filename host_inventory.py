@@ -8,7 +8,8 @@ from pathlib import Path
 import sys
 
 from archive_observations import archive_timestamp, normalize_records, observation, query_signature, PROVIDERS
-from domain_scope import allowed_host, domain_name, scope_ct_filter, scope_inventory, scope_policy_fingerprint
+from domain_scope import (allowed_host, domain_name, repository_targets, scope_ct_filter, scope_inventory,
+                          scope_policy_fingerprint, workflow_archive_hosts)
 from recon_history import compare, snapshot
 
 SOURCES = ("gau", "waybackurls", "wayback-cdx", "crt-sh")
@@ -254,21 +255,39 @@ def enrich_report(report_path, output_path, files=(), previous=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("step", choices=("scope", "normalize", "report", "enrich"))
+    parser.add_argument("step", choices=("route", "targets", "scope", "normalize", "report", "enrich"))
     parser.add_argument("--file", type=Path)
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--snapshot", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--evidence", type=Path, action="append", default=[])
     args = parser.parse_args()
-    if args.step == "scope":
-        if os.environ["SCAN_MODE"] != "collect":
-            parser.exit(1, "단일 도메인 입력에는 collect 모드를 선택하세요.\n")
-        host = allowed_host(os.environ["TARGET_DOMAIN"], os.environ["TARGET_DOMAINS"])
+    if args.step in ("route", "scope"):
+        try:
+            hosts = workflow_archive_hosts(os.environ.get("TARGET_DOMAINS", ""), os.environ.get("SCAN_MODE"))
+            if len(hosts) * len(SOURCES) > 256:
+                raise ValueError(f"GitHub Actions의 실행당 256개 매트릭스 한도로 인해 정확한 호스트를 {256 // len(SOURCES)}개씩 나눠 등록하세요.")
+            if args.step == "route":
+                route = "archives" if hosts else "repository"
+                indices = json.dumps(list(range(len(hosts))), separators=(",", ":"))
+                output = f"route={route}\nhosts={indices}\n"
+            else:
+                index = os.environ.get("SCOPE_INDEX", "0")
+                if not index.isascii() or not index.isdecimal() or int(index) >= len(hosts):
+                    raise ValueError("단일 호스트 수집 대상 번호가 등록된 범위를 벗어났습니다.")
+                output = f"host={hosts[int(index)]}\n"
+        except ValueError as exc:
+            parser.exit(1, str(exc) + "\n")
         with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
-            stream.write("host=" + host + "\n")
+            stream.write(output)
     elif not args.file:
         parser.error("--file 파일을 지정하세요.")
+    elif args.step == "targets":
+        try:
+            targets = repository_targets(os.environ.get("TARGET_DOMAINS", ""))
+        except ValueError as exc:
+            parser.exit(1, str(exc) + "\n")
+        args.file.write_text("\n".join(targets) + "\n", encoding="utf-8")
     elif args.step == "normalize":
         shard = normalize_records(sys.stdin, domain_name(os.environ["SCAN_HOST"]))
         shard.update(source=os.environ["SOURCE"], state=os.environ.get("SOURCE_STATE","ok"),

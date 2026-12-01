@@ -1,4 +1,5 @@
-"""Exercise the production single-host shell with offline fixtures only."""
+"""Exercise Actions dispatch, routing and archive reporting with offline fixtures."""
+import json
 import os
 from pathlib import Path
 import shutil
@@ -16,6 +17,56 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WorkflowCollectTests(unittest.TestCase):
+    def test_dispatch_uses_one_scope_for_all_modes(self):
+        workflow = yaml.load((ROOT / ".github/workflows/passive_recon.yml").read_text(), Loader=yaml.BaseLoader)
+        inputs = workflow["on"]["workflow_dispatch"]["inputs"]
+        self.assertFalse(any("domain" in field.lower() for field in inputs))
+        self.assertEqual(inputs["mode"]["default"], "full")
+        self.assertEqual(set(inputs["mode"]["options"]), {"full", "collect", "bounded-probe"})
+        self.assertEqual(inputs["external_verification"]["type"], "boolean")
+        self.assertEqual(inputs["external_verification"]["default"], "false")
+
+        jobs = workflow["jobs"]
+        route = next(step for step in jobs["target-scope"]["steps"] if step.get("id") == "route")
+        self.assertEqual(route["env"]["TARGET_DOMAINS"], "${{ secrets.TARGET_DOMAINS }}")
+        self.assertEqual(route["env"]["SCAN_MODE"], "${{ inputs.mode }}")
+        for name in ("host-archives", "host-report"):
+            job = jobs[name]
+            self.assertIn("archives", job["if"])
+            self.assertIn("needs.target-scope.outputs.hosts", job["strategy"]["matrix"]["host"])
+            scope = next(step for step in job["steps"] if step.get("id") == "scope")
+            self.assertEqual(scope["env"]["SCOPE_INDEX"], "${{ matrix.host }}")
+            self.assertEqual(scope["env"]["TARGET_DOMAINS"], route["env"]["TARGET_DOMAINS"])
+        self.assertIn("repository", jobs["subdomain-discovery"]["if"])
+        upload = next(s["with"]["name"] for s in jobs["host-archives"]["steps"]
+                      if s.get("uses", "").startswith("actions/upload-artifact"))
+        pattern = next(s["with"]["pattern"] for s in jobs["host-report"]["steps"]
+                       if s.get("uses", "").startswith("actions/download-artifact"))
+        self.assertIn("${{ matrix.host }}", upload)
+        self.assertEqual(pattern, upload.replace("${{ matrix.source }}", "*"))
+
+        with TemporaryDirectory() as tmp:
+            output = Path(tmp, "output")
+            for mode, targets, expected in (
+                ("full", "docs.example", "repository"),
+                ("bounded-probe", "docs.example", "repository"),
+                ("collect", "docs.example", "archives"),
+                ("collect", "one.example\ntwo.example", "repository"),
+                ("collect", "# program: Docs\none.example\ntwo.example", "archives"),
+            ):
+                with self.subTest(mode=mode, targets=targets):
+                    output.write_text("")
+                    env = dict(os.environ, TARGET_DOMAINS=targets, SCAN_MODE=mode, GITHUB_OUTPUT=str(output))
+                    process = subprocess.run(["bash", "-e", "-c", route["run"]], cwd=ROOT, env=env,
+                                             capture_output=True, text=True, timeout=10)
+                    self.assertEqual(process.returncode, 0, process.stderr)
+                    outputs = dict(line.split("=", 1) for line in output.read_text().splitlines())
+                    self.assertEqual(outputs["route"], expected)
+                    self.assertNotIn(".example", output.read_text())
+                    if expected == "archives":
+                        expected_indices = [0, 1] if targets.startswith("# program") else [0]
+                        self.assertEqual(json.loads(outputs["hosts"]), expected_indices)
+
     def test_scope_source_failures_encrypt_compare_and_import(self):
         jobs = yaml.safe_load((ROOT / ".github/workflows/passive_recon.yml").read_text())["jobs"]
         steps = jobs["host-archives"]["steps"]
@@ -52,9 +103,11 @@ fi"""
                 script.chmod(0o700)
             gnupg = work / "gnupg"
             gnupg.mkdir(mode=0o700)
+            # Use genuine symmetric encryption without starting an agent or caching the fixture password.
+            (gnupg / "gpg.conf").write_text("no-symkey-cache\ns2k-count 16777216\n")
             step_output = work / "step-output"
             env = dict(os.environ, PATH=f"{binaries}:{os.environ['PATH']}", PYTHONPATH=str(ROOT), GNUPGHOME=str(gnupg),
-                       TARGET_DOMAIN="docs.example", TARGET_DOMAINS="docs.example", SCAN_MODE="collect",
+                       TARGET_DOMAINS="docs.example", SCAN_MODE="collect", SCOPE_INDEX="0",
                        REPORT_PASSWORD="fixture-only", GITHUB_OUTPUT=str(step_output), GITHUB_REPOSITORY="owner/repo",
                        GITHUB_RUN_ID="1", BASELINE_STATE="none")
             def execute(script):
@@ -109,9 +162,10 @@ fi"""
         jobs = yaml.safe_load((ROOT / ".github/workflows/passive_recon.yml").read_text())["jobs"]
         script = next(s["run"] for s in jobs["subdomain-discovery"]["steps"] if "TARGET_DOMAINS" in s.get("env", {}))
         with TemporaryDirectory() as tmp:
+            shutil.copyfile(ROOT / "host_inventory.py", Path(tmp, "host_inventory.py"))
             for policy in ("*.example.test\n  !private.example.test", "# PrOgRaM : one\napp.example.test"):
                 with self.subTest(policy=policy):
                     result = subprocess.run(["bash", "-e", "-c", script], cwd=tmp, env=dict(os.environ,
-                        TARGET_DOMAINS=policy), capture_output=True)
+                        TARGET_DOMAINS=policy, PYTHONPATH=str(ROOT)), capture_output=True)
                     self.assertNotEqual(result.returncode, 0)
                     self.assertFalse((Path(tmp) / "targets.txt").exists())

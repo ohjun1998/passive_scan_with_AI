@@ -6,27 +6,35 @@ v8의 20개 병렬 정찰 구조와 URL별 응답 검사를 사용하는 버전�
 
 [GitHub Actions 실행 화면 열기](https://github.com/ohjun1998/passive_scan_with_AI/actions/workflows/passive_recon.yml)
 
-**Run workflow**에서 브랜치 `main`을 선택합니다. 기본 `full`은 `target_domain`을 비워 두고 저장소의 `TARGET_DOMAINS` 전체를 대상으로 실행합니다. 등록된 호스트 하나의 공개 기록만 수집하려면 `mode`를 `collect`로 선택하고 `target_domain`에 호스트명을 입력합니다.
-
-Repository Settings → Secrets and variables → Actions에 값을 설정합니다.
+대상은 저장소의 **Settings → Secrets and variables → Actions → Repository secrets**에서 `TARGET_DOMAINS`에 한 줄씩 등록합니다. **Run workflow**를 열고 브랜치 `main`과 원하는 `mode`를 선택합니다. 세 모드 모두 같은 대상 설정을 사용합니다.
 
 | Secret | 값 |
 |---|---|
 | `TARGET_DOMAINS` | 줄 단위 대상 호스트. `example.com` 또는 `*.example.com` |
 | `ACTIONS_CRYPTO_PASSWORD` | 결과 압축 파일의 암호 |
 | `DISCORD_WEBHOOK_URL` | 완료 알림용. 사용하지 않으면 비워둠 |
+| `QA_VERIFICATION_TOKEN` | 선택 사항. 외부 검증에 사용할 저장소 운영자 소유의 GitHub 테스트 토큰 |
 
 | 모드 | 운영 서비스에 발생하는 직접 요청 | 결과 |
 |---|---|---|
 | `full` (기본값) | Katana 크롤링, JS 다운로드, 수집된 URL의 HTTP 검사 | 이전처럼 최대 20개 작업에서 병렬 검사. 각 HTTP 검사 작업은 최대 초당 10회, 동시 연결 5개, 타임아웃 5초, 재시도 1회 |
-| `collect` | 대상 웹 서버 직접 요청 0회 | 단일 호스트를 입력하면 GAU, waybackurls, Wayback CDX, crt.sh의 공개 기록을 수집합니다. 호스트 입력을 비우면 저장소 범위의 공개 정보를 수집합니다. |
+| `collect` | 대상 웹 서버 직접 요청 0회 | 공개 아카이브와 인증서 기록 등을 조회합니다. 등록한 범위에 따라 아래 표의 보고서를 생성합니다. |
 | `bounded-probe` | 수집된 호스트 중 최대 20개에 HTTPS `/` HEAD 요청 각 1회, 작업 전체 2초 간격, 5초 시간 제한, 재시도 및 리다이렉트 없음 | 첫 화면 응답 코드만 기록. HTTP 429 또는 5xx 응답 시 나머지 검사 중단 |
 
-`full`에서 **screenshots** 옵션은 기본적으로 꺼져 있습니다. 켜면 20개 작업에서 브라우저 캡처가 추가되어 페이지의 JavaScript와 하위 리소스 요청이 발생할 수 있습니다. 예약 실행은 설정되어 있지 않습니다. 같은 저장소의 중복 워크플로 실행은 concurrency로 제한됩니다. 허용 목록은 `TARGET_DOMAINS`입니다.
+`full`의 **외부 자격증명 검증**(`external_verification`)은 기본 **OFF**입니다. OFF에서는 러너에서 내려받은 JavaScript를 정적으로 분석하고, 탐지한 자격증명을 미검증으로 기록합니다. ON을 쓰려면 `QA_VERIFICATION_TOKEN`을 먼저 등록하세요. 탐지값이 등록된 테스트 토큰과 정확히 일치할 때만 그 토큰으로 GitHub API에 인증을 확인합니다. 그 밖의 탐지값은 러너 안에서만 처리합니다. OFF에서도 선택한 모드에 따른 공개 아카이브 조회, 크롤링과 HTTP 상태 확인은 진행됩니다.
+
+`full`에서 **screenshots** 옵션은 기본적으로 꺼져 있습니다. 켜면 20개 작업에서 브라우저 캡처가 추가되어 페이지의 JavaScript와 하위 리소스 요청이 발생할 수 있습니다. 예약 실행은 설정되어 있지 않습니다. 같은 저장소의 중복 워크플로 실행은 concurrency로 제한됩니다.
 
 운영 서비스에서 `full`을 사용할 때는 대상 소유자와 실행 시간·허용 트래픽을 합의하세요. HTTP 검사 단계의 최대 요청 속도는 **작업당 초당 10회, 작업 전체 이론상 초당 200회**이며 Katana(작업당 최대 초당 50회)와 JS 다운로드는 이 한도에 포함되지 않습니다. 여러 호스트가 같은 백엔드를 공유한다면 호스트별 분배만으로 백엔드 총량을 제어할 수 없습니다. GET 요청도 기능에 따라 데이터를 변경할 수 있으므로 수집된 경로를 자동 검사해도 안전하다고 보장할 수 없습니다. 429/503이나 오류율이 늘면 Actions 실행을 중단하세요.
 
-완료된 실행의 **Artifacts**에서 보고서를 받습니다. 단일 호스트 `collect`의 결과는 `passive-domain-report-secured`, 저장소 범위 실행의 결과는 `passive-recon-master-report-secured`입니다. 내려받은 ZIP을 풀고 내부 ZIP에 `ACTIONS_CRYPTO_PASSWORD`를 입력한 뒤 HTML을 엽니다. 보관 기간은 14일입니다.
+| 실행 모드와 대상 설정 | **Artifacts**에서 받을 보고서 |
+|---|---|
+| `full` 또는 `bounded-probe` | `passive-recon-master-report-secured` |
+| `collect`에 정확한 호스트 하나 등록 | `passive-domain-report-secured`. GAU, waybackurls, Wayback CDX, crt.sh 결과를 담습니다. |
+| `collect`에 여러 호스트 또는 와일드카드 등록 | `passive-recon-master-report-secured`. 등록된 범위의 공개 정보를 한 보고서에 모읍니다. |
+| `collect`에 프로그램 또는 제외 규칙 등록 | 수집이 허용된 정확한 호스트마다 보고서를 만듭니다. 하나면 `passive-domain-report-secured`, 둘 이상이면 `passive-domain-report-secured-0`, `passive-domain-report-secured-1` 순서로 받습니다. |
+
+내려받은 ZIP을 풀고 내부 ZIP에 `ACTIONS_CRYPTO_PASSWORD`를 입력한 뒤 HTML을 엽니다. 보고서 보관 기간은 14일입니다.
 
 ### 단일 호스트의 공개 기록
 
@@ -35,6 +43,8 @@ Wayback CDX는 보관 기록 최대 2,500개, crt.sh는 인증서 기록 최대 
 #### 프로그램 범위 설정
 
 `*.example.org`는 하위 호스트를 허용합니다. 루트가 프로그램 범위에 포함되면 `example.org`도 한 줄로 지정합니다. `!`는 제외를 뜻하며 허용 규칙보다 우선합니다. 여러 프로그램을 같은 저장소에서 관리할 때는 `# program: 이름`으로 구역을 나눌 수 있습니다. 소속이 다른 정확한 도메인도 같은 구역에 두면 한 자산표에서 볼 수 있습니다.
+
+프로그램이나 제외 규칙을 쓰는 목록은 `collect`로 실행합니다. 공개 기록을 조회할 호스트는 아래 예시의 `shop.example.org`처럼 정확한 이름으로도 등록합니다. `full`과 `bounded-probe`는 정확한 호스트와 와일드카드로 구성된 일반 목록을 사용합니다.
 
 ```text
 # program: Store

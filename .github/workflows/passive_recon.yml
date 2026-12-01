@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'full = 전체 URL 병렬 검사; collect = 공개 자료만; bounded-probe = 20개 HTTPS 루트 HEAD'
+        description: 'TARGET_DOMAINS 검사 모드 · full 전체 검사 / collect 공개 기록 수집 / bounded-probe 첫 페이지 확인'
         required: true
         default: full
         type: choice
@@ -12,10 +12,10 @@ on:
           - full
           - collect
           - bounded-probe
-      target_domain:
-        description: 'collect 전용 단일 호스트 (비워 두면 기존 TARGET_DOMAINS 사용)'
-        type: string
-        required: false
+      external_verification:
+        description: 'full에서 사전 등록한 GitHub 테스트 토큰의 외부 유효성 검증 (기본 OFF)'
+        type: boolean
+        default: false
       screenshots:
         description: '전체 검사 후 브라우저 캡처 실행 (페이지 스크립트와 추가 요청 발생)'
         type: boolean
@@ -34,20 +34,47 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  target-scope:
+    runs-on: ubuntu-latest
+    outputs:
+      route: ${{ steps.route.outputs.route }}
+      hosts: ${{ steps.route.outputs.hosts }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: route
+        name: 대상 목록 확인 및 실행 경로 선택
+        env:
+          SCAN_MODE: ${{ inputs.mode }}
+          TARGET_DOMAINS: ${{ secrets.TARGET_DOMAINS }}
+        run: python3 host_inventory.py route
+      - name: 실행 설정 기록
+        env:
+          MODE: ${{ inputs.mode }}
+          EXTERNAL: ${{ inputs.mode == 'full' && inputs.external_verification && 'ON' || 'OFF' }}
+          QA_TOKEN_CONFIGURED: ${{ inputs.mode == 'full' && inputs.external_verification && secrets.QA_VERIFICATION_TOKEN != '' }}
+        run: |
+          printf 'Mode: %s · External credential verification: %s\n' "$MODE" "$EXTERNAL" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "$EXTERNAL" == ON && "$QA_TOKEN_CONFIGURED" != true ]]; then
+            echo '외부 검증을 사용하려면 QA_VERIFICATION_TOKEN에 테스트용 GitHub 토큰을 등록하세요.' >&2
+            exit 1
+          fi
+
   host-archives:
-    if: inputs.target_domain != ''
+    needs: target-scope
+    if: needs.target-scope.outputs.route == 'archives'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
       matrix:
+        host: ${{ fromJSON(needs.target-scope.outputs.hosts) }}
         source: [gau, waybackurls, wayback-cdx, crt-sh]
       fail-fast: false
     steps:
       - uses: actions/checkout@v4
       - id: scope
-        name: 입력 호스트와 저장소 허용 범위 확인
+        name: 등록된 수집 대상 확인
         env:
-          TARGET_DOMAIN: ${{ inputs.target_domain }}
+          SCOPE_INDEX: ${{ matrix.host }}
           TARGET_DOMAINS: ${{ secrets.TARGET_DOMAINS }}
           SCAN_MODE: ${{ inputs.mode }}
         run: python3 host_inventory.py scope
@@ -65,15 +92,19 @@ jobs:
           gpg --batch --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 --output "$SOURCE.gpg" inventory.json 3<<< "$REPORT_PASSWORD"
       - uses: actions/upload-artifact@v4
         with:
-          name: host-archive-${{ matrix.source }}
+          name: host-archive-${{ matrix.host }}-${{ matrix.source }}
           path: ${{ matrix.source }}.gpg
           if-no-files-found: error
           overwrite: true
           retention-days: 1
 
   host-report:
-    needs: host-archives
-    if: ${{ always() && !cancelled() && inputs.target_domain != '' && inputs.mode == 'collect' }}
+    needs: [target-scope, host-archives]
+    if: ${{ always() && !cancelled() && needs.target-scope.result == 'success' && needs.target-scope.outputs.route == 'archives' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        host: ${{ fromJSON(needs.target-scope.outputs.hosts) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -81,7 +112,7 @@ jobs:
         with: { python-version: '3.12' }
       - id: scope
         env:
-          TARGET_DOMAIN: ${{ inputs.target_domain }}
+          SCOPE_INDEX: ${{ matrix.host }}
           TARGET_DOMAINS: ${{ secrets.TARGET_DOMAINS }}
           SCAN_MODE: ${{ inputs.mode }}
         run: python3 host_inventory.py scope
@@ -89,7 +120,7 @@ jobs:
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:
-          pattern: host-archive-*
+          pattern: host-archive-${{ matrix.host }}-*
           path: archive
           merge-multiple: true
       - name: 같은 범위의 이전 보고서 찾기
@@ -128,7 +159,7 @@ jobs:
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: passive-domain-report-secured
+          name: ${{ needs.target-scope.outputs.hosts == '[0]' && 'passive-domain-report-secured' || format('passive-domain-report-secured-{0}', matrix.host) }}
           path: passive_recon_report_secured.zip
           if-no-files-found: error
           overwrite: true
@@ -146,7 +177,8 @@ jobs:
   # [Job 1] Phase 1: 서브도메인 탐색 전담대 (Map)
   # ==========================================
   subdomain-discovery:
-    if: inputs.target_domain == ''
+    needs: target-scope
+    if: needs.target-scope.outputs.route == 'repository'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -157,12 +189,7 @@ jobs:
     - name: 타겟 도메인 리스트 생성
       env:
         TARGET_DOMAINS: ${{ secrets.TARGET_DOMAINS }}
-      run: |
-        if grep -Eiq '^[[:space:]]*(!|#[[:space:]]*program[[:space:]]*:)' <<< "$TARGET_DOMAINS"; then
-          echo "이름이 있는 프로그램이나 제외 규칙이 있으면 단일 호스트 collect로 실행하세요." >&2
-          exit 1
-        fi
-        printf '%s\n' "$TARGET_DOMAINS" > targets.txt
+      run: python3 host_inventory.py targets --file targets.txt
     - name: Go 환경 세팅
       uses: actions/setup-go@v5
       with: { go-version: 'stable' }
@@ -275,8 +302,14 @@ jobs:
         ./collect_urls.sh ${{ matrix.group }}
         if [ "$SCAN_MODE" = "full" ]; then
           ./scan_linkfinder.sh ${{ matrix.group }}
-          ./scan_trufflehog.sh ${{ matrix.group }}
         fi
+
+    - name: JavaScript 자격증명 검사
+      if: inputs.mode == 'full'
+      env:
+        EXTERNAL_VERIFICATION: ${{ inputs.external_verification }}
+        QA_VERIFICATION_TOKEN: ${{ inputs.external_verification && secrets.QA_VERIFICATION_TOKEN || '' }}
+      run: bash scan_trufflehog.sh ${{ matrix.group }}
 
     - name: 결과물 암호화
       run: |
@@ -305,7 +338,9 @@ jobs:
       with: { python-version: '3.10' }
 
     - name: 타겟 도메인 리스트 생성
-      run: echo "${{ secrets.TARGET_DOMAINS }}" > targets.txt
+      env:
+        TARGET_DOMAINS: ${{ secrets.TARGET_DOMAINS }}
+      run: python3 host_inventory.py targets --file targets.txt
 
     - name: 이전 리포트의 URL 이력 복원
       uses: dawidd6/action-download-artifact@v3
@@ -547,7 +582,7 @@ jobs:
   excel-reporter:
     runs-on: ubuntu-latest
     needs: [recon-node, httpx-live-probe, screenshot-strike]
-    if: ${{ always() && inputs.target_domain == '' && needs.recon-node.result == 'success' && (needs.httpx-live-probe.result == 'success' || needs.httpx-live-probe.result == 'skipped') }}
+    if: ${{ always() && !cancelled() && needs.recon-node.result == 'success' && (needs.httpx-live-probe.result == 'success' || needs.httpx-live-probe.result == 'skipped') }}
     steps:
     - name: 저장소 체크아웃
       uses: actions/checkout@v4
@@ -560,7 +595,9 @@ jobs:
       run: pip install openpyxl requests aiohttp duckduckgo-search
 
     - name: 타겟 도메인 리스트 생성
-      run: echo "${{ secrets.TARGET_DOMAINS }}" > targets.txt
+      env:
+        TARGET_DOMAINS: ${{ secrets.TARGET_DOMAINS }}
+      run: python3 host_inventory.py targets --file targets.txt
 
     - name: 1. 파편 데이터(Job 3) 다운로드
       uses: actions/download-artifact@v4
@@ -866,6 +903,26 @@ jobs:
 
     - name: HTML 통합 대시보드 생성
       run: python -u txt_to_excel.py
+
+    - name: 생성된 HTML의 HTTP 결과 확인
+      run: |
+        python - <<'PYREPORT' | tee -a "$GITHUB_STEP_SUMMARY"
+        from collections import Counter
+        from pathlib import Path
+        from urllib.parse import urlsplit
+        from report_dashboard import read_dashboard
+
+        [report] = Path("reports").glob("passive_recon_report_*.html")
+        current = read_dashboard(report)[0]
+        counts = Counter(row[2] for row in current["urls"] if row[2].isdigit())
+        print("HTML URL 수:", len(current["urls"]))
+        print("HTML HTTP 상태별 URL 수:", dict(sorted(counts.items())))
+        if len(current["scope"]) == 1:
+            roots = {row[2] for row in current["urls"] if row[1] == current["scope"][0]
+                     and urlsplit(row[0]).scheme == "https" and urlsplit(row[0]).path in ("", "/")
+                     and not urlsplit(row[0]).query and not urlsplit(row[0]).fragment}
+            print("HTML HTTPS 첫 페이지 상태:", ", ".join(sorted(roots)) or "기록 없음")
+        PYREPORT
 
     - name: 🗂️ 에러 로그 취합 및 최종 리포트 금고 봉인
       run: |
