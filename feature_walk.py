@@ -304,9 +304,10 @@ def evaluate_proof(result):
 
 
 class Gate:
-    def __init__(self, origin, limit, static_roots=(), *, get_form_path=None):
+    def __init__(self, origin, limit, static_roots=(), *, get_form_path=None, public_document_targets=()):
         self.origin, self.limit = origin, limit
         self.static_roots=tuple(static_roots)
+        self.public_document_targets=frozenset(public_document_targets)
         self.form_destination = origin + checked_path(get_form_path) if get_form_path else "'none'"
         self.sent = 0
         self.last = 0.0
@@ -325,6 +326,9 @@ class Gate:
              "path":path.partition("?")[0] if local else "(다른 출처)", "type":req.resource_type, "action":feature["action"]}
         row["start_ms"] = observed_ms
         row["phase"]=feature.get("phase",0)
+        # Preserve only predeclared public document targets, never arbitrary queries.
+        if local and req.method=="GET" and req.resource_type=="document" and path in self.public_document_targets:
+            row["request_target"]=path
         targets=feature.get("proof_targets", ())
         speculative=any("prefetch" in req.headers.get(h,"").lower() for h in ("purpose","sec-purpose")) or "next-router-prefetch" in req.headers
         if speculative:
@@ -448,12 +452,13 @@ def expected_screen(feature):
     return criteria
 
 
-async def exercise(c, provider, model, port, limit, progress, *, get_form_path=None):
+async def exercise(c, provider, model, port, limit, progress, *, get_form_path=None, public_document_targets=()):
     try:
         from playwright.async_api import async_playwright, Error as BrowserError
     except ImportError:
         raise RuntimeError("기능 실사용에는 requirements-web.txt 설치가 필요합니다.") from None
-    gate=Gate(c["origin"],limit,c.get("static_roots", ()),get_form_path=get_form_path)
+    gate=Gate(c["origin"],limit,c.get("static_roots", ()),get_form_path=get_form_path,
+              public_document_targets=public_document_targets)
     remaining=c["features"].copy()
     sessions=feature_roles.prepared_sessions(c["origin"]) if any(f.get("audience") for f in remaining) else {}
     results=[]
