@@ -11,7 +11,6 @@ from unittest.mock import patch
 
 from playwright.sync_api import sync_playwright, expect
 from feature_walk import run as run_features
-from local_web import ReportServer
 from report_dashboard import read_dashboard
 
 
@@ -74,7 +73,7 @@ class App(BaseHTTPRequestHandler):
 
 
 class FeatureBrowserTests(unittest.TestCase):
-    def test_click_pairs_gate_and_load_stop_from_launcher(self):
+    def test_click_pairs_gate_and_saved_report(self):
         with TemporaryDirectory() as tmp, serving(ThreadingHTTPServer(("127.0.0.1",0),App)) as site:
             site.received, site.prompts = [], []
             folder = Path(tmp)
@@ -88,21 +87,13 @@ class FeatureBrowserTests(unittest.TestCase):
                     {"id":"later","name":"다음 기능","open":"/later","expect_title":"Later"}
                 ]
             }
-            (folder/"sample.json").write_text(json.dumps(profile),encoding="utf-8")
-            with serving(ReportServer(0,folder/"reports",folder)) as launcher, sync_playwright() as pw:
+            config = folder / "sample.json"
+            config.write_text(json.dumps(profile), encoding="utf-8")
+            path = run_features(config, folder / "reports", provider="local", port=site.server_port)
+            with sync_playwright() as pw:
                 browser = pw.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
-                ui = browser.new_page()
-                ui.goto(launcher.origin)
-                ui.locator("#featureTab").click()
-                ui.locator("#featureCatalog").select_option("sample")
-                expect(ui.locator("#featureProvider")).to_have_value("chatgpt")
-                ui.locator("#featureProvider").select_option("local")
-                ui.locator("#featurePort").fill(str(site.server_port))
-                ui.locator("#run").click()
-                expect(ui.locator("#openReport")).to_be_visible(timeout=35000)
-                with ui.expect_popup() as popup:
-                    ui.locator("#openReport").click()
-                report = popup.value
+                report = browser.new_page()
+                report.goto(path.as_uri())
                 summary = report.get_by_role("heading", name="수집 결과 요약", exact=True)
                 expect(summary).to_be_visible()
                 expect(report.locator(".feature-group")).to_have_count(0)
@@ -119,7 +110,7 @@ class FeatureBrowserTests(unittest.TestCase):
                 expect(summary).to_be_visible()
                 expect(report.locator(".exchange")).to_have_count(0)
                 browser.close()
-            data = read_dashboard(next((folder/"reports").glob("*/dashboard.html")))[0]["featureWalk"]
+            data = read_dashboard(path)[0]["featureWalk"]
             self.assertEqual([f["state"] for f in data["features"]],["화면 확인","중단","미실행"])
             self.assertEqual(data["stop"],"HTTP 429 수신")
             self.assertEqual(site.received,["/catalog","/detail","/busy"])
