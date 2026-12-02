@@ -5,11 +5,43 @@ from tempfile import TemporaryDirectory
 import shutil
 import subprocess
 import unittest
+from unittest.mock import patch
 
 from feature_walk import apply_activity_labels, catalog
 
 
 class FeatureActivityTests(unittest.TestCase):
+    def test_unsafe_controls_cannot_be_registered_as_read_only_actions(self):
+        feature = {"id": "books", "name": "도서 목록", "open": "/books/", "expect_heading": "도서 목록"}
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "catalog.json"
+            for label in ("도서 삭제", "Create book", "Save changes", "검색"):
+                with self.subTest(label=label):
+                    step = {"role": "button", "name": label}
+                    path.write_text(json.dumps({"read_only": True, "origin": "http://localhost",
+                                                "features": [{**feature, "click": [step]}]}), encoding="utf-8")
+                    if label == "검색":
+                        self.assertEqual(catalog(path)["features"][0]["click"], [step])
+                    else:
+                        with self.assertRaises(ValueError):
+                            catalog(path)
+
+    def test_feature_selection_and_grouping_share_the_read_only_instruction(self):
+        from feature_inventory import GROUP_PROMPT, READ_ONLY_POLICY
+        from feature_walk import PROMPT
+        self.assertTrue(READ_ONLY_POLICY.strip())
+        for prompt in (PROMPT, GROUP_PROMPT):
+            self.assertIn(READ_ONLY_POLICY, prompt)
+
+    def test_model_can_choose_no_safe_feature(self):
+        from feature_walk import pick
+        options = [{"id": "list", "name": "목록"}]
+        for provider, inference in (("local", "feature_walk.model_json"), ("chatgpt", "chatgpt_qa.infer")):
+            with self.subTest(provider=provider), patch(inference, return_value={"next": ""}) as model:
+                self.assertEqual(pick(provider, None, 8731, options, 0), "")
+                schema = model.call_args.args[-2] if provider == "local" else model.call_args.args[-1]
+                self.assertIn("", schema["properties"]["next"]["enum"])
+
     def test_optional_step_indices_still_select_the_correct_activity(self):
         profile = {"features": [{
             "id": "reset", "name": "Reset filter", "open": "/", "activity": "Browse",

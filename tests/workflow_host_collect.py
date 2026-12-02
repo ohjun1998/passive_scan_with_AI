@@ -17,6 +17,35 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WorkflowCollectTests(unittest.TestCase):
+    def test_feature_capture_requires_opt_in_full_and_a_supported_target(self):
+        workflow = yaml.load((ROOT / ".github/workflows/passive_recon.yml").read_text(), Loader=yaml.BaseLoader)
+        option = workflow["on"]["workflow_dispatch"]["inputs"]["feature_packet_classification"]
+        self.assertEqual((option["type"], option["default"]), ("boolean", "false"))
+        steps = workflow["jobs"]["excel-reporter"]["steps"]
+        gate = next(step for step in steps if step.get("id") == "bookshop")
+        self.assertEqual(gate["if"], "inputs.mode == 'full' && inputs.feature_packet_classification")
+        for command in ("pip install playwright", "bookshop_walk.py", "verify_bookshop_html.py"):
+            step = next(step for step in steps if command in step.get("run", ""))
+            self.assertEqual(step["if"], "steps.bookshop.outputs.enabled == 'true'")
+        report = next(step for step in steps if "--feature-walk" in step.get("run", ""))
+        self.assertEqual(report["env"]["BOOKSHOP"], "${{ steps.bookshop.outputs.enabled }}")
+        for enabled in ("", "true"):
+            result = subprocess.run(["bash", "-e", "-c", 'python() { echo "$@"; }\n' + report["run"]],
+                                    env=dict(os.environ, BOOKSHOP=enabled, RUNNER_TEMP="/tmp"),
+                                    capture_output=True, text=True, check=True)
+            self.assertEqual("--feature-walk" in result.stdout.split(), enabled == "true")
+        with TemporaryDirectory() as directory:
+            work = Path(directory)
+            output = work / "step-output"
+            env = dict(os.environ, GITHUB_OUTPUT=str(output), GITHUB_STEP_SUMMARY=str(work / "summary"))
+            for target, enabled in (("jjokbit-bookshop-qa.dhwns5285.chatgpt.site", True),
+                                    ("*.dhwns5285.chatgpt.site", False)):
+                with self.subTest(target=target):
+                    output.write_text("")
+                    (work / "targets.txt").write_text(target + "\n")
+                    subprocess.run(["bash", "-e", "-c", gate["run"]], cwd=work, env=env, check=True)
+                    self.assertEqual(output.read_text().splitlines(), ["enabled=true"] if enabled else [])
+
     def test_dispatch_uses_one_scope_for_all_modes(self):
         workflow = yaml.load((ROOT / ".github/workflows/passive_recon.yml").read_text(), Loader=yaml.BaseLoader)
         inputs = workflow["on"]["workflow_dispatch"]["inputs"]
