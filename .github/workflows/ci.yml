@@ -6,6 +6,20 @@ on:
 permissions:
   contents: read
 jobs:
+  request-timing:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [katana, httpx]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: 'stable', cache: false }
+      - run: GO111MODULE=off go test -race ./telemetry
+      - run: python3 telemetry/install_http_tool.py ${{ matrix.tool }}
+      - run: python3 telemetry/check_http_tool.py ${{ matrix.tool }}
+
   test:
     runs-on: ubuntu-latest
     steps:

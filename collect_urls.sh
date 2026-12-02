@@ -51,6 +51,17 @@ for TARGET_FILE in results/*_all_targets.txt; do
   if [ "$SCAN_MODE" = "full" ]; then
     (
       echo "  [+] [Katana] 크롤링 중..."
+      export REQUEST_LOAD_TOOL=katana
+      export REQUEST_LOAD_SCOPE_FILE="$TARGET_FILE"
+      export REQUEST_LOAD_FILE="${KATANA_LOAD_FILE:-}"
+      run_katana() {
+        local status=0
+        katana "$@" || status=$?
+        if [[ "$status" != 0 && -n "$REQUEST_LOAD_FILE" ]]; then
+          touch "$REQUEST_LOAD_FILE.partial"
+        fi
+        return "$status"
+      }
       katana_args=(-list "$TARGET_FILE" -fs fqdn -d 2 -c 5 -rl 50 -jc -silent)
       urls="results/${SAFE_DOMAIN}_katana_${GROUP}.txt"
       if [[ "${FEATURE_PACKET_CLASSIFICATION:-false}" == true ]]; then
@@ -58,14 +69,14 @@ for TARGET_FILE in results/*_all_targets.txt; do
         rm -f "$inventory" "$inventory.partial"
         # Inspect the same crawl in memory; send only endpoint URLs to the usual pipeline.
         set -o pipefail
-        if ! katana "${katana_args[@]}" -jsonl -omit-raw |
+        if ! run_katana "${katana_args[@]}" -jsonl -omit-raw |
              python3 crawl_feature_inventory.py --scope "$TARGET_FILE" --output "$inventory" |
              uro > "$urls"; then
           touch "$inventory.partial"
           echo "  [-] 기능 관찰 자료가 불완전합니다. 확보한 결과만 보고서에 표시합니다." >&2
         fi
       else
-        katana "${katana_args[@]}" | uro > "$urls" 2>/dev/null || true
+        run_katana "${katana_args[@]}" | uro > "$urls" 2>/dev/null || true
       fi
     ) &
   fi
@@ -84,7 +95,9 @@ for TARGET_FILE in results/*_all_targets.txt; do
 
   echo "  [+] JS URL ${JS_TOTAL}개 기록 완료."
   if [ "$SCAN_MODE" = "full" ] && [ "$JS_TOTAL" -gt 0 ]; then
-    python3 js_assets.py "results/${SAFE_DOMAIN}_js_targets.txt" "results/${SAFE_DOMAIN}_js_files_${GROUP}" "results/${SAFE_DOMAIN}_js_mapping_${GROUP}.txt" || true
+    if ! python3 js_assets.py "results/${SAFE_DOMAIN}_js_targets.txt" "results/${SAFE_DOMAIN}_js_files_${GROUP}" "results/${SAFE_DOMAIN}_js_mapping_${GROUP}.txt"; then
+      if [[ -n "${REQUEST_LOAD_FILE:-}" ]]; then touch "$REQUEST_LOAD_FILE.partial"; fi
+    fi
   fi
 
 done

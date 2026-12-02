@@ -17,6 +17,7 @@ from openpyxl import Workbook
 from domain_scope import domain_name
 from local_review import CHANGES, REVIEWS
 from report_dashboard import read_dashboard, workbook_snapshot, write_dashboard
+from request_load import build_request_load
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -113,6 +114,7 @@ def scan(host, output_root, progress):
         progress("HTML 보고서 생성 중")
         current = workbook_snapshot(wb, generated=stamp.isoformat(timespec="seconds"), scope=[host])
     current["publicRecords"] = sources
+    current["requestLoad"] = build_request_load(None, [host], mode="collect")
     # Archive status describes the capture, never the current HTTP response of the host.
     if any(s[2] for s in sources):
         current["assets"] = [[host, "NotProbed", "", "", int(bool(sources[1][2]))]]

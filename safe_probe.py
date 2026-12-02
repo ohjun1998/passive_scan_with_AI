@@ -7,6 +7,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
+from request_timing import measure_request
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -36,8 +37,9 @@ def probe(input_file, output_file, opener=None, pause=time.sleep):
                 root, method="HEAD", headers={"User-Agent": "PassiveScan-v8.0.1-bounded-probe/1.0"}
             )
             try:
-                with opener.open(request, timeout=5) as response:
+                with measure_request("bounded-probe", request.host) as timing, opener.open(request, timeout=5) as response:
                     status = response.status
+                    timing.status = status
             except urllib.error.HTTPError as error:
                 # Redirects are returned here by NoRedirect, never followed.
                 status = error.code

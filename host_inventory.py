@@ -118,6 +118,7 @@ def write_report(recon, output):
     from openpyxl import Workbook
     from local_review import CHANGES, REVIEWS
     from report_dashboard import workbook_snapshot, write_dashboard
+    from request_load import build_request_load
     wb = Workbook()
     try:
         sheet = wb.active
@@ -135,6 +136,7 @@ def write_report(recon, output):
     finally:
         wb.close()
     run["archiveRecon"] = recon
+    run["requestLoad"] = build_request_load(None, [recon["host"]], mode="collect")
     write_dashboard(output, [run])
 
 

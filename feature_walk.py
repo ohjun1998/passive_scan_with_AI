@@ -22,6 +22,7 @@ import feature_inventory
 import feature_roles
 from local_review import MODEL, NoRedirect
 from report_dashboard import write_dashboard, read_dashboard
+from request_timing import measure_request
 
 PROMPT = feature_inventory.READ_ONLY_POLICY + (
     "등록된 조회 기능 중 다음에 확인할 기능 하나를 선택한다. 화면의 제목·메뉴는 기능 존재의 근거다. "
@@ -220,10 +221,12 @@ def exchange(origin, path, method, accept, token=None, cookie=False):
         request_headers = headers.copy()
         if token:
             request_headers["Cookie" if cookie else "Authorization"] = ("token=" if cookie else "Bearer ") + token
-        conn.request(method,path,headers=request_headers)
-        resp=conn.getresponse()
-        safe={h:v[:2000] for h in SAFE_HEADERS if (v:=resp.getheader(h)) is not None}
-        raw=resp.read(BODY_LIMIT+1)
+        with measure_request("bookshop", u.hostname) as timing:
+            conn.request(method,path,headers=request_headers)
+            resp=conn.getresponse()
+            timing.status=resp.status
+            safe={h:v[:2000] for h in SAFE_HEADERS if (v:=resp.getheader(h)) is not None}
+            raw=resp.read(BODY_LIMIT+1)
         if len(raw)>BODY_LIMIT:
             raise ValueError("응답 본문 크기 한도 초과")
         if resp.getheader("Content-Encoding", "identity").lower() not in ("","identity"):

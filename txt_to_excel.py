@@ -12,6 +12,7 @@ from datetime import datetime
 from filecmp import cmp as same_file_content
 from pathlib import Path
 from report_dashboard import generate_dashboard, is_http_status, read_feature_walk
+from request_load import build_request_load
 from urllib.parse import urlparse, parse_qsl
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -250,7 +251,8 @@ def read_crawl_features(results, targets):
 
 
 def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=Path("."), output_dir=Path("reports"),
-                                feature_walk_path=None, feature_discovery=False):
+                                feature_walk_path=None, feature_discovery=False, load_mode=None,
+                                load_screenshots=False, load_workers=None):
     print("[+] 초고속 SQLite DB 기반 차분 분석 엔진 가동 중...", flush=True)
 
     targets = []
@@ -861,8 +863,12 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
     ws_dash.column_dimensions['B'].width = 35
     output = output_dir / f"passive_recon_report_{now_str}.html"
     discovery = read_crawl_features(workspace / "results", targets) if feature_discovery else None
+    request_load = build_request_load(workspace / "results", targets, mode=load_mode,
+                                      screenshots=load_screenshots, bookshop=feature_walk_path is not None,
+                                      expected_workers=load_workers)
     generate_dashboard(wb, output, targets, js_url_converter.values(), workspace / "previous_report",
-                       response_counts=response_counts, feature_walk=feature_walk, feature_discovery=discovery)
+                       response_counts=response_counts, feature_walk=feature_walk, feature_discovery=discovery,
+                       request_load=request_load)
     if include_excel:
         wb.save(output.with_suffix(".xlsx"))
     wb.close()
@@ -877,6 +883,10 @@ if __name__ == '__main__':
     parser.add_argument("--excel", action="store_true", help="Excel 호환본도 함께 저장")
     parser.add_argument("--feature-walk", type=Path, help="이번 실행에서 수집한 기능별 브라우저 기록 JSON")
     parser.add_argument("--feature-discovery", action="store_true", help="이번 실행의 Katana HTML 기능 관찰을 표시")
+    parser.add_argument("--load-mode", choices=("full", "collect", "bounded-probe"), help="실행 모드별 요청 시간 기록 대조")
+    parser.add_argument("--load-workers", type=int, help="예상한 병렬 작업 수와 수신한 시간 기록 대조")
+    parser.add_argument("--load-screenshots", action="store_true", help="스크린샷 단계가 실행 대상이었음을 표시")
     args = parser.parse_args()
     build_advanced_excel_report(include_excel=args.excel, feature_walk_path=args.feature_walk,
-                                feature_discovery=args.feature_discovery)
+                                feature_discovery=args.feature_discovery, load_mode=args.load_mode,
+                                load_screenshots=args.load_screenshots, load_workers=args.load_workers)

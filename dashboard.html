@@ -82,6 +82,22 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .donut-label{position:relative;text-align:center}
 .donut-label b{display:block;font-size:27px;letter-spacing:-.8px}
 .donut-label span{font-size:11px;color:var(--muted)}
+.request-load{margin-bottom:16px;font-variant-numeric:tabular-nums}
+.request-load p,.request-load figcaption{color:var(--muted);font-size:12px;line-height:1.6;margin:6px 0}
+.request-load .panel-head{flex-wrap:wrap;margin-bottom:10px}
+.request-load h3{margin:0;font-size:16px}
+.request-load .load-stats{display:flex;flex-wrap:wrap;gap:12px 32px;margin:12px 0 6px}
+.load-stats dt{color:var(--muted);font-size:12px}.load-stats dd{margin:4px 0;font-weight:700;font-size:21px}
+.request-load figure{margin:12px 0 8px}
+.load-plot{width:100%;height:88px;display:block;color:var(--accent);border-bottom:1px solid var(--line);background:linear-gradient(0deg,var(--accent-bg),transparent)}
+.load-graph{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px;align-items:stretch}
+.load-y{font-size:10px;color:var(--muted);display:flex;flex-direction:column;justify-content:space-between;text-align:right}
+.load-axis{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:10px;margin-top:4px}
+.request-load summary{cursor:pointer;padding:9px 0;font-weight:650}
+.request-load details{border-top:1px solid var(--line)}
+.request-load .table-wrap{max-height:290px;margin-bottom:8px}.request-load th{position:sticky;top:0;background:var(--panel-solid)}
+.request-load .load-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--muted);font-size:12px}
+.request-load .load-controls select{padding:5px}
 .swatch{width:8px;height:8px;border-radius:3px}
 .review-stacks{display:grid;gap:11px;margin-top:4px}
 .bar-row{display:grid;grid-template-columns:74px minmax(0,1fr) 24px;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
@@ -406,6 +422,7 @@ function publicOverview() {
     '<div class="table-wrap"><table><thead><tr>'+t.headers.map(h=>'<th>'+escape(h)+'</th>').join('')+'</tr></thead><tbody>'+
     t.rows.slice(0,5).map(r=>'<tr>'+r.map(v=>'<td>'+escape(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></article>').join('');
   return intro('공개 기록 스캔 결과',run.scope.join(' · '))+
+    requestLoadPanel(run.requestLoad)+
     '<article class="panel table-panel"><div class="panel-head"><h3>출처별 수집 결과</h3></div><div class="table-wrap"><table><thead><tr><th>출처</th><th>조회 결과</th><th>기록 수</th><th>비고</th></tr></thead><tbody>'+rows+'</tbody></table></div></article>'+details;
 }
 const scopeLabels={in_scope:'범위 내',excluded:'제외',review:'판단 필요'};
@@ -456,6 +473,7 @@ function archiveOverview(r) {
     metric('고유 URL',paths.length,'개','쿼리 값을 제외한 주소','archivePaths','url','green')+
     metric('경로별 입력 조합',variants,'개','파라미터 없는 경로 포함','archivePaths','status','')+
     metric('업무별 근거',(business.groups||[]).length,'개','문서·관찰 기록으로 묶은 업무','archiveBusiness','js','green')+'</div>'+
+    requestLoadPanel(run.requestLoad)+
     '<div class="dashboard-grid"><article class="panel panel-pad"><div class="panel-head"><h3>출처별 수집 결과</h3>'+
     '<button class="link-btn" data-view="archiveSources">수집 근거 보기 ›</button></div>'+
     reconTable(['수집 도구','수집 상태','채택한 기록'],sources.map(s=>[s.name,sourceLabels[s.state]||'상태 미확인',s.acceptedCount??'미집계']))+
@@ -925,6 +943,97 @@ function featureOverview() {
     panels.join('')+discovery+siteSummary(sites)+coveragePanel(sites)+attributionPanel(run.attributionEvaluation)+modelSummary;
 
 }
+const loadClock=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',
+  day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+function loadTime(ms) {
+  return Number.isFinite(ms)?loadClock.format(ms):'시각 미기록';
+}
+const loadTools={httpx:'HTTP 상태 검사 (httpx)',katana:'Katana 크롤링','js-download':'JavaScript 다운로드',
+  bookshop:'쪽빛문고 브라우저','bounded-probe':'제한된 HTTP 검사',gowitness:'스크린샷'};
+const loadTool=tool=>loadTools[tool]||tool;
+const loadStageCounts=rows=>(rows||[]).map(r=>loadTool(r.tool)+' '+r.count+'건').join(' · ');
+
+function loadInterval(seconds) {
+  if(seconds%3600===0) return (seconds/3600)+'시간';
+  if(seconds%60===0) return (seconds/60)+'분';
+  return seconds+'초';
+}
+function groupLoadBins(bins,seconds) {
+  const groups=new Map();
+  for(const bin of bins){
+    const start=Math.floor(bin.startMs/(seconds*1000))*seconds*1000;
+    if(!groups.has(start)) groups.set(start,{startMs:start,peak:0,starts:0,http429:0,http5xx:0,errors:0,atPeak:[]});
+    const group=groups.get(start);
+    if(bin.peak>group.peak){group.peak=bin.peak;group.atPeak=bin.atPeak;}
+    for(const key of ['starts','http429','http5xx','errors']) group[key]+=bin[key];
+  }
+  return [...groups.values()];
+}
+function loadTimeSeries(series,seconds) {
+  const bins=groupLoadBins(series.bins,seconds);
+  if(!bins.length) return '';
+  const start=bins[0].startMs, end=bins[bins.length-1].startMs+seconds*1000, span=end-start;
+  const bars=bins.filter(b=>b.peak>0).map(b=>{
+    const x=1000*(b.startMs-start)/span,height=88*b.peak/Math.max(1,series.peak);
+    return '<rect x="'+x+'" y="'+(88-height)+'" width="'+(1000*seconds*1000/span)+'" height="'+height+'"><title>'+
+      escape(loadTime(b.startMs)+' KST · 최대 '+b.peak+'건')+'</title></rect>';
+  }).join('');
+  const rows=bins.map(b=>[loadTime(b.startMs),b.peak,b.starts,b.http429,b.http5xx,b.errors,loadStageCounts(b.atPeak)||'—']);
+  return '<figure><figcaption>'+loadInterval(seconds)+' 구간에서 동시에 진행 중이던 요청의 최댓값 (건)</figcaption>'+
+    '<div class="load-graph"><div class="load-y" aria-hidden="true"><span>'+escape(series.peak)+'</span><span>0</span></div>'+
+    '<svg class="load-plot" viewBox="0 0 1000 88" preserveAspectRatio="none" role="img" aria-label="시간대별 최대 동시 요청">'+
+    '<g fill="currentColor">'+bars+'</g></svg></div><div class="load-axis"><span>'+loadTime(start)+'</span><span>'+loadTime(end)+'</span></div></figure>'+
+    '<details><summary>시간대별 수치 · '+bins.length+'개 구간</summary><p>응답 코드와 오류는 해당 요청이 시작된 구간에 집계합니다.</p>'+
+    reconTable(['구간 시작 (KST)','최대 동시 (건)','시작 요청 (건)','HTTP 429','HTTP 5xx','전송·수신 오류','최대 시점의 단계'],rows)+'</details>';
+}
+function loadCoverage(load) {
+  const notes=[];
+  if(load.measuredTools?.length) notes.push('기록한 단계 · '+load.measuredTools.map(loadTool).join(', '));
+  if(load.unmeasuredTools?.length) notes.push('실측에서 빠진 단계 · '+load.unmeasuredTools.map(loadTool).join(', '));
+  if(load.missingShards) notes.push('시간 기록이 누락된 작업 '+load.missingShards+'개');
+  if(load.partialShards) notes.push('일부만 기록된 작업 '+load.partialShards+'개');
+  if(load.omittedEvents) notes.push('측정에서 빠진 요청 '+load.omittedEvents+'건');
+  if(load.invalidEvents) notes.push('집계할 수 없는 기록 '+load.invalidEvents+'건');
+  if(load.filteredEvents) notes.push('현재 대상 범위에서 제외된 기록 '+load.filteredEvents+'건');
+  if(load.truncated) notes.push('집계 한도까지 읽은 기록을 표시합니다.');
+  if(load.zeroDuration) notes.push('시작과 종료 시각이 같은 '+load.zeroDuration+'건은 시작 요청 수에 포함했습니다.');
+  return notes.length?'<p>'+notes.map(escape).join('<br>')+'</p>':'';
+}
+function loadSeriesPanel(series) {
+  const stats=[['실측 최대 동시 요청',series.peak],['시작 요청',series.requests],['HTTP 429',series.http429],
+    ['HTTP 5xx',series.http5xx],['전송·수신 오류',series.errors]];
+  const options=[...new Set([series.bucketSeconds,60,3600])].filter(s=>s>=series.bucketSeconds&&s%series.bucketSeconds===0);
+  const picker=options.length>1?'<label class="load-controls">집계 간격 <select class="select" data-load-interval>'+
+    options.map(s=>'<option value="'+s+'">'+loadInterval(s)+'</option>').join('')+'</select></label>':'';
+  const peakNote=series.peak>0?'<p>첫 최대 시각 <b>'+loadTime(series.peakAtMs)+' KST</b> · '+
+    escape(loadStageCounts(series.atPeak))+'</p>':'';
+  const breakdown=(label,entries,key,notice='')=>{
+    if(!entries?.length) return '';
+    const rows=entries.map(r=>[key==='tool'?loadTool(r.tool):r.host,r.peak,loadTime(r.peakAtMs),
+      r.requests,r.http429,r.http5xx,r.errors,r.timeouts??0]);
+    return '<details><summary>'+label+'</summary>'+reconTable([key==='tool'?'수집 단계':'대상 호스트','최대 동시 (건)',
+      '첫 최대 시각 (KST)','시작 요청 (건)','HTTP 429','HTTP 5xx','전송·수신 오류','오류 중 시간 초과'],rows)+notice+'</details>';
+  };
+  const hostsNotice=series.hostsOmitted?'<p>추가 호스트 '+escape(series.hostsOmitted)+'개는 표시 한도를 넘었습니다.</p>':'';
+  return '<section data-load-series><dl class="load-stats">'+stats.map(([label,n])=>
+    '<div><dt>'+label+'</dt><dd>'+escape(n)+'건</dd></div>').join('')+'</dl>'+peakNote+picker+
+    '<div data-load-timeline>'+loadTimeSeries(series,series.bucketSeconds)+'</div>'+
+    breakdown('호스트별 요청 집중도',series.hosts,'host',hostsNotice)+
+    breakdown('단계별 요청 집중도',series.tools,'tool')+'</section>';
+}
+function requestLoadPanel(load) {
+  const head='<article class="panel panel-pad request-load"><div class="panel-head"><h3>시간대별 동시 요청</h3></div>';
+  if(!load) return head+'<p>이 실행에는 요청 시작·종료 시각 기록이 없어 동시 요청 수를 확인할 수 없습니다.</p></article>';
+  if(load.state==='archive-only'||load.mode==='collect') return head+'<p>공개 기록 수집 모드 · 대상 서비스에 직접 보낸 요청 0건</p></article>';
+  const coverage=loadCoverage(load);
+  if(!load.requests){
+    const empty=load.state==='empty'?'기록한 단계에서 관찰된 요청은 0건입니다.':'집계할 시작·종료 기록이 없어 동시 요청 수를 확인할 수 없습니다.';
+    return head+'<p>'+empty+'</p>'+coverage+'</article>';
+  }
+  return head+'<p>대상 서비스로 향한 요청을 한국 시간(KST)으로 표시합니다. 같은 시간대의 429·5xx 응답과 서버 지표를 함께 보면 부하 여부를 판단할 수 있습니다.</p>'+
+    (load.partial?'<p><b>일부 구간 실측</b> · 기록된 구간에서 동시에 진행된 요청을 셉니다. 전체 동시 요청 수는 더 클 수 있습니다.</p>':'')+
+    loadSeriesPanel(load)+coverage+'</article>';
+}
 function overview() {
   if(run.archiveRecon) return archiveOverview(run.archiveRecon);
   if(Array.isArray(run.publicRecords))return publicOverview();
@@ -937,6 +1046,7 @@ function overview() {
     metric('수집 URL',run.urls.length,'건','신규 관측 '+fresh+'건','urls','url','green')+
     metric('HTTP 상태 변경',run.changes.length,'건','직전 관측값과 비교','changes','change','amber')+
     metric('AI 검토 묶음',run.groups.length,'개','로컬 검토함','ai','ai','red')+'</div>'+
+    requestLoadPanel(run.requestLoad)+
     '<div class="dashboard-grid"><article class="panel panel-pad"><div class="panel-head"><h3>HTTP 응답 분포</h3><button class="link-btn" data-view="http">자세히 ›</button></div>'+
     chart()+'</article><article class="panel panel-pad"><div class="panel-head"><h3>담당자 검토 현황</h3><button class="link-btn" data-view="ai">검토 목록 ›</button></div><div class="review-stacks">'+
     [...types].map(([k,n])=>'<div class="bar-row"><span>'+escape(labels[k]||k)+'</span><div class="bar-track"><span style="background:var(--blue);width:'+
@@ -1072,6 +1182,10 @@ function theme(value) {
 }
 document.addEventListener('change',e=>{
   if(e.target.id==='runSelect') chooseRun(Number(e.target.value));
+  if(e.target.hasAttribute('data-load-interval')){
+    const panel=e.target.closest('[data-load-series]');
+    panel.querySelector('[data-load-timeline]').innerHTML=loadTimeSeries(run.requestLoad,Number(e.target.value));
+  }
   if(e.target.id==='filter'){filter=e.target.value;page=1;drawRows();}
   if(e.target.id==='extra'){extraIndex=Number(e.target.value);go('extra');}
   if(e.target.hasAttribute('data-select')){

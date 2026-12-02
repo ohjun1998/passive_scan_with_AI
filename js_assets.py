@@ -8,6 +8,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from request_timing import measure_request
+
 MAX_BYTES = 2 * 1024 * 1024
 MAX_FILES = 1000
 
@@ -31,7 +33,9 @@ def download(url, hosts, directory, opener):
     if not allowed(url, hosts):
         return None
     try:
-        with opener.open(urllib.request.Request(url, headers={"User-Agent": "PassiveRecon/8.0.1", "Accept-Encoding": "identity"}), timeout=8) as response:
+        request = urllib.request.Request(url, headers={"User-Agent": "PassiveRecon/8.0.1", "Accept-Encoding": "identity"})
+        with measure_request("js-download", urlsplit(url).hostname) as timing, opener.open(request, timeout=8) as response:
+            timing.status = response.status
             kind = response.headers.get("Content-Type", "").lower()
             if "html" in kind:
                 return None

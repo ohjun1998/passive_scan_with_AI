@@ -184,7 +184,7 @@ def read_feature_walk(path, scope):
 
 
 def generate_dashboard(wb, output, scope, scripts, previous_dir, *, response_counts=None, feature_walk=None,
-                       feature_discovery=None):
+                       feature_discovery=None, request_load=None):
     images = output.parent / "screenshot_report" / "images"
     formats = {".png", ".jpg", ".jpeg", ".webp"}
     names = [p.name for p in images.iterdir() if p.is_file() and p.suffix.lower() in formats] if images.is_dir() else []
@@ -194,6 +194,8 @@ def generate_dashboard(wb, output, scope, scripts, previous_dir, *, response_cou
         current["responseStatusCounts"] = response_counts
     if feature_discovery is not None:
         current["featureDiscovery"] = feature_discovery
+    if request_load is not None:
+        current["requestLoad"] = request_load
     if feature_walk is not None:
         current["featureWalk"] = feature_walk
         if feature_walk.get("origin") == BOOKSHOP_ORIGIN:

@@ -265,7 +265,7 @@ jobs:
       if: inputs.mode == 'full'
       run: |
         go install github.com/BishopFox/jsluice/cmd/jsluice@latest
-        go install github.com/projectdiscovery/katana/cmd/katana@latest
+        python3 telemetry/install_http_tool.py katana
         sudo apt-get install jq -y
         curl -sSfL --retry 5 --retry-delay 5 "https://github.com/trufflesecurity/trufflehog/releases/download/v3.82.0/trufflehog_3.82.0_linux_amd64.tar.gz" -o trufflehog.tar.gz
         tar -xzf trufflehog.tar.gz trufflehog 2>/dev/null || tar -xzf trufflehog.tar.gz
@@ -304,8 +304,14 @@ jobs:
       env:
         SCAN_MODE: ${{ inputs.mode }}
         FEATURE_PACKET_CLASSIFICATION: ${{ inputs.mode == 'full' && inputs.feature_packet_classification }}
+        KATANA_LOAD_FILE: results/request_load_katana_${{ matrix.group }}.jsonl
+        REQUEST_LOAD_FILE: results/request_load_js-download_${{ matrix.group }}.jsonl
       run: |
         chmod +x *.sh
+        if [[ "$SCAN_MODE" == full ]]; then
+          mkdir -p results
+          touch "$KATANA_LOAD_FILE" "$REQUEST_LOAD_FILE"
+        fi
         ./collect_urls.sh ${{ matrix.group }}
         if [ "$SCAN_MODE" = "full" ]; then
           ./scan_linkfinder.sh ${{ matrix.group }}
@@ -411,8 +417,12 @@ jobs:
       with: { python-version: '3.12' }
     - name: 전체 URL 검사 도구 설치
       if: inputs.mode == 'full'
+      uses: actions/setup-go@v5
+      with: { go-version: 'stable', cache: false }
+    - name: HTTP 요청 시간 기록을 포함한 도구 설치
+      if: inputs.mode == 'full'
       run: |
-        go install github.com/projectdiscovery/httpx/cmd/httpx@latest
+        python3 telemetry/install_http_tool.py httpx
         pip install uro
         sudo apt-get install jq -y
         echo "$HOME/go/bin" >> $GITHUB_PATH
@@ -430,8 +440,13 @@ jobs:
 
     - name: 전체 URL 병렬 검사 (기존 작업당 초당 10회)
       if: inputs.mode == 'full'
+      env:
+        REQUEST_LOAD_TOOL: httpx
+        REQUEST_LOAD_FILE: strike_out/request_load_httpx_${{ matrix.group }}.jsonl
+        REQUEST_LOAD_SCOPE_FILE: chunks/chunk_${{ matrix.group }}.txt
       run: |
         mkdir -p strike_out
+        touch "$REQUEST_LOAD_FILE"
         if [ -s chunks/chunk_${{ matrix.group }}.txt ]; then
           httpx -l chunks/chunk_${{ matrix.group }}.txt -sc -td -server -random-agent -rl 10 -t 5 -timeout 5 -retries 1 -json -silent > strike_out/httpx_results_${{ matrix.group }}.json
           jq -r 'select(.status_code == 200) | .url' strike_out/httpx_results_${{ matrix.group }}.json | sort -u > strike_out/clean_live_${{ matrix.group }}.txt
@@ -440,8 +455,11 @@ jobs:
         fi
     - name: 제한형 HTTPS HEAD 검사
       if: inputs.mode == 'bounded-probe'
+      env:
+        REQUEST_LOAD_FILE: strike_out/request_load_bounded-probe_00.jsonl
       run: |
         mkdir -p strike_out
+        touch "$REQUEST_LOAD_FILE"
         python safe_probe.py --confirm-production-probe --input chunks/chunk_00.txt --output strike_out/httpx_results_00.json
         python -c 'import json; from pathlib import Path; p=Path("strike_out/httpx_results_00.json"); Path("strike_out/clean_live_00.txt").write_text("".join(row["url"]+"\n" for line in p.read_text().splitlines() if (row:=json.loads(line))["status_code"]==200))'
 
@@ -930,14 +948,27 @@ jobs:
       if: steps.bookshop.outputs.enabled == 'true'
       env:
         TARGET_DOMAINS: ${{ secrets.TARGET_DOMAINS }}
-      run: python -u bookshop_walk.py --output "$RUNNER_TEMP/bookshop-walk.json"
+        REQUEST_LOAD_FILE: results/request_load_bookshop_reporter.jsonl
+      run: |
+        touch "$REQUEST_LOAD_FILE"
+        python -u bookshop_walk.py --output "$RUNNER_TEMP/bookshop-walk.json"
 
     - name: HTML 통합 대시보드 생성
       env:
         BOOKSHOP: ${{ steps.bookshop.outputs.enabled }}
         FEATURE_PACKET_CLASSIFICATION: ${{ inputs.mode == 'full' && inputs.feature_packet_classification }}
+        LOAD_MODE: ${{ inputs.mode }}
+        SCREENSHOTS: ${{ inputs.mode == 'full' && inputs.screenshots }}
       run: |
-        options=()
+        options=(--load-mode "$LOAD_MODE")
+        if [[ "$LOAD_MODE" == full ]]; then
+          options+=(--load-workers 20)
+        elif [[ "$LOAD_MODE" == bounded-probe ]]; then
+          options+=(--load-workers 1)
+        fi
+        if [[ "$SCREENSHOTS" == true ]]; then
+          options+=(--load-screenshots)
+        fi
         if [[ "$FEATURE_PACKET_CLASSIFICATION" == true ]]; then
           options+=(--feature-discovery)
         fi
