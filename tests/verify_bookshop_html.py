@@ -96,7 +96,8 @@ def verify_report(path):
                 verify_phase(page, phase, captured_rows)
             if page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"):
                 raise AssertionError(f"{width}px 화면에서 보고서가 가로로 넘칩니다.")
-            if len(captures) > 1 and not (captures[1].get("featureWalk") or captures[1].get("featureWalks")):
+            if len(captures) > 1 and not any(captures[1].get(key) for key in
+                                             ("featureWalk", "featureWalks", "featureDiscovery")):
                 page.locator("#runSelect").select_option("1")
                 expect(page.get_by_role("heading", name="수집 결과 요약")).to_be_visible()
                 expect(nav).to_have_count(0)

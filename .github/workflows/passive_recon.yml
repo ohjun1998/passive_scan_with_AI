@@ -13,7 +13,7 @@ on:
           - collect
           - bounded-probe
       feature_packet_classification:
-        description: '기능별 패킷 분류 · full 모드에서 쪽빛문고 조회 동작의 요청·응답 기록'
+        description: '기능별 패킷 분류 · full 모드에서 수집한 화면의 기능과 HTTP 응답 대조'
         type: boolean
         default: false
       external_verification:
@@ -303,6 +303,7 @@ jobs:
     - name: URL 수집 및 선택한 모드에 따른 분석
       env:
         SCAN_MODE: ${{ inputs.mode }}
+        FEATURE_PACKET_CLASSIFICATION: ${{ inputs.mode == 'full' && inputs.feature_packet_classification }}
       run: |
         chmod +x *.sh
         ./collect_urls.sh ${{ matrix.group }}
@@ -914,7 +915,7 @@ jobs:
         if grep -Fxq 'jjokbit-bookshop-qa.dhwns5285.chatgpt.site' targets.txt; then
           echo 'enabled=true' >> "$GITHUB_OUTPUT"
         else
-          echo '기능별 패킷 분류를 건너뜁니다. 대상 목록에 쪽빛문고가 없습니다.' >> "$GITHUB_STEP_SUMMARY"
+          echo '수집한 화면을 기준으로 기능을 분류합니다. 쪽빛문고 전용 브라우저 기록은 생략합니다.' >> "$GITHUB_STEP_SUMMARY"
         fi
 
     - name: 쪽빛문고 조회용 브라우저 준비
@@ -934,8 +935,12 @@ jobs:
     - name: HTML 통합 대시보드 생성
       env:
         BOOKSHOP: ${{ steps.bookshop.outputs.enabled }}
+        FEATURE_PACKET_CLASSIFICATION: ${{ inputs.mode == 'full' && inputs.feature_packet_classification }}
       run: |
         options=()
+        if [[ "$FEATURE_PACKET_CLASSIFICATION" == true ]]; then
+          options+=(--feature-discovery)
+        fi
         if [[ "$BOOKSHOP" == true ]]; then
           options+=(--feature-walk "$RUNNER_TEMP/bookshop-walk.json")
         fi

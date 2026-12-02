@@ -51,7 +51,22 @@ for TARGET_FILE in results/*_all_targets.txt; do
   if [ "$SCAN_MODE" = "full" ]; then
     (
       echo "  [+] [Katana] 크롤링 중..."
-      katana -list "$TARGET_FILE" -fs fqdn -d 2 -c 5 -rl 50 -jc -silent | uro > "results/${SAFE_DOMAIN}_katana_${GROUP}.txt" 2>/dev/null || true
+      katana_args=(-list "$TARGET_FILE" -fs fqdn -d 2 -c 5 -rl 50 -jc -silent)
+      urls="results/${SAFE_DOMAIN}_katana_${GROUP}.txt"
+      if [[ "${FEATURE_PACKET_CLASSIFICATION:-false}" == true ]]; then
+        inventory="results/${SAFE_DOMAIN}_features_${GROUP}.json"
+        rm -f "$inventory" "$inventory.partial"
+        # Inspect the same crawl in memory; send only endpoint URLs to the usual pipeline.
+        set -o pipefail
+        if ! katana "${katana_args[@]}" -jsonl -omit-raw |
+             python3 crawl_feature_inventory.py --scope "$TARGET_FILE" --output "$inventory" |
+             uro > "$urls"; then
+          touch "$inventory.partial"
+          echo "  [-] 기능 관찰 자료가 불완전합니다. 확보한 결과만 보고서에 표시합니다." >&2
+        fi
+      else
+        katana "${katana_args[@]}" | uro > "$urls" 2>/dev/null || true
+      fi
     ) &
   fi
 

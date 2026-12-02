@@ -201,8 +201,56 @@ def run_duckduckgo_dorking(targets):
             time.sleep(3)
     return results
 
+def read_crawl_features(results, targets):
+    """Join only this run's scoped Katana shards, including partial and empty collections."""
+    pages = []
+    limits = Counter()
+    missing = partial = 0
+    for target in sorted(set(targets)):
+        prefix = get_safe_domain(target)
+        url_files = sorted(results.glob(prefix + "_katana_[0-9][0-9].txt"))
+        if not url_files:
+            missing += 1
+        for url_file in url_files:
+            group = url_file.stem.rsplit("_", 1)[1]
+            sidecar = results / f"{prefix}_features_{group}.json"
+            try:
+                shard = json.loads(sidecar.read_text(encoding="utf-8"))
+                if (not isinstance(shard, dict) or shard.get("version") != 1
+                        or not isinstance(shard.get("pages"), list)
+                        or not isinstance(shard.get("limitations"), dict)):
+                    raise ValueError("invalid feature inventory")
+            except (OSError, ValueError, RecursionError):
+                missing += 1
+                continue
+            if sidecar.with_suffix(".json.partial").exists():
+                partial += 1
+            for name, value in shard["limitations"].items():
+                if name in ("pagesTruncated", "featuresTruncated", "observationsTruncated", "bodiesTruncated"):
+                    limits[name] |= int(value is True)
+                elif name == "malformedRecords" and type(value) is int and value > 0:
+                    limits[name] += value
+            for page in shard["pages"]:
+                if (not isinstance(page, dict) or not isinstance(page.get("url"), str)
+                        or not isinstance(page.get("features"), list)
+                        or any(not isinstance(f, dict) for f in page["features"])):
+                    limits["malformedRecords"] += 1
+                    continue
+                try:
+                    host = urlparse(page["url"]).hostname
+                except ValueError:
+                    host = None
+                if not host or not (host == target or target.startswith("*.") and host.endswith(target[1:])):
+                    continue
+                if len(pages) >= 1000:
+                    limits["pagesTruncated"] = 1
+                    break
+                pages.append(page)
+    return {"pages": pages, "limitations": dict(limits), "missingInputs": missing, "partialInputs": partial}
+
+
 def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=Path("."), output_dir=Path("reports"),
-                                feature_walk_path=None):
+                                feature_walk_path=None, feature_discovery=False):
     print("[+] 초고속 SQLite DB 기반 차분 분석 엔진 가동 중...", flush=True)
 
     targets = []
@@ -812,8 +860,9 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
 
     ws_dash.column_dimensions['B'].width = 35
     output = output_dir / f"passive_recon_report_{now_str}.html"
+    discovery = read_crawl_features(workspace / "results", targets) if feature_discovery else None
     generate_dashboard(wb, output, targets, js_url_converter.values(), workspace / "previous_report",
-                       response_counts=response_counts, feature_walk=feature_walk)
+                       response_counts=response_counts, feature_walk=feature_walk, feature_discovery=discovery)
     if include_excel:
         wb.save(output.with_suffix(".xlsx"))
     wb.close()
@@ -827,5 +876,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("--excel", action="store_true", help="Excel 호환본도 함께 저장")
     parser.add_argument("--feature-walk", type=Path, help="이번 실행에서 수집한 기능별 브라우저 기록 JSON")
+    parser.add_argument("--feature-discovery", action="store_true", help="이번 실행의 Katana HTML 기능 관찰을 표시")
     args = parser.parse_args()
-    build_advanced_excel_report(include_excel=args.excel, feature_walk_path=args.feature_walk)
+    build_advanced_excel_report(include_excel=args.excel, feature_walk_path=args.feature_walk,
+                                feature_discovery=args.feature_discovery)
