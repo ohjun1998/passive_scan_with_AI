@@ -12,6 +12,10 @@ on:
           - full
           - collect
           - bounded-probe
+      feature_packet_classification:
+        description: '기능별 패킷 분류 · full 모드에서 쪽빛문고 조회 동작의 요청·응답 기록'
+        type: boolean
+        default: false
       external_verification:
         description: 'full 외부 전송 · 등록된 테스트 토큰 검증 및 설정된 Discord 알림 (기본 OFF)'
         type: boolean
@@ -50,10 +54,12 @@ jobs:
       - name: 실행 설정 기록
         env:
           MODE: ${{ inputs.mode }}
+          CLASSIFICATION: ${{ inputs.feature_packet_classification && (inputs.mode == 'full' && '선택' || '건너뜀 (full 전용)') || '미선택' }}
           EXTERNAL: ${{ inputs.mode == 'full' && inputs.external_verification && 'ON' || 'OFF' }}
           QA_TOKEN_CONFIGURED: ${{ inputs.mode == 'full' && inputs.external_verification && secrets.QA_VERIFICATION_TOKEN != '' }}
         run: |
           printf 'Mode: %s · External credential verification: %s\n' "$MODE" "$EXTERNAL" | tee -a "$GITHUB_STEP_SUMMARY"
+          printf '기능별 패킷 분류 · %s\n' "$CLASSIFICATION" >> "$GITHUB_STEP_SUMMARY"
           if [[ "$EXTERNAL" == ON && "$QA_TOKEN_CONFIGURED" != true ]]; then
             echo '외부 검증을 사용하려면 QA_VERIFICATION_TOKEN에 테스트용 GitHub 토큰을 등록하세요.' >&2
             exit 1
@@ -902,11 +908,13 @@ jobs:
     - run: cd previous_report && unzip -P "${{ secrets.ACTIONS_CRYPTO_PASSWORD }}" passive_recon_report_secured.zip || true
 
     - name: 쪽빛문고 기능 기록 대상 확인
-      if: inputs.mode == 'full'
+      if: inputs.mode == 'full' && inputs.feature_packet_classification
       id: bookshop
       run: |
         if grep -Fxq 'jjokbit-bookshop-qa.dhwns5285.chatgpt.site' targets.txt; then
           echo 'enabled=true' >> "$GITHUB_OUTPUT"
+        else
+          echo '기능별 패킷 분류를 건너뜁니다. 대상 목록에 쪽빛문고가 없습니다.' >> "$GITHUB_STEP_SUMMARY"
         fi
 
     - name: 쪽빛문고 조회용 브라우저 준비

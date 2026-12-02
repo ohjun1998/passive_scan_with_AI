@@ -62,8 +62,10 @@ def infer(prompt, facts, schema):
         return decision
 
 
-def choose(prompt, features, completed):
+def choose(prompt, features, completed, *, allow_abstain=False):
     ids = [feature["id"] for feature in features]
+    if allow_abstain:
+        ids.append("")
     schema = {"type":"object", "properties":{"next":{"type":"string","enum":ids}},
               "required":["next"], "additionalProperties":False}
     facts = {"remaining":[{k:f[k] for k in ("id","name","visible_labels") if k in f} for f in features], "completed_count":completed}
