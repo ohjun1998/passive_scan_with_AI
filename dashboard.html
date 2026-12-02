@@ -222,6 +222,11 @@ td,th{padding:11px 12px}
 .feature-stats dd{margin:0;font-size:22px;font-weight:730;font-variant-numeric:tabular-nums}
 .feature-stats small{font-size:12px;margin-left:4px;color:var(--muted);font-weight:500}
 .feature-site h4{font-size:15px;margin:19px 0 10px}
+.discovered-controls{list-style:none;margin:0;padding:0 14px}
+.discovered-controls li{padding:10px 0;overflow-wrap:anywhere}
+.discovered-controls li+li{border-top:1px solid var(--line)}
+.discovered-controls small,.discovered-controls code{display:block;margin-top:4px;color:var(--muted)}
+.discovered-controls code{white-space:normal}
 .activity-group{margin:8px 0;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--panel-solid);min-width:0}
 .activity-group summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px}
 .activity-group>summary,.activity-action>summary,.exchange>summary{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:10px;padding:14px;list-style:none;line-height:1.45;cursor:pointer}
@@ -313,7 +318,7 @@ const archiveMenus=[
   ['runs','실행 이력','clock'], ['settings','설정','settings']
 ];
 function reportMenus() {
-  return run.archiveRecon ? archiveMenus : menus.filter(([key])=>key!=='features'||featureRuns().length);
+  return run.archiveRecon ? archiveMenus : menus.filter(([key])=>key!=='features'||featureRuns().length||run.featureDiscovery);
 }
 const labels = {unreviewed:'미검토', investigating:'검토 중', false_positive:'오탐', reported:'보고 완료'};
 const $ = id => document.getElementById(id);
@@ -853,8 +858,40 @@ function classificationAuditPanel(audit) {
   return '<section class="classification-audit" data-audit-state="'+audit.state+'"><div><strong>기능·패킷 분류 대조 · '+verdict+
     '</strong>'+checked+'</div>'+(issues?'<ul>'+issues+'</ul>':'')+'</section>';
 }
+function collectedFeatureList(features) {
+  const roles={link:'링크',button:'버튼',form:'양식',control:'입력 요소'};
+  const states={candidate:'기능 후보',observed:'연결 주소의 응답 확인',state_change:'상태 변경 가능 · 실행 제외',unknown:'용도 미확인'};
+  return '<ul class="discovered-controls">'+features.map(feature=>{
+    const evidence=feature.state==='observed' && feature.observed;
+    const destination=evidence ? escape(evidence.method)+' '+escape(feature.target)+' → HTTP '+escape(evidence.status) : escape(feature.target);
+    return '<li><b>'+escape(feature.label||'이름 없는 요소')+'</b><small>'+escape(roles[feature.kind]||'화면 요소')+
+      ' · '+escape(states[feature.state]||states.unknown)+'</small>'+(destination?'<code>'+destination+'</code>':'')+'</li>';
+  }).join('')+'</ul>';
+}
+function featureDiscoveryPanel(discovery) {
+  const pages=discovery.pages, limits=discovery.limitations||{};
+  const counts={pagesTruncated:'페이지 수',featuresTruncated:'화면 요소 수',observationsTruncated:'응답 기록 수',bodiesTruncated:'HTML 본문 크기'};
+  const exceeded=Object.keys(counts).filter(key=>limits[key]).map(key=>counts[key]);
+  const total=pages.reduce((sum,page)=>sum+page.features.length,0);
+  const notices=[];
+  if(exceeded.length) notices.push(exceeded.join(', ')+' 분석 한도에 도달했습니다.');
+  if(limits.malformedRecords) notices.push('읽지 못한 수집 기록 '+escape(limits.malformedRecords)+'건');
+  if(discovery.partialInputs) notices.push('일부만 수집된 자료 '+escape(discovery.partialInputs)+'건');
+  if(discovery.missingInputs) notices.push('읽지 못했거나 누락된 수집 자료 '+escape(discovery.missingInputs)+'건');
+  return '<article class="panel panel-pad feature-site"><h3>크롤링에서 발견한 기능</h3>'+
+    '<p>Katana가 수집한 HTML '+pages.length.toLocaleString()+'개에서 화면 요소 '+total.toLocaleString()+'개를 찾았습니다. '+
+    '연결 주소에서 관찰된 HTTP 응답을 함께 표시합니다. 클릭이나 양식 제출은 수행하지 않습니다.</p>'+
+    (notices.length?'<p class="missing-proof">'+notices.join(' · ')+'</p>':'')+
+    (pages.length?pages.map((page,index)=>
+      '<details class="activity-group feature-group" data-collected-page="'+index+'"><summary><strong>'+escape(page.url)+
+      '</strong><span class="group-count">'+escape(page.method)+' · HTTP '+escape(page.status)+' · 화면 요소 '+page.features.length+'개</span></summary>'+
+      '<div class="collected-page-body"></div></details>').join(''):
+      '<p>분석할 HTML 응답이 없습니다. 이번 실행에서는 화면 기능을 확인할 수 없습니다.</p>')+'</article>';
+}
 function featureOverview() {
   const sites=featureRuns(), all=sites.flatMap(s=>s.features);
+  const discovery=run.featureDiscovery?featureDiscoveryPanel(run.featureDiscovery):'';
+  if(!sites.length) return intro('기능별 요청·응답','페이지를 펼쳐 발견한 기능과 연결된 응답을 확인하세요.')+discovery;
   const rows=all.flatMap(f=>f.rows);
   const summary=run.featureReport;
   const modelSummary=summary?'<article class="panel panel-pad feature-review"><h3>실행 결과 검토</h3><p>'+
@@ -885,7 +922,7 @@ function featureOverview() {
   return intro('기능별 요청·응답','업무와 동작을 펼쳐 핵심 요청과 함께 로드된 파일을 확인하세요.')+
     '<dl class="feature-stats">'+stat('관찰한 업무',observed,'개')+stat('수신한 응답',rows.filter(r=>r.state==='response').length,'건')+
     stat('핵심 요청',count('core'),'건')+stat('정적 리소스',count('static'),'건')+'</dl>'+
-    panels.join('')+siteSummary(sites)+coveragePanel(sites)+attributionPanel(run.attributionEvaluation)+modelSummary;
+    panels.join('')+discovery+siteSummary(sites)+coveragePanel(sites)+attributionPanel(run.attributionEvaluation)+modelSummary;
 
 }
 function overview() {
@@ -982,6 +1019,14 @@ function render() {
     body+='<article class="panel">'+toolbar()+'<div id="rows"></div>'+(view==='ai'?'<div class="handoff"><label>선택한 묶음의 인계 초안<textarea id="draft" readonly rows="4"></textarea></label></div>':'')+'</article>';
   }
   $('content').innerHTML=body;
+  for(const details of $('content').querySelectorAll('[data-collected-page]')) {
+    details.ontoggle=()=>{
+      if(!details.open) return;
+      const features=run.featureDiscovery.pages[Number(details.dataset.collectedPage)].features;
+      details.querySelector('.collected-page-body').innerHTML=features.length?collectedFeatureList(features):'<p class="activity-section">이 HTML에서 화면 요소를 찾지 못했습니다.</p>';
+      details.ontoggle=null;
+    };
+  }
   for (const link of $('content').querySelectorAll('[data-journey-id]')) {
     link.onclick=()=>{
       const key=link.dataset.journeySite+'-'+link.dataset.journeyId;

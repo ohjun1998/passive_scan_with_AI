@@ -183,7 +183,8 @@ def read_feature_walk(path, scope):
     return walk
 
 
-def generate_dashboard(wb, output, scope, scripts, previous_dir, *, response_counts=None, feature_walk=None):
+def generate_dashboard(wb, output, scope, scripts, previous_dir, *, response_counts=None, feature_walk=None,
+                       feature_discovery=None):
     images = output.parent / "screenshot_report" / "images"
     formats = {".png", ".jpg", ".jpeg", ".webp"}
     names = [p.name for p in images.iterdir() if p.is_file() and p.suffix.lower() in formats] if images.is_dir() else []
@@ -191,6 +192,8 @@ def generate_dashboard(wb, output, scope, scripts, previous_dir, *, response_cou
     current = workbook_snapshot(wb, generated=stamp, scope=scope, scripts=scripts, images=names)
     if response_counts is not None:
         current["responseStatusCounts"] = response_counts
+    if feature_discovery is not None:
+        current["featureDiscovery"] = feature_discovery
     if feature_walk is not None:
         current["featureWalk"] = feature_walk
         if feature_walk.get("origin") == BOOKSHOP_ORIGIN:

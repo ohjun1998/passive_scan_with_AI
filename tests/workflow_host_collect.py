@@ -17,10 +17,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WorkflowCollectTests(unittest.TestCase):
-    def test_feature_capture_requires_opt_in_full_and_a_supported_target(self):
+    def test_general_discovery_uses_full_opt_in_and_bookshop_capture_has_its_own_gate(self):
         workflow = yaml.load((ROOT / ".github/workflows/passive_recon.yml").read_text(), Loader=yaml.BaseLoader)
         option = workflow["on"]["workflow_dispatch"]["inputs"]["feature_packet_classification"]
         self.assertEqual((option["type"], option["default"]), ("boolean", "false"))
+        enabled_expr = "${{ inputs.mode == 'full' && inputs.feature_packet_classification }}"
+        collector = next(step for step in workflow["jobs"]["recon-node"]["steps"]
+                         if "./collect_urls.sh" in step.get("run", ""))
+        self.assertEqual(collector["env"]["FEATURE_PACKET_CLASSIFICATION"], enabled_expr)
         steps = workflow["jobs"]["excel-reporter"]["steps"]
         gate = next(step for step in steps if step.get("id") == "bookshop")
         self.assertEqual(gate["if"], "inputs.mode == 'full' && inputs.feature_packet_classification")
@@ -29,11 +33,14 @@ class WorkflowCollectTests(unittest.TestCase):
             self.assertEqual(step["if"], "steps.bookshop.outputs.enabled == 'true'")
         report = next(step for step in steps if "--feature-walk" in step.get("run", ""))
         self.assertEqual(report["env"]["BOOKSHOP"], "${{ steps.bookshop.outputs.enabled }}")
-        for enabled in ("", "true"):
+        self.assertEqual(report["env"]["FEATURE_PACKET_CLASSIFICATION"], enabled_expr)
+        for general, bookshop in (("false", ""), ("true", ""), ("true", "true")):
             result = subprocess.run(["bash", "-e", "-c", 'python() { echo "$@"; }\n' + report["run"]],
-                                    env=dict(os.environ, BOOKSHOP=enabled, RUNNER_TEMP="/tmp"),
+                                    env=dict(os.environ, BOOKSHOP=bookshop, FEATURE_PACKET_CLASSIFICATION=general,
+                                             RUNNER_TEMP="/tmp"),
                                     capture_output=True, text=True, check=True)
-            self.assertEqual("--feature-walk" in result.stdout.split(), enabled == "true")
+            self.assertEqual("--feature-walk" in result.stdout.split(), bookshop == "true")
+            self.assertEqual("--feature-discovery" in result.stdout.split(), general == "true")
         with TemporaryDirectory() as directory:
             work = Path(directory)
             output = work / "step-output"
