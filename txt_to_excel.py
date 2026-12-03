@@ -8,11 +8,15 @@ import shutil
 import asyncio
 import time
 from collections import Counter
+from itertools import groupby
 from datetime import datetime
 from filecmp import cmp as same_file_content
 from pathlib import Path
+from report_privacy import ShareRedactor
 from report_dashboard import generate_dashboard, is_http_status, read_feature_walk
+from report_observations import compare_url_statuses, coverage, load_baseline
 from request_load import build_request_load
+from review_evidence import KEYWORDS, RISK_SHEET, evidence_label
 from urllib.parse import urlparse, parse_qsl
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -30,11 +34,14 @@ def escape_formula(value):
     return value
 
 def probe_state(url, statuses, unsafe_words, static_extensions):
+    recorded = statuses.get(url, "NotProbed")
+    if is_http_status(recorded) or recorded in ("TransportError", "ProbeError"):
+        return recorded
     if any(word in url.lower() for word in unsafe_words):
         return "Skipped(위험)"
     if urlparse(url).path.lower().endswith(static_extensions):
         return "Static(생략)"
-    return statuses.get(url, "NotProbed")
+    return recorded
 
 def make_absolute(url, domain):
     if url.startswith('http://') or url.startswith('https://'): return url
@@ -251,8 +258,8 @@ def read_crawl_features(results, targets):
 
 
 def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=Path("."), output_dir=Path("reports"),
-                                feature_walk_path=None, feature_discovery=False, load_mode=None,
-                                load_screenshots=False, load_workers=None):
+                                feature_walk_path=None, feature_discovery=None, load_mode=None,
+                                load_screenshots=None, load_workers=None, external_verification=None):
     print("[+] 초고속 SQLite DB 기반 차분 분석 엔진 가동 중...", flush=True)
 
     targets = []
@@ -263,9 +270,19 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
 
     output_dir.mkdir(parents=True, exist_ok=True)
     db_path = output_dir / "recon_history.db"
-    prev_db_path = workspace / "previous_report" / "recon_history.db"
+    previous_dir = workspace / "previous_report"
+    baseline = load_baseline(previous_dir, targets, load_mode)
+    baseline_state, prior = baseline
+    compared = baseline_state == "compared"
+    baseline_label = {
+        "unavailable": "기준선 · 이전 보고서 없음",
+        "incompatible": "기준선 · 범위 또는 모드 불일치",
+        "unreadable": "기준선 · 이전 보고서 읽기 실패",
+        "restore_failed": "기준선 · 이전 보고서 복원 실패",
+    }.get(baseline_state, "기준선")
+    prev_db_path = previous_dir / "recon_history.db"
 
-    if os.path.exists(prev_db_path):
+    if prev_db_path.is_file() and prev_db_path.resolve() != db_path.resolve():
         shutil.copy(prev_db_path, db_path)
 
     conn = sqlite3.connect(db_path)
@@ -282,14 +299,14 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
 
     cursor.execute("SELECT target FROM target_stats")
     db_targets = [row[0] for row in cursor.fetchall()]
-    all_targets = list(set(targets + db_targets))
+    all_targets = sorted(set(targets or db_targets))
 
     target_map = {get_safe_domain(t): t for t in all_targets}
     matrix_data = {raw_target: {} for raw_target in all_targets}
 
     junk_extensions = ('.png', '.jpg', '.jpeg', '.gif', '.svg', '.css', '.woff', '.woff2', '.ico', '.eot', '.ttf', '.mp4')
     blacklist_words = ['logout', 'signout', 'delete', 'remove', 'revoke', 'destroy']
-    high_value_kw = ['jenkins', 'grafana', 'kibana', 'elastic', 'admin', 'dashboard']
+    high_value_kw = KEYWORDS
 
     js_url_converter = {}
     for mf in [*workspace.glob("results/*_js_mapping_*.txt"), *workspace.glob("results/*_js_mapping.txt")]:
@@ -336,7 +353,7 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
                     if js_file in js_url_converter: js_file = js_url_converter[js_file]
 
                     abs_url = make_absolute(raw_url, base_domain)
-                    parsed_netloc = urlparse(abs_url).netloc.split(':')[0]
+                    parsed_netloc = urlparse(abs_url).hostname or ""
 
                     if is_wildcard:
                         if not (parsed_netloc == base_domain or parsed_netloc.endswith('.' + base_domain)): continue
@@ -350,7 +367,8 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
         except: pass
 
     existing_urls_cache = set()
-    all_today_raw_urls = list(set(all_today_raw_urls))
+    all_today_raw_urls = sorted(set(all_today_raw_urls))
+    prior_status, excluded_urls = compare_url_statuses(prior, all_today_raw_urls) if compared else ({}, set())
 
     for idx in range(0, len(all_today_raw_urls), 500):
         chunk = all_today_raw_urls[idx:idx+500]
@@ -367,8 +385,14 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
         if abs_url not in matrix_data[raw_target]:
             # Keep every exact URL; signatures are for presentation only.
 
-            is_new = abs_url not in existing_urls_cache
-            matrix_data[raw_target][abs_url] = {"tools": set(), "files": set(), "is_new": is_new}
+            is_new = compared and abs_url not in prior_status and abs_url not in excluded_urls
+            if not compared:
+                marker = baseline_label
+            elif abs_url in excluded_urls:
+                marker = "비교 제외"
+            else:
+                marker = "🆕 NEW" if is_new else "-"
+            matrix_data[raw_target][abs_url] = {"tools": set(), "files": set(), "is_new": is_new, "marker": marker}
 
         matrix_data[raw_target][abs_url]["tools"].add(source_tool)
         if source_tool == 'LinkFinder':
@@ -385,8 +409,9 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
     status_codes = {}
     server_info = {}
     tech_info = {}
-    probe_files = [*workspace.glob("results/httpx_results_*.json"), *workspace.glob("strike_out/httpx_results_*.json")]
+    probe_files = sorted(workspace.glob("results/httpx_results_*.json")) + sorted(workspace.glob("strike_out/httpx_results_*.json"))
     response_counts = Counter() if probe_files else None
+    seen_urls = set(all_today_raw_urls)
     for res_file in probe_files:
         try:
             # An extracted results folder may also contain a copy of the original shard.
@@ -395,34 +420,66 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
             with open(res_file, 'r', encoding='utf-8-sig', errors='ignore') as f:
                 for line in f:
                     if not line.strip(): continue
-                    data = json.loads(line.strip())
-                    url = data.get('url')
-                    status_codes[url] = data.get('status_code') or 'ProbeError'
-                    if response_counts is not None and not mirrored and url and is_http_status(data.get("status_code")):
-                        response_counts[str(data["status_code"])] += 1
+                    try:
+                        data = json.loads(line)
+                    except ValueError:
+                        response_counts = None
+                        continue
+                    if not isinstance(data, dict):
+                        response_counts = None
+                        continue
+                    status = data.get("status_code")
+                    if isinstance(status, str) and re.fullmatch(r"[1-5][0-9]{2}", status):
+                        status = int(status)
+                    url = data.get("url")
+                    failed = data.get("failed") is True or bool(data.get("error"))
+                    if not isinstance(url, str) or not url:
+                        # Some failed httpx rows record only their exact input URL.
+                        url = data.get("input")
+                        if not failed or not isinstance(url, str) or url not in seen_urls:
+                            continue
+                    if is_http_status(status):
+                        status_codes[url] = status
+                        if response_counts is not None and not mirrored:
+                            response_counts[str(status)] += 1
+                    elif is_http_status(status_codes.get(url)):
+                        # A later incomplete record does not erase a recorded response.
+                        continue
+                    elif failed:
+                        error = str(data.get("error", ""))
+                        transport_error = re.search(
+                            r"timed?\s*out|timeout|dial (?:tcp|udp)|connection (?:reset|refused|aborted)|"
+                            r"tls handshake|network is unreachable|no such host|temporary failure in name resolution",
+                            error, flags=re.IGNORECASE)
+                        if transport_error or status_codes.get(url) != "TransportError":
+                            status_codes[url] = "TransportError" if transport_error else "ProbeError"
+                    else:
+                        status_codes.setdefault(url, "NotProbed")
 
                     server_info[url] = data.get('webserver', '-')
                     techs = data.get('tech')
-                    if isinstance(techs, list): tech_info[url] = ", ".join(techs)
+                    if isinstance(techs, list): tech_info[url] = ", ".join(tech for tech in techs if isinstance(tech, str)) or "-"
                     else: tech_info[url] = str(techs) if techs else '-'
         except (OSError, ValueError, TypeError, AttributeError):
             # A partial observation log cannot establish a complete response distribution.
             response_counts = None
 
-    previous_status = dict(cursor.execute("SELECT url, status FROM probe_history"))
-    status_changes = [(url, previous_status[url], str(status))
+    status_changes = [(url, prior_status[url], str(status))
                       for url, status in status_codes.items()
-                      if url in previous_status and previous_status[url] != str(status)]
+                      if url in prior_status and is_http_status(status)
+                      and re.fullmatch(r"[1-5]\d\d", str(prior_status[url])) and str(prior_status[url]) != str(status)
+                      and probe_state(url, status_codes, blacklist_words, junk_extensions) == status]
     reviews = {row[0]: row[1:] for row in cursor.execute("SELECT url, status, owner, note FROM endpoint_reviews")}
 
     dork_results = [] if offline else run_duckduckgo_dorking(targets)
 
     now_str = datetime.now().strftime("%Y%m%d_%H%M")
 
+    postman_privacy = ShareRedactor()
     postman_collection = {
         "info": {
             "name": f"🎯 Passive Recon API Collection ({now_str})",
-            "description": "과거 아카이브를 통해 추출한 도메인별 API 및 엔드포인트 명세서입니다.",
+            "description": "과거 아카이브에서 추출한 도메인별 API 및 엔드포인트 목록입니다. 인증 관련 쿼리 값은 이 내보내기 안에서만 유효한 REDACTED- 표식으로 대체됩니다.",
             "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
         },
         "item": []
@@ -458,9 +515,9 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
         "No", "타겟 도메인", "🌟 서브도메인 (누적/신규)", "📊 누적 / 🔥 신규 URL", 
         "Katana 탐지", "jsluice (누적 / 신규)", "TruffleHog 탐지",
         "웹 서버 탐지", "기술 스택 탐지",
-        "🔍 OSINT Dorks", "🚩 고가치 타겟",
+        "🔍 OSINT Dorks", "키워드 일치 URL",
         "🔑 인증(Auth)", "📦 객체(Object)", "📁 파일(File)", "💸 자금(Money)", "🛠️ 관리자(Admin)",
-        "🟢 200 (OK)", "🟠 403/401 (권한)", "🔴 500대 (에러)"
+        "🟢 2xx 성공", "🟠 403/401 (권한)", "🔴 500대 (에러)"
     ]
     ws_dash.append(dash_headers)
     for c in range(1, len(dash_headers) + 1): 
@@ -474,11 +531,10 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
     g_passive_tot = g_passive_new = 0
     g_katana_tot = 0
     g_jsluice_tot = g_jsluice_new = 0
-    g_truf = g_server_tot = g_tech_tot = g_dorks = g_high_value = g_200 = g_40x = g_50x = 0
+    g_truf = g_server_tot = g_tech_tot = g_dorks = g_high_value = g_2xx = g_40x = g_50x = 0
     g_auth = g_obj = g_file = g_money = g_admin = 0 # 전체 누적 변수
 
-    cursor.execute("SELECT subdomain FROM historical_subdomains")
-    previous_subdomains = {row[0] for row in cursor.fetchall()}
+    previous_subdomains = {row[0] for row in prior["assets"] if row} if compared else set()
     global_new_subdomains = set() 
     global_current_subdomains = set() 
 
@@ -508,8 +564,10 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
         row = cursor.fetchone()
         if row:
             db_passive_tot, db_jsluice_tot, db_katana_tot = row
-            new_passive_tot = db_passive_tot + domain_new_count
-            new_jsluice_tot = db_jsluice_tot + jsluice_new
+            # Cumulative DB counters use all-time first sightings, independent of the report baseline.
+            new_passive_tot = db_passive_tot + sum(url not in existing_urls_cache for url in url_map)
+            new_jsluice_tot = db_jsluice_tot + sum(url not in existing_urls_cache and "LinkFinder" in data["tools"]
+                                                  for url, data in url_map.items())
             new_katana_tot = db_katana_tot + domain_katana_count
         else:
             new_passive_tot = today_passive_count
@@ -519,13 +577,13 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
         cursor.execute("INSERT OR REPLACE INTO target_stats (target, passive_tot, jsluice_tot, katana_tot) VALUES (?, ?, ?, ?)", 
                        (raw_target, new_passive_tot, new_jsluice_tot, new_katana_tot))
 
-        count_200 = count_40x = count_50x = domain_high_value_count = domain_server_count = domain_tech_count = 0
+        count_2xx = count_40x = count_50x = domain_high_value_count = domain_server_count = domain_tech_count = 0
         count_auth = count_obj = count_file = count_money = count_admin = 0 # 도메인별 기능 카운트
 
         for url in url_map.keys():
             all_today_discovered_urls.append(url)
-            status = str(status_codes.get(url, 'NotProbed'))
-            if status.startswith('2'): count_200 += 1
+            status = str(probe_state(url, status_codes, blacklist_words, junk_extensions))
+            if status.startswith('2'): count_2xx += 1
             elif status in ['401', '403']: count_40x += 1
             elif status.startswith('5'): count_50x += 1
 
@@ -546,16 +604,16 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
             elif f_cat == "💸 자금/결제(Money)": count_money += 1
             elif f_cat == "🛠️ 관리자/내부(Admin)": count_admin += 1
 
-        current_subdomains = {urlparse(u).netloc for u in url_map.keys() if urlparse(u).netloc}
-        new_subdomains = current_subdomains - previous_subdomains
+        current_subdomains = {urlparse(u).hostname for u in url_map} - {None}
+        new_subdomains = current_subdomains - previous_subdomains if compared else set()
         global_current_subdomains.update(current_subdomains)
 
-        if today_passive_count > 0 and bool(previous_subdomains):
+        if compared:
             global_new_subdomains.update(new_subdomains)
 
         total_sub_count = len(current_subdomains)
-        new_sub_count = len(new_subdomains) if bool(previous_subdomains) else 0
-        sub_dash_mark = f"{total_sub_count} / {new_sub_count}" if today_passive_count > 0 else "0 / 0"
+        new_sub_count = len(new_subdomains)
+        sub_dash_mark = f"{total_sub_count} / {new_sub_count if compared else baseline_label}"
 
         g_passive_tot += new_passive_tot; g_passive_new += domain_new_count
         g_katana_tot += new_katana_tot
@@ -565,18 +623,18 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
         g_tech_tot += domain_tech_count
         g_dorks += domain_dork_count
         g_high_value += domain_high_value_count
-        g_200 += count_200; g_40x += count_40x; g_50x += count_50x
+        g_2xx += count_2xx; g_40x += count_40x; g_50x += count_50x
         
         g_auth += count_auth; g_obj += count_obj; g_file += count_file; g_money += count_money; g_admin += count_admin
 
         ws_dash.append([
             dash_idx - 1, escape_formula(raw_target), sub_dash_mark, 
-            f"{new_passive_tot} / {domain_new_count}", domain_katana_count,
-            f"{new_jsluice_tot} / {jsluice_new}", trufflehog_count, 
+            f"{new_passive_tot} / {domain_new_count if compared else baseline_label}", domain_katana_count,
+            f"{new_jsluice_tot} / {jsluice_new if compared else baseline_label}", trufflehog_count,
             domain_server_count, domain_tech_count,
             domain_dork_count, domain_high_value_count, 
             count_auth, count_obj, count_file, count_money, count_admin, # 추가된 카운트 반영
-            count_200, count_40x, count_50x
+            count_2xx, count_40x, count_50x
         ])
 
         for c in range(1, len(dash_headers) + 1):
@@ -615,26 +673,31 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
         for url, data in url_map.items():
             is_blacklist = any(b in url.lower() for b in blacklist_words)
             current_status = probe_state(url, status_codes, blacklist_words, junk_extensions)
-            is_new_subdomain = urlparse(url).netloc in global_new_subdomains
-            sub_mark = "🌟 신규" if is_new_subdomain else "-"
+            is_new_subdomain = urlparse(url).hostname in global_new_subdomains
+            sub_mark = ("🌟 신규" if is_new_subdomain else "-") if compared else baseline_label
             c_server, c_tech = server_info.get(url, '-'), tech_info.get(url, '-')
             tools_str, files_str = ", ".join(sorted(list(data["tools"]))), ", ".join(sorted(list(data["files"]))) if data["files"] else "-"
-            is_new_mark = "🆕 NEW" if data.get("is_new", False) else "-"
+            is_new_mark = data["marker"]
 
-            is_high_risk, reason = False, ""
+            reason = ""
+            parts = urlparse(url)
+            path = parts.path.lower()
             combined_context = f"{url} {c_server} {c_tech}".lower()
-            detected_kw = [kw for kw in high_value_kw if kw in combined_context]
+            if is_blacklist:
+                reason = "[Warning]"
+            elif any(keyword in combined_context for keyword in high_value_kw):
+                reason = "[High-Value]"
+            elif regex_infra_paths.search(path):
+                reason = "[Infra]"
+            elif regex_sensitive_exts.search(path):
+                reason = "[File]"
+            elif regex_sensitive_paths.search(path):
+                reason = "[Path]"
+            elif regex_credential_params.search(parts.query):
+                reason = "[Param]"
 
-            if is_blacklist: is_high_risk, reason = True, "⚠️ [Warning] 파괴적 엔드포인트 수동 검점 요망"
-            elif detected_kw: is_high_risk, reason = True, f"🚩 [High-Value] 주요 관리자/인프라 패널 식별 ({', '.join(detected_kw).title()})"
-            else:
-                path_lower = urlparse(url).path.lower()
-                if regex_infra_paths.search(path_lower): is_high_risk, reason = True, "🚨 [Infra] 인프라/버전관리 폴더 노출 의심"
-                elif regex_sensitive_exts.search(path_lower): is_high_risk, reason = True, "🚨 [File] 민감한 파일 확장자 노출 (백업/설정)"
-                elif regex_sensitive_paths.search(path_lower): is_high_risk, reason = True, "🚨 [Path] 관리자/디버그 콘솔 접근 의심"
-                elif regex_credential_params.search(urlparse(url).query): is_high_risk, reason = True, "🚨 [Param] 파라미터 내 평문 인증 토큰 포착"
-
-            if is_high_risk:
+            if reason:
+                reason = evidence_label(reason, url, c_server, c_tech)
                 high_risk_records.append({
                     "is_new_mark": is_new_mark, "sub_mark": sub_mark, "tools_str": tools_str,
                     "files_str": files_str, "current_status": current_status, "server": c_server,
@@ -649,13 +712,20 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
         subdomain_analysis_results = asyncio.run(analyze_all_subdomains(list(global_current_subdomains)))
 
     # =========================================================================
-    # 3. 🚨 High Risk (고위험군) 시트 생성
+    # 3. 규칙 일치 근거별 검토 후보 시트 생성
     # =========================================================================
+    def host_evidence(record):
+        return urlparse(record["url"]).hostname or "", record["reason"]
+
     high_risk_records.sort(key=lambda x: (not x["is_new"], x["priority"], x["raw_target"], x["url"]))
-    ws_high = wb.create_sheet(title="🚨 High Risk (고위험군)")
-    high_headers = ["No", "🚨 탐지 사유 / 위험도", "📡 응답 상태", "🎯 고위험 경로 (Endpoint)", "🏢 타겟 도메인", "🔥 신규여부", "🌟 신규 서브", "🌐 웹 서버", "🛠️ 기술 스택", "📂 소스 출처", "📜 발견된 JS 파일명"]
+    if include_excel:
+        high_risk_records.sort(key=host_evidence)
+    ws_high = wb.create_sheet(title=RISK_SHEET)
+    high_headers = ["No", "규칙 일치 근거", "📡 응답 상태", "대상 URL", "🏢 타겟 도메인", "🔥 신규여부", "🌟 신규 서브", "🌐 웹 서버", "🛠️ 기술 스택", "📂 소스 출처", "📜 발견된 JS 파일명"]
+    if include_excel:
+        high_headers.append("같은 호스트·근거의 URL 수")
     ws_high.append(high_headers)
-    for c in range(1, 12): 
+    for c in range(1, len(high_headers) + 1):
         ws_high.cell(1, c).font = font_header; ws_high.cell(1, c).fill = fill_header
         ws_high.cell(1, c).alignment = align_center; ws_high.cell(1, c).border = thin_border
 
@@ -676,25 +746,48 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
             else: cell.alignment = align_center
         high_risk_idx += 1
 
+    if include_excel:
+        ws_high.sheet_properties.outlinePr.summaryBelow = False
+        first_row = 2
+        for _, group in groupby(high_risk_records, key=host_evidence):
+            count = sum(1 for _ in group)
+            ws_high.cell(first_row, len(high_headers), count)
+            if count > 1:
+                ws_high.row_dimensions.group(first_row + 1, first_row + count - 1, hidden=True)
+                ws_high.row_dimensions[first_row].collapsed = True
+            first_row += count
+
     # =========================================================================
     # 4. 🌐 서브도메인 연혁(Wayback) 시트 생성
     # =========================================================================
     if global_current_subdomains:
         ws_subs = wb.create_sheet(title="🌐 서브도메인 연혁(Wayback)")
-        subs_headers = ["No", "📡 응답 상태", "🌐 서브도메인 (Subdomain)", "📅 최초 발견일 (Wayback)", "🔥 신규 여부"]
+        _, host_observations = coverage({"urls": [
+            (url, "", str(probe_state(url, status_codes, blacklist_words, junk_extensions)))
+            for url in all_today_raw_urls
+        ]})
+        subs_headers = ["No", "📡 호스트 루트 상태", "🌐 서브도메인 (Subdomain)", "📅 최초 발견일 (Wayback)",
+                        "🔥 신규 여부", "하위 URL 응답 수", "하위 URL 수", "루트 주소별 상태"]
         ws_subs.append(subs_headers)
-        for c in range(1, 6): 
+        for c in range(1, len(subs_headers) + 1):
             ws_subs.cell(1, c).font = font_header; ws_subs.cell(1, c).fill = fill_header
             ws_subs.cell(1, c).alignment = align_center; ws_subs.cell(1, c).border = thin_border
 
         sub_idx = 2
         sorted_subs = sorted(list(global_current_subdomains), key=lambda x: (x not in global_new_subdomains, x))
         for sub in sorted_subs:
-            is_new_mark = "🌟 신규" if sub in global_new_subdomains else "-"
+            is_new_mark = ("🌟 신규" if sub in global_new_subdomains else "-") if compared else baseline_label
             analysis = subdomain_analysis_results.get(sub, {"wayback": "기록 없음", "status": "NotProbed"})
             first_seen, status = analysis["wayback"], analysis["status"]
-            ws_subs.append([sub_idx - 1, status, escape_formula(sub), first_seen, is_new_mark])
-            for c in range(1, 6):
+            observation = host_observations[sub]
+            roots = observation["roots"]
+            root_details = "\n".join(f"{origin} {', '.join(states)}" for origin, states in sorted(roots.items()))
+            if roots:
+                states = {state for group in roots.values() for state in group}
+                status = next(iter(states)) if len(states) == 1 else "루트 주소별 상태 참조"
+            ws_subs.append([sub_idx - 1, status, escape_formula(sub), first_seen, is_new_mark,
+                            observation["childResponses"], observation["childTotal"], root_details])
+            for c in range(1, len(subs_headers) + 1):
                 cell = ws_subs.cell(sub_idx, c)
                 cell.font = font_data; cell.border = thin_border
                 if (sub_idx % 2) == 1: cell.fill = fill_zebra
@@ -703,6 +796,7 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
                     cell.fill = PatternFill(start_color=get_status_color(status), end_color=get_status_color(status), fill_type='solid')
                     cell.font = Font(name='Malgun Gothic', bold=True, color='FFFFFF'); cell.alignment = align_center
                 elif c == 3: cell.alignment = align_left
+                elif c == 8: cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
                 elif c == 4 and first_seen != "기록 없음": cell.font = Font(name='Malgun Gothic', bold=True, color='28A745'); cell.alignment = align_center
                 elif c == 5 and sub in global_new_subdomains: cell.font = Font(name='Malgun Gothic', bold=True, color='E83E8C'); cell.alignment = align_center
                 else: cell.alignment = align_center
@@ -764,16 +858,17 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
         for sub_idx, (url, data) in enumerate(sorted_urls, 1):
             if sub_idx > 1048500: break
             tools_str, files_str = ", ".join(sorted(list(data["tools"]))), ", ".join(sorted(list(data["files"]))) if data["files"] else "-"
-            is_new_mark = "🆕 NEW" if data.get("is_new", False) else "-"
+            is_new_mark = data["marker"]
             is_blacklist = any(b in url.lower() for b in blacklist_words)
 
             if not is_blacklist:
-                parsed_pm = urlparse(url)
-                postman_folder["item"].append({"name": parsed_pm.path if parsed_pm.path else "/", "request": {"method": "GET", "description": "Method inferred from a URL only. Confirm the actual request before sending.", "header": [], "url": {"raw": url, "protocol": parsed_pm.scheme, "host": parsed_pm.netloc.split('.'), "path": [p for p in parsed_pm.path.split('/') if p], "query": [{"key": k, "value": v} for k, v in parse_qsl(parsed_pm.query, keep_blank_values=True)]}}})
+                shared_url = postman_privacy.redact_text(url)
+                parsed_pm = urlparse(shared_url)
+                postman_folder["item"].append({"name": parsed_pm.path if parsed_pm.path else "/", "request": {"method": "GET", "description": "Method inferred from a URL only. Confirm the actual request before sending.", "header": [], "url": {"raw": shared_url, "protocol": parsed_pm.scheme, "host": parsed_pm.netloc.split('.'), "path": [p for p in parsed_pm.path.split('/') if p], "query": [{"key": k, "value": v} for k, v in parse_qsl(parsed_pm.query, keep_blank_values=True)]}}})
 
             current_status = probe_state(url, status_codes, blacklist_words, junk_extensions)
-            is_new_subdomain = (urlparse(url).netloc in new_subdomains) and bool(previous_subdomains)
-            sub_mark = "🌟 신규" if is_new_subdomain else "-"
+            is_new_subdomain = urlparse(url).hostname in new_subdomains
+            sub_mark = ("🌟 신규" if is_new_subdomain else "-") if compared else baseline_label
             c_server, c_tech = server_info.get(url, '-'), tech_info.get(url, '-')
             
             # --- 개별 URL 기능 추출 ---
@@ -804,18 +899,18 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
         g_sub_tot, g_sub_new = len(global_current_subdomains), len(global_new_subdomains)
         # === [수정] 대시보드 하단 총 합계도 컬럼 증가분 매핑 ===
         ws_dash.append([
-            "", "📊 총 합계 (Total)", f"{g_sub_tot} / {g_sub_new}", f"{g_passive_tot} / {g_passive_new}", 
-            g_katana_tot, f"{g_jsluice_tot} / {g_jsluice_new}", g_truf, 
+            "", "📊 총 합계 (Total)", f"{g_sub_tot} / {g_sub_new if compared else baseline_label}", f"{g_passive_tot} / {g_passive_new if compared else baseline_label}",
+            g_katana_tot, f"{g_jsluice_tot} / {g_jsluice_new if compared else baseline_label}", g_truf,
             g_server_tot, g_tech_tot, g_dorks, g_high_value, 
             g_auth, g_obj, g_file, g_money, g_admin,
-            g_200, g_40x, g_50x
+            g_2xx, g_40x, g_50x
         ])
         for c in range(1, len(dash_headers) + 1):
             cell = ws_dash.cell(dash_idx, c)
             cell.font = Font(name='Malgun Gothic', size=11, bold=True, color='FFFFFF'); cell.fill = PatternFill(start_color='1F4E78', end_color='1F4E78', fill_type='solid')
             cell.border = thin_border; cell.alignment = align_center if c != 2 else align_left
 
-    sheet_order = ["Summary Dashboard", "🔄 Status Changes", "🔐 Secrets (검토)", "📝 Review Queue", "🚨 High Risk (고위험군)", "🌐 서브도메인 연혁(Wayback)", "🔍 OSINT Dorking"]
+    sheet_order = ["Summary Dashboard", "🔄 Status Changes", "🔐 Secrets (검토)", "📝 Review Queue", RISK_SHEET, "🌐 서브도메인 연혁(Wayback)", "🔍 OSINT Dorking"]
     ordered_sheets = []
     for title in sheet_order:
         if title in wb.sheetnames:
@@ -829,7 +924,7 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
 
     if all_today_discovered_urls:
         cursor.executemany("INSERT OR IGNORE INTO master_urls (url) VALUES (?)", [(u,) for u in list(set(all_today_discovered_urls))])
-        today_subs = {urlparse(u).netloc.split(':')[0] for u in all_today_discovered_urls if urlparse(u).netloc}
+        today_subs = global_current_subdomains
         if today_subs: cursor.executemany("INSERT OR IGNORE INTO historical_subdomains (subdomain) VALUES (?)", [(s,) for s in today_subs])
         conn.commit()
     cursor.executemany("INSERT INTO probe_history(url,status,last_seen) VALUES(?,?,?) ON CONFLICT(url) DO UPDATE SET status=excluded.status,last_seen=excluded.last_seen",
@@ -839,23 +934,25 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
 
     if global_new_subdomains:
         with open(output_dir / "new_subdomains.txt", 'w', encoding='utf-8') as f:
-            for sub in sorted(list(global_new_subdomains)): f.write(sub + '\n')
+            for sub in sorted(global_new_subdomains): f.write(sub + '\n')
+    else:
+        (output_dir / "new_subdomains.txt").unlink(missing_ok=True)
 
     # =========================================================================
     # 열 너비(Width) 자동 맞춤 조정 (변경된 헤더명 기준 매핑)
     # =========================================================================
     for sheet in wb.worksheets:
-        header_row_val = 1 if sheet.title in ["Summary Dashboard", "🔄 Status Changes", "🔐 Secrets (검토)", "📝 Review Queue", "🚨 High Risk (고위험군)", "🌐 서브도메인 연혁(Wayback)", "🔍 OSINT Dorking"] else 2
+        header_row_val = 1 if sheet.title in ["Summary Dashboard", "🔄 Status Changes", "🔐 Secrets (검토)", "📝 Review Queue", RISK_SHEET, "🌐 서브도메인 연혁(Wayback)", "🔍 OSINT Dorking"] else 2
         for col_idx, col in enumerate(sheet.columns, 1):
             col_letter = get_column_letter(col_idx)
             header = str(sheet.cell(header_row_val, col_idx).value or "")
 
-            if header in ["🎯 타겟 절대 경로 (URL)", "🎯 고위험 경로 (Endpoint)", "🎯 타겟 URL", "🎯 발견된 인덱싱 URL", "⌨️ 사용된 Dork 쿼리"]: sheet.column_dimensions[col_letter].width = 80  
+            if header in ["🎯 타겟 절대 경로 (URL)", "대상 URL", "🎯 타겟 URL", "🎯 발견된 인덱싱 URL", "⌨️ 사용된 Dork 쿼리"]: sheet.column_dimensions[col_letter].width = 80
             elif header == "📜 발견된 JS 파일명": sheet.column_dimensions[col_letter].width = 50  
-            elif header in ["🚨 탐지 사유 / 위험도", "🌐 서브도메인 (Subdomain)"]: sheet.column_dimensions[col_letter].width = 55
+            elif header in ["규칙 일치 근거", "🌐 서브도메인 (Subdomain)", "루트 주소별 상태"]: sheet.column_dimensions[col_letter].width = 55
             elif header in ["📊 누적 / 🔥 신규 URL", "jsluice (누적 / 신규)", "🌟 서브도메인 (누적/신규)", "📅 최초 발견일 (Wayback)", "🏢 타겟 도메인", "⚙️ 기능(Function)"]: sheet.column_dimensions[col_letter].width = 28
             elif header in ["🛠️ 기술 스택", "🌐 웹 서버", "기술 스택 탐지", "웹 서버 탐지", "📂 소스 출처"]: sheet.column_dimensions[col_letter].width = 25
-            elif header in ["📡 응답 상태", "🔥 신규여부", "🌟 신규 서브", "🔮 잠재적 위험 확률 (%)", "🔍 OSINT Dorks", "🚩 고가치 타겟", "Katana 탐지", "🚨 위험도"]: sheet.column_dimensions[col_letter].width = 18
+            elif header in ["📡 응답 상태", "🔥 신규여부", "🌟 신규 서브", "🔮 잠재적 위험 확률 (%)", "🔍 OSINT Dorks", "키워드 일치 URL", "Katana 탐지", "🚨 위험도"]: sheet.column_dimensions[col_letter].width = 18
             # === [수정] 5개의 기능 분류 컬럼 너비 설정 ===
             elif header in ["🔑 인증(Auth)", "📦 객체(Object)", "📁 파일(File)", "💸 자금(Money)", "🛠️ 관리자(Admin)"]: sheet.column_dimensions[col_letter].width = 15
             else: sheet.column_dimensions[col_letter].width = 18
@@ -866,9 +963,15 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
     request_load = build_request_load(workspace / "results", targets, mode=load_mode,
                                       screenshots=load_screenshots, bookshop=feature_walk_path is not None,
                                       expected_workers=load_workers)
-    generate_dashboard(wb, output, targets, js_url_converter.values(), workspace / "previous_report",
+    execution_options = {
+        "mode": load_mode,
+        "screenshots": load_screenshots,
+        "featurePacketClassification": feature_discovery,
+        "externalVerification": external_verification,
+    }
+    generate_dashboard(wb, output, targets, js_url_converter.values(), previous_dir, baseline=baseline,
                        response_counts=response_counts, feature_walk=feature_walk, feature_discovery=discovery,
-                       request_load=request_load)
+                       request_load=request_load, execution_options=execution_options)
     if include_excel:
         wb.save(output.with_suffix(".xlsx"))
     wb.close()
@@ -882,11 +985,14 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("--excel", action="store_true", help="Excel 호환본도 함께 저장")
     parser.add_argument("--feature-walk", type=Path, help="이번 실행에서 수집한 기능별 브라우저 기록 JSON")
-    parser.add_argument("--feature-discovery", action="store_true", help="이번 실행의 Katana HTML 기능 관찰을 표시")
+    parser.add_argument("--feature-discovery", action=argparse.BooleanOptionalAction, help="이번 실행의 Katana HTML 기능 관찰을 표시")
     parser.add_argument("--load-mode", choices=("full", "collect", "bounded-probe"), help="실행 모드별 요청 시간 기록 대조")
     parser.add_argument("--load-workers", type=int, help="예상한 병렬 작업 수와 수신한 시간 기록 대조")
-    parser.add_argument("--load-screenshots", action="store_true", help="스크린샷 단계가 실행 대상이었음을 표시")
+    parser.add_argument("--load-screenshots", action=argparse.BooleanOptionalAction, help="스크린샷 단계 선택 여부를 기록")
+    parser.add_argument("--report-external-verification", action=argparse.BooleanOptionalAction,
+                        help="보고서에 외부 검증 옵션 선택 여부를 기록")
     args = parser.parse_args()
     build_advanced_excel_report(include_excel=args.excel, feature_walk_path=args.feature_walk,
                                 feature_discovery=args.feature_discovery, load_mode=args.load_mode,
-                                load_screenshots=args.load_screenshots, load_workers=args.load_workers)
+                                load_screenshots=args.load_screenshots, load_workers=args.load_workers,
+                                external_verification=args.report_external_verification)

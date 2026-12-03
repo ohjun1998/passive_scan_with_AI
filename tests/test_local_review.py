@@ -1,4 +1,5 @@
 import json
+import re
 import sqlite3
 import tempfile
 import unittest
@@ -64,6 +65,21 @@ class ReviewInboxTests(unittest.TestCase):
             facts = json.loads(json.loads(request.data)["messages"][-1]["content"])
             self.assertEqual(set(facts), {"before", "after", "review"})
             self.assertEqual(lr.annotate(self.groups, db, 8731), (suggestions, 0))
+
+    def test_workbook_review_masks_shared_urls_and_explains_missing_observations(self):
+        url = "https://demo.test/saved?page=2&token=example_private_fixture"
+        item = lr.Item(url, "", "NotProbed", "investigating", "", f"<메모> {url}",
+                       [f"기록 {url}"], "문서", False)
+        groups = lr.group_items([item])
+        secrets = {(url, "검토", "미확인"): [(2, url)]}
+        html = lr.render(self.path, groups, secrets, {}, 0)
+        self.assertNotIn("example_private_fixture", html)
+        alias, = set(re.findall(r"REDACTED-[a-f0-9]{32}", html))
+        self.assertEqual(html.count("page=2&amp;token=" + alias), 5)
+        self.assertIn("&lt;메모&gt;", html)
+        self.assertIn("이전 상태 기록 없음 · 현재 NotProbed", html)
+        self.assertIn("이 URL의 응답 결과가 보고서에 없", html)
+        self.assertNotIn(alias, lr.render(self.path, groups, secrets, {}, 0))
 
     def test_model_error_keeps_offline_evidence(self):
         with closing(sqlite3.connect(":memory:")) as db, patch.object(lr, "model_checks", side_effect=OSError):

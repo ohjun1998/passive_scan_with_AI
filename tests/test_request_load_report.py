@@ -30,17 +30,24 @@ class LoadReportTests(unittest.TestCase):
         jobs = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"]
         step = next(s for s in jobs["excel-reporter"]["steps"] if "txt_to_excel.py" in s.get("run", ""))
         self.assertEqual(step["env"]["LOAD_MODE"], "${{ inputs.mode }}")
+        self.assertEqual(step["env"]["REPORT_EXTERNAL_VERIFICATION"],
+                         "${{ inputs.mode == 'full' && inputs.external_verification }}")
         worker_count = len(jobs["recon-node"]["strategy"]["matrix"]["group"])
         for mode, expected, screenshots in (("full", worker_count, True), ("bounded-probe", 1, False),
                                              ("collect", None, False)):
             with self.subTest(mode=mode):
                 env = dict(os.environ, LOAD_MODE=mode, SCREENSHOTS=str(screenshots).lower(),
-                           FEATURE_PACKET_CLASSIFICATION="false", BOOKSHOP="false")
+                           FEATURE_PACKET_CLASSIFICATION="false", BOOKSHOP="false",
+                           REPORT_EXTERNAL_VERIFICATION=str(mode == "full").lower())
                 output = subprocess.check_output(["bash", "-eu", "-c",
                     'python() { printf "%s\\n" "$@"; }\n' + step["run"]], env=env, text=True)
                 args = output.splitlines()
                 self.assertEqual(args[args.index("--load-mode") + 1], mode)
                 self.assertEqual("--load-screenshots" in args, screenshots)
+                self.assertEqual("--no-load-screenshots" in args, not screenshots)
+                self.assertIn("--no-feature-discovery", args)
+                self.assertEqual("--report-external-verification" in args, mode == "full")
+                self.assertEqual("--no-report-external-verification" in args, mode != "full")
                 if expected is None:
                     self.assertNotIn("--load-workers", args)
                 else:
@@ -70,6 +77,9 @@ class LoadReportTests(unittest.TestCase):
                 (results / f"request_load_{shard}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
             current, prior = read_dashboard(report("reports", load_mode="full", load_screenshots=True, load_workers=2))
             load = current["requestLoad"]
+            self.assertEqual(current["executionOptions"],
+                             {"mode": "full", "screenshots": True, "externalVerification": None,
+                              "featurePacketClassification": None})
             self.assertEqual((load["requests"], load["peak"], load["peakAtMs"]), (3, 2, EPOCH_US // 1000 + 1000))
             self.assertEqual({r["tool"]: r["count"] for r in load["atPeak"]}, {"katana": 1, "js-download": 1})
             self.assertEqual((load["http429"], load["http5xx"]), (1, 1))
