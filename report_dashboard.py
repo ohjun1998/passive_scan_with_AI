@@ -5,6 +5,7 @@ from contextlib import closing
 from dataclasses import asdict
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile
@@ -15,7 +16,10 @@ from openpyxl import load_workbook
 from bookshop_audit import BOOKSHOP_ORIGIN, audit_bookshop, audit_summary
 from local_review import CHANGES, REVIEWS, SECRETS, group_items, read_workbook
 
-DATA_TAG = '<script type="application/json" id="report-data">'
+from report_codec import dashboard_blocks, unpack_document
+from report_observations import apply_observations, load_baseline, snapshot_mode
+from report_privacy import ShareRedactor
+from review_evidence import prepare_evidence
 TEMPLATE = Path(__file__).with_name("dashboard.html")
 SUBDOMAINS = "🌐 서브도메인 연혁(Wayback)"
 
@@ -42,7 +46,7 @@ def workbook_snapshot(wb, *, generated, scope=(), scripts=(), images=()):
         if sheet.title in (SECRETS, CHANGES, REVIEWS):
             continue
         if sheet.title == SUBDOMAINS:
-            for _, status, name, first_seen, marker in records(sheet):
+            for _, status, name, first_seen, marker in records(sheet, width=5):
                 domains[name] = [name, status, first_seen, marker]
             continue
         head = next(sheet.iter_rows(min_row=2, max_row=2, max_col=5, values_only=True), ())
@@ -85,12 +89,7 @@ def workbook_snapshot(wb, *, generated, scope=(), scripts=(), images=()):
 
 def read_dashboard(path):
     document = path.read_text(encoding="utf-8")
-    _, marker, tail = document.partition(DATA_TAG)
-    if not marker:
-        raise ValueError("Passive Scan HTML 보고서의 데이터가 없습니다.")
-    payload = json.loads(tail.split("</script>", 1)[0])
-    if not isinstance(payload, dict) or payload.get("schema") != 1:
-        raise ValueError("지원하지 않는 HTML 보고서 형식입니다.")
+    payload = unpack_document(document)
     runs = payload.get("runs")
     if not isinstance(runs, list) or not runs:
         raise ValueError("실행 기록을 찾을 수 없습니다.")
@@ -147,10 +146,11 @@ def write_dashboard(path, runs):
             if counts is not None:
                 item["responseStatusCounts"] = counts
         prepared.append(item)
-    # Escape HTML parsing delimiters even inside a non-executable script element.
-    data = json.dumps({"schema": 1, "runs": prepared}, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-    data = data.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
-    document = TEMPLATE.read_text(encoding="utf-8").replace("<!--REPORT_DATA-->", DATA_TAG + data + "</script>", 1)
+    prepared = apply_observations(prepared)
+    for item in prepared:
+        prepare_evidence(item)
+    prepared = ShareRedactor().redact_payload(prepared)
+    document = TEMPLATE.read_text(encoding="utf-8").replace("<!--REPORT_DATA-->", dashboard_blocks(prepared), 1)
     temporary = None
     try:
         with NamedTemporaryFile("w", dir=path.parent, encoding="utf-8", delete=False) as stream:
@@ -184,7 +184,7 @@ def read_feature_walk(path, scope):
 
 
 def generate_dashboard(wb, output, scope, scripts, previous_dir, *, response_counts=None, feature_walk=None,
-                       feature_discovery=None, request_load=None):
+                       feature_discovery=None, request_load=None, execution_options=None, baseline=None):
     images = output.parent / "screenshot_report" / "images"
     formats = {".png", ".jpg", ".jpeg", ".webp"}
     names = [p.name for p in images.iterdir() if p.is_file() and p.suffix.lower() in formats] if images.is_dir() else []
@@ -196,6 +196,8 @@ def generate_dashboard(wb, output, scope, scripts, previous_dir, *, response_cou
         current["featureDiscovery"] = feature_discovery
     if request_load is not None:
         current["requestLoad"] = request_load
+    if execution_options is not None:
+        current["executionOptions"] = execution_options
     if feature_walk is not None:
         current["featureWalk"] = feature_walk
         if feature_walk.get("origin") == BOOKSHOP_ORIGIN:
@@ -203,16 +205,17 @@ def generate_dashboard(wb, output, scope, scripts, previous_dir, *, response_cou
         # The main dashboard counts URL probes; browser responses appear in the feature view.
         current["responseStatusSource"] = "url-probes"
     runs = [current]
-    previous = sorted(previous_dir.glob("passive_recon_report_*.html"), reverse=True)
-    for path in previous:
-        try:
-            prior = read_dashboard(path)[0]
-        except (OSError, ValueError):
-            continue
-        if current["scope"] and prior.get("scope") == current["scope"]:
-            # Only the new run's image directory accompanies the new artifact.
-            runs.append(dict(prior, images=[]))
-            break
+    state, prior = baseline if baseline is not None else load_baseline(previous_dir, current["scope"], snapshot_mode(current))
+    current["historyComparison"] = {"state": state}
+    assigned = os.environ.get("REPORT_ASSIGNED_URLS", "")
+    if assigned.isascii() and assigned.isdecimal():
+        current["urlCoverage"] = {"assigned": int(assigned)}
+    run_number = os.environ.get("GITHUB_RUN_NUMBER", "")
+    if run_number.isascii() and run_number.isdecimal():
+        current["runId"] = int(run_number)
+    if prior is not None:
+        # Only the new run's image directory accompanies the artifact.
+        runs.append(dict(prior, images=[]))
     write_dashboard(output, runs)
 
 

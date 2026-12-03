@@ -20,7 +20,7 @@ TITLE = re.compile(r"[\w가-힣][\w가-힣 .:/()·+&-]{0,95}\Z")
 FILE = re.compile(r"[\w가-힣][\w가-힣 .()_-]{0,95}\Z")
 PATH_PART = re.compile(r"[\w.~%+-]+|\{[a-zA-Z_][a-zA-Z0-9_]*\}")
 PARAM = re.compile(r"\{[a-zA-Z_][a-zA-Z0-9_]*\}")
-TAG = '<script type="application/json" id="report-data">'
+from report_codec import DATA_TAG as TAG, unpack_document
 SENSITIVE = re.compile(r"@|://|[0-9a-fA-F]{24,}|\b\d{9,}\b|[A-Za-z0-9_=-]{36,}")
 
 
@@ -527,7 +527,7 @@ def recognize(name, raw):
     if PurePath(name).suffix.lower() in (".html", ".htm"):
         text = raw.decode("utf-8-sig")
         if TAG in text:
-            return "browser", json.loads(text.partition(TAG)[2].partition("</script>")[0])
+            return "browser", unpack_document(text)
         parser = PageInfo()
         parser.feed(text)
         parser.close()

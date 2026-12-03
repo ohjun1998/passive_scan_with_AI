@@ -342,6 +342,8 @@ jobs:
   global-mixer:
     runs-on: ubuntu-latest
     needs: recon-node
+    outputs:
+      assigned_urls: ${{ steps.assignment.outputs.count }}
     steps:
     - name: 저장소 체크아웃
       uses: actions/checkout@v4
@@ -387,6 +389,14 @@ jobs:
       env:
         SCAN_MODE: ${{ inputs.mode }}
       run: python global_mixer.py
+
+    - name: 보고서용 검사 배정 건수 기록
+      if: inputs.mode != 'collect'
+      id: assignment
+      shell: bash
+      run: |
+        count=$(cat chunks/chunk_*.txt | wc -l)
+        printf 'count=%d\n' "$count" >> "$GITHUB_OUTPUT"
 
     - name: 20분할 탄창 암호화
       run: |
@@ -606,7 +616,7 @@ jobs:
   # ==========================================
   excel-reporter:
     runs-on: ubuntu-latest
-    needs: [recon-node, httpx-live-probe, screenshot-strike]
+    needs: [recon-node, global-mixer, httpx-live-probe, screenshot-strike]
     if: ${{ always() && !cancelled() && needs.recon-node.result == 'success' && (needs.httpx-live-probe.result == 'success' || needs.httpx-live-probe.result == 'skipped') }}
     steps:
     - name: 저장소 체크아웃
@@ -916,6 +926,7 @@ jobs:
         python3 generate_gallery.py
 
     - name: 이전 리포트 다운로드 및 해제
+      id: previous_report_restore
       uses: dawidd6/action-download-artifact@v3
       continue-on-error: true
       with:
@@ -924,7 +935,14 @@ jobs:
         name: passive-recon-master-report-secured
         search_artifacts: true
         path: previous_report/
-    - run: cd previous_report && unzip -P "${{ secrets.ACTIONS_CRYPTO_PASSWORD }}" passive_recon_report_secured.zip || true
+    - name: 이전 보고서 압축 해제
+      id: baseline_extract
+      if: steps.previous_report_restore.outcome == 'success'
+      continue-on-error: true
+      working-directory: previous_report
+      env:
+        REPORT_PASSWORD: ${{ secrets.ACTIONS_CRYPTO_PASSWORD }}
+      run: unzip -o -P "$REPORT_PASSWORD" passive_recon_report_secured.zip
 
     - name: 쪽빛문고 기능 기록 대상 확인
       if: inputs.mode == 'full' && inputs.feature_packet_classification
@@ -959,6 +977,9 @@ jobs:
         FEATURE_PACKET_CLASSIFICATION: ${{ inputs.mode == 'full' && inputs.feature_packet_classification }}
         LOAD_MODE: ${{ inputs.mode }}
         SCREENSHOTS: ${{ inputs.mode == 'full' && inputs.screenshots }}
+        REPORT_ASSIGNED_URLS: ${{ needs.global-mixer.outputs.assigned_urls }}
+        REPORT_BASELINE_RESTORE: ${{ (steps.previous_report_restore.outcome == 'failure' || steps.baseline_extract.outcome == 'failure') && 'failure' || 'success' }}
+        REPORT_EXTERNAL_VERIFICATION: ${{ inputs.mode == 'full' && inputs.external_verification }}
       run: |
         options=(--load-mode "$LOAD_MODE")
         if [[ "$LOAD_MODE" == full ]]; then
@@ -968,9 +989,18 @@ jobs:
         fi
         if [[ "$SCREENSHOTS" == true ]]; then
           options+=(--load-screenshots)
+        else
+          options+=(--no-load-screenshots)
         fi
         if [[ "$FEATURE_PACKET_CLASSIFICATION" == true ]]; then
           options+=(--feature-discovery)
+        else
+          options+=(--no-feature-discovery)
+        fi
+        if [[ "$REPORT_EXTERNAL_VERIFICATION" == true ]]; then
+          options+=(--report-external-verification)
+        else
+          options+=(--no-report-external-verification)
         fi
         if [[ "$BOOKSHOP" == true ]]; then
           options+=(--feature-walk "$RUNNER_TEMP/bookshop-walk.json")

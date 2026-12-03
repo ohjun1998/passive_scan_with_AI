@@ -18,6 +18,7 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 from zipfile import BadZipFile
 
 from openpyxl import load_workbook
+from report_privacy import ShareRedactor
 
 CHANGES = "🔄 Status Changes"
 REVIEWS = "📝 Review Queue"
@@ -76,11 +77,15 @@ def read_workbook(wb):
         if len(head) < 5 or head[3:5] != ("🎯 타겟 절대 경로 (URL)", "🔥 신규여부"):
             continue
         for n, (_, category, status, url, marker) in rows(sheet, 3, 5):
-            if not url or (url not in items and marker != "🆕 NEW"):
+            first_observation = marker.startswith("기준선") or marker == "최초 관측"
+            is_new = marker == "🆕 NEW"
+            saved = reviews.get(url)
+            has_note = saved and (saved[0] not in ("", "unreviewed") or saved[1] or saved[2])
+            if not url or (url not in items and not (first_observation or is_new or has_note)):
                 continue
             ref = f"{sheet.title} · {n}행"
             if url not in items:
-                items[url] = Item(url, "", status, "", "", "", [], category, True)
+                items[url] = Item(url, "", status, "", "", "", [], category, is_new)
             items[url].category = category
             items[url].refs.append(ref)
     for item in items.values():
@@ -155,7 +160,7 @@ def annotate(groups, db, port):
     available = True
     for key, entries in groups.items():
         item = entries[0]
-        if item.new:
+        if item.new or not item.before:
             continue
         def safe_status(value):
             return value if HTTP.fullmatch(value) or value in {"ProbeError", "NotProbed"} else "unknown"
@@ -179,11 +184,12 @@ def annotate(groups, db, port):
     return suggestions, calls
 
 
-def html_text(value):
-    return escape(str(value), quote=True)
-
-
 def render(path, groups, secrets, suggestions, calls):
+    redactor = ShareRedactor()
+
+    def html_text(value):
+        return escape(redactor.redact_text(str(value)), quote=True)
+
     out = ["""<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>로컬 검토함</title><style>
 *{box-sizing:border-box}body{background:#f5f7fa;color:#182b40;margin:0;font:16px/1.6 system-ui,sans-serif}main{max-width:1040px;margin:auto;padding:26px 18px 60px}header,details{background:white;border:1px solid #d2dce5;border-radius:8px;padding:14px 18px;margin:9px 0}h1,h2{line-height:1.3}h1{margin:0}h2{margin-top:32px}p{margin:6px 0}summary{cursor:pointer;font-weight:650}article{border-top:1px solid #dde4ea;padding:10px 0}small{color:#36566b}summary,p,small{overflow-wrap:anywhere}ul{padding-left:20px}</style><main><header><h1>로컬 검토함</h1>"""]
     count = sum(len(items) for items in groups.values())
@@ -197,14 +203,20 @@ def render(path, groups, secrets, suggestions, calls):
         for key in selected:
             items = groups[key]
             first = items[0]
-            change = "첫 관측 → " + first.after if first.new else f"{first.before} → {first.after}"
+            if first.new:
+                change = "신규 관측 · " + first.after
+            elif first.before:
+                change = f"{first.before} → {first.after}"
+            else:
+                change = "이전 상태 기록 없음 · 현재 " + (first.after or "상태 미기록")
             out.append(f"<details><summary>{html_text(key[1])} · {html_text(change)} · {len(items)}건</summary>"
                        '<label><input type="checkbox"> 인계에 포함</label>'
                        f'<p class="evidence">기능 분류 {html_text(first.category or "미분류")} · 검토 상태 {html_text(first.state)}</p>')
             if key in suggestions:
                 out.append('<p class="evidence"><b>로컬 AI 검토 제안</b> ' + " ".join(CHECKS[c] for c in suggestions[key]) + "</p>")
             if section == SECTIONS[3]:
-                out.append("<p>NotProbed는 미검사, ProbeError는 유효한 응답 코드를 얻지 못한 상태입니다.</p>")
+                out.append("<p>NotProbed는 이 URL의 응답 결과가 보고서에 없음을 뜻합니다. "
+                           "ProbeError는 검사 결과에 유효한 HTTP 상태 코드가 없음을 뜻합니다.</p>")
             for item in items:
                 out.append(f"<article><p>{html_text(item.url)}</p><small class='evidence'>{html_text(' / '.join(item.refs))}</small>")
                 if item.owner or item.note:
@@ -248,7 +260,7 @@ def build_review(path, *, no_ai=False, port=8731):
             items, secrets = read_report(path)
         groups = group_items(items)
         suggestions, calls = {}, 0
-        if not no_ai and any(not item.new for item in items):
+        if not no_ai and any(item.before and not item.new for item in items):
             cache = Path(os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache") / "passive_scan_with_AI"
             cache.mkdir(parents=True, exist_ok=True)
             with closing(sqlite3.connect(cache / "review.sqlite3")) as db:

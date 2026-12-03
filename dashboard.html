@@ -83,6 +83,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .donut-label b{display:block;font-size:27px;letter-spacing:-.8px}
 .donut-label span{font-size:11px;color:var(--muted)}
 .request-load{margin-bottom:16px;font-variant-numeric:tabular-nums}
+.execution-summary{margin-bottom:16px;font-variant-numeric:tabular-nums}
+.execution-summary dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 16px;margin:10px 0}
+.execution-summary dt{color:var(--muted);font-size:12px}.execution-summary dd{font-weight:650;margin:3px 0;overflow-wrap:anywhere}
 .request-load p,.request-load figcaption{color:var(--muted);font-size:12px;line-height:1.6;margin:6px 0}
 .request-load .panel-head{flex-wrap:wrap;margin-bottom:10px}
 .request-load h3{margin:0;font-size:16px}
@@ -320,11 +323,43 @@ search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
 menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
 close:'<path d="m6 6 12 12M18 6 6 18"/>'};
 const icon=name=>`<span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24">${icons[name]||icons.dashboard}</svg></span>`;
-const reports = JSON.parse(document.getElementById('report-data').textContent).runs;
+function readReportRuns() {
+  const manifest = JSON.parse(document.getElementById('report-data').textContent);
+  if (manifest.schema !== 2) return manifest.runs;
+  return manifest.runs.map(({head, fields, summary}, index) => {
+    const section = name => JSON.parse(document.getElementById('report-part-'+index+'-'+name).textContent);
+    let pool;
+    function unpack(value) {
+      if (typeof value === 'string' && value.startsWith('@')) {
+        if (value.startsWith('@@')) return value.slice(1);
+        return (pool ??= section('pool'))[Number(value.slice(1))];
+      }
+      if (Array.isArray(value)) return value.map(unpack);
+      if (value && typeof value === 'object') {
+        return Object.fromEntries(Object.entries(value).map(([k,v]) => [unpack(k),unpack(v)]));
+      }
+      return value;
+    }
+    head.overviewStats = summary;
+    for (const name of fields) {
+      Object.defineProperty(head, name, {configurable:true, enumerable:true, get() {
+        let value = unpack(section(name));
+        if (name === 'items' && !Array.isArray(value)) {
+          const {columns,rows} = value;
+          value = rows.map(row => Object.fromEntries(columns.map((key,i) => [key,row[i]])));
+        }
+        Object.defineProperty(head, name, {configurable:true, enumerable:true, value});
+        return value;
+      }});
+    }
+    return head;
+  });
+}
+const reports = readReportRuns();
 const menus = [
   ['dashboard','대시보드','dashboard'], ['assets','서브도메인','asset'], ['urls','URL 목록','url'],
   ['js','JavaScript','js'], ['http','HTTP 상태','status'], ['secrets','민감정보','shield'],
-  ['changes','변경 이력','change'], ['gallery','스크린샷','image'], ['ai','AI 검토','ai'],
+  ['changes','변경 이력','change'], ['gallery','스크린샷','image'], ['ai','검토 목록','ai'], ['risk','검토 후보','shield'],
   ['runs','실행 이력','clock'], ['extra','원본 표','js'], ['settings','설정','settings'], ['features','기능별 요청·응답','url']
 ];
 const archiveMenus=[
@@ -334,7 +369,9 @@ const archiveMenus=[
   ['runs','실행 이력','clock'], ['settings','설정','settings']
 ];
 function reportMenus() {
-  return run.archiveRecon ? archiveMenus : menus.filter(([key])=>key!=='features'||featureRuns().length||run.featureDiscovery);
+  return run.archiveRecon ? archiveMenus : menus.filter(([key])=>
+    (key!=='risk' || Number.isInteger(run.riskSourceIndex)) &&
+    (key!=='features' || (run.overviewStats?.hasFeatures ?? (featureRuns().length || run.featureDiscovery))));
 }
 const labels = {unreviewed:'미검토', investigating:'검토 중', false_positive:'오탐', reported:'보고 완료'};
 const $ = id => document.getElementById(id);
@@ -349,8 +386,8 @@ const selected = new Set();
 let run, changes, reviews;
 function indexRun() {
   run = reports[current];
-  changes = new Map(run.changes.map(row => [row[0],row]));
-  reviews = new Map(run.reviews.map(row => [row[0],row]));
+  changes = null;
+  reviews = null;
 }
 function dateLabel(data) {
   if (!data.generated) return '날짜 정보 없음';
@@ -384,9 +421,9 @@ function metric(label,value,unit,hint,key,symbol,tone) {
     '</span></div><div class="delta">'+escape(hint)+'</div></button>';
 }
 function chart() {
-  const total = run.urls.length;
-  const last = new Map();
-  for(const row of run.urls) {
+  const total = run.overviewStats?.urlCount ?? run.urls.length;
+  const last = new Map(Object.entries(run.overviewStats?.statuses || {}));
+  if (!run.overviewStats) for(const row of run.urls) {
     const key=String(row[2]||'상태 없음');
     last.set(key,(last.get(key)||0)+1);
   }
@@ -1021,6 +1058,29 @@ function loadSeriesPanel(series) {
     breakdown('호스트별 요청 집중도',series.hosts,'host',hostsNotice)+
     breakdown('단계별 요청 집중도',series.tools,'tool')+'</section>';
 }
+function executionSummaryCard(snapshot) {
+  const options=snapshot.executionOptions||{}, load=snapshot.requestLoad;
+  const mode=options.mode||load?.mode, history=snapshot.historyComparison;
+  const selection=value=>{
+    if(mode==='collect'||mode==='bounded-probe') return '해당 모드 미적용';
+    if(value===true) return '선택';
+    if(value===false) return '미선택';
+    return '선택 여부 미기록';
+  };
+  const historyState=history?.state==='compared'?'비교 가능':
+    ({unavailable:'비교 기준 없음',incompatible:'비교 범위 불일치',unreadable:'비교 자료 읽기 실패',
+      restore_failed:'이전 보고서 복원 실패'})[history?.state]||'비교 기준 미확인';
+  const evidence=load&&['measured','empty','archive-only'].includes(load.state);
+  const count=key=>evidence&&Number.isSafeInteger(load[key])?load[key].toLocaleString('ko-KR')+'건':'미계측';
+  const rows=[['실행 모드',mode||'미기록'],['스크린샷',selection(options.screenshots)],
+    ['기능별 패킷 분류',selection(options.featurePacketClassification)],
+    ['외부 검증',selection(options.externalVerification)],['이력 비교',historyState],
+    ['계측 요청',count('requests')],['최대 동시 요청',count('peak')],
+    ['전송·수신 오류',count('errors')],['오류 중 시간 초과',count('timeouts')]];
+  return '<article class="panel panel-pad execution-summary"><div class="panel-head"><h3>실행 옵션과 요청 계측</h3></div>'+
+    '<dl>'+rows.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+escape(value)+'</dd></div>').join('')+'</dl>'+
+    (load?.partial||load?.truncated?'<p class="recon-note">일부 요청 구간만 계측되었습니다.</p>':'')+'</article>';
+}
 function requestLoadPanel(load) {
   const head='<article class="panel panel-pad request-load"><div class="panel-head"><h3>시간대별 동시 요청</h3></div>';
   if(!load) return head+'<p>이 실행에는 요청 시작·종료 시각 기록이 없어 동시 요청 수를 확인할 수 없습니다.</p></article>';
@@ -1034,46 +1094,101 @@ function requestLoadPanel(load) {
     (load.partial?'<p><b>일부 구간 실측</b> · 기록된 구간에서 동시에 진행된 요청을 셉니다. 전체 동시 요청 수는 더 클 수 있습니다.</p>':'')+
     loadSeriesPanel(load)+coverage+'</article>';
 }
+function historyDescription(history={}) {
+  if(history.state==='compared'){
+    const reference=[history.priorRun?'#'+history.priorRun:'',dateLabel({generated:history.priorGenerated})].filter(Boolean).join(' · ');
+    return '같은 대상 범위의 이전 보고서 '+reference+' 기준 · 신규 '+history.added.toLocaleString()+
+      '건 · 이번에 미관측 '+history.notObserved.toLocaleString()+'건 · HTTP 상태 변경 '+history.changed.toLocaleString()+
+      '건'+(history.excluded||history.priorExcluded?' · 민감한 쿼리 비교 제외 (현재 '+history.excluded+'건, 이전 '+history.priorExcluded+'건)':'');
+  }
+  const reason={incompatible:'이전 보고서의 대상 범위, 수집 모드 또는 보고서 유형이 다릅니다.',
+    unreadable:'저장된 이전 보고서를 읽을 수 없습니다.',restore_failed:'이전 보고서를 복원하지 못했습니다.',
+    unavailable:'비교할 이전 보고서가 없습니다.'}[history.state]||'이전 보고서의 비교 근거가 없습니다.';
+  return reason+' 이번 수집 결과를 기준선으로 표시합니다.';
+}
+const coverageLabels={response:'HTTP 응답 확인',excluded:'보고서 제외 규칙 일치',unlinked:'URL과 일치하는 결과 미기록',
+  transport:'전송 오류 기록',error:'오류 표기 · 원인 미확인',unknown:'기타 · 사유 미확인'};
+function urlEvidence(status) {
+  if(/^[1-5][0-9]{2}$/.test(status)) return coverageLabels.response;
+  return ({'Skipped(위험)':coverageLabels.excluded,'Static(생략)':coverageLabels.excluded,
+    NotProbed:coverageLabels.unlinked,TransportError:coverageLabels.transport,ProbeError:coverageLabels.error})[status]||coverageLabels.unknown;
+}
+function coverageCard(info) {
+  if(!info?.counts) return '';
+  const count=n=>Number.isSafeInteger(n)?n.toLocaleString()+'건':'미기록';
+  const rows=[['보고서 고유 URL',info.total],['검사 작업에 배정한 URL',info.assigned],
+    ...Object.entries(coverageLabels).map(([key,label])=>[label,info.counts[key]])];
+  return '<article class="panel panel-pad execution-summary"><div class="panel-head"><h3>URL별 검사 결과 확인 범위</h3>'+
+    '<button class="link-btn" data-view="http">URL별 근거 ›</button></div><dl>'+rows.map(([label,n])=>
+    '<div><dt>'+escape(label)+'</dt><dd>'+count(n)+'</dd></div>').join('')+'</dl>'+
+    '<p class="recon-note">배정 건수는 작업 입력 목록을 기준으로 합니다. URL별 집계는 보고서에 저장된 마지막 결과를 기준으로 합니다.</p></article>';
+}
+function hostRows() {
+  const observations=run.hostCoverage||{};
+  return run.assets.map(([host,storedRoot,first,marker,total])=>{
+    const stats=observations[host]||{}, roots=Object.entries(stats.roots||{});
+    const states=[...new Set(roots.flatMap(([,states])=>states))];
+    const confirmed=states.some(s=>/^[1-5][0-9]{2}$/.test(s))||/^[1-5][0-9]{2}$/.test(storedRoot);
+    const details=roots.length?roots.map(([origin,states])=>origin+' '+states.join('/')).join(' · '):storedRoot||'—';
+    return [host,confirmed?'루트 응답 확인':'루트 응답 미확인',details,stats.childResponses??0,stats.childTotal??0,total,first,marker];
+  });
+}
+function historyRows() {
+  if(run.historyComparison?.state!=='compared') return [];
+  return [...run.changes.map(([url,before,after])=>[url,'HTTP 상태 변경',before,after]),
+    ...run.urls.filter(row=>row[5]==='🆕 NEW').map(row=>[row[0],'신규 관측','—',row[2]]),
+    ...(run.notObservedUrls||[]).map(url=>[url,'이번에 미관측','이전 보고서에 기록','—'])];
+}
 function overview() {
   if(run.archiveRecon) return archiveOverview(run.archiveRecon);
   if(Array.isArray(run.publicRecords))return publicOverview();
-  const fresh = run.urls.filter(row=>row[5]==='🆕 NEW').length;
-  const types = new Map();
-  for (const row of run.reviews) types.set(row[1],(types.get(row[1])||0)+1);
-  const latest = run.changes.slice(0,6);
+  const history=run.historyComparison||{}, compared=history.state==='compared';
+  const types = new Map(Object.entries(run.overviewStats?.reviewStates || {}));
+  if (!run.overviewStats) for (const row of run.reviews) types.set(row[1],(types.get(row[1])||0)+1);
+  const latest=compared?(run.overviewStats?.recentChanges ?? run.changes.slice(0,6)):[];
   return intro('수집 결과 요약',run.scope.join(' · '))+'<div class="kpis">'+
-    metric('서브도메인',run.assets.length,'개','보고서에 기록된 호스트','assets','asset','')+
-    metric('수집 URL',run.urls.length,'건','신규 관측 '+fresh+'건','urls','url','green')+
-    metric('HTTP 상태 변경',run.changes.length,'건','직전 관측값과 비교','changes','change','amber')+
-    metric('AI 검토 묶음',run.groups.length,'개','로컬 검토함','ai','ai','red')+'</div>'+
-    requestLoadPanel(run.requestLoad)+
+    metric('서브도메인',run.overviewStats?.assetCount ?? run.assets.length,'개','보고서에 기록된 호스트','assets','asset','')+
+    metric('수집 URL',run.overviewStats?.urlCount ?? run.urls.length,'건',compared?'신규 관측 '+history.added.toLocaleString()+'건':'이번 실행의 기준선','urls','url','green')+
+    metric('HTTP 상태 변경',compared?history.changed:'—',compared?'건':'',compared?'같은 범위의 이전 보고서와 비교':'비교 기준 없음','changes','change','amber')+
+    metric('담당자 검토 묶음',run.overviewStats?.reviewGroupCount ?? run.reviewGroups?.length ?? 0,'개','호스트 · 근거 · 응답 상태','ai','ai','red')+'</div>'+
+    executionSummaryCard(run)+coverageCard(run.urlCoverage)+requestLoadPanel(run.requestLoad)+
     '<div class="dashboard-grid"><article class="panel panel-pad"><div class="panel-head"><h3>HTTP 응답 분포</h3><button class="link-btn" data-view="http">자세히 ›</button></div>'+
     chart()+'</article><article class="panel panel-pad"><div class="panel-head"><h3>담당자 검토 현황</h3><button class="link-btn" data-view="ai">검토 목록 ›</button></div><div class="review-stacks">'+
     [...types].map(([k,n])=>'<div class="bar-row"><span>'+escape(labels[k]||k)+'</span><div class="bar-track"><span style="background:var(--blue);width:'+
-    (100*n/run.reviews.length)+'%"></span></div><strong>'+n+'</strong></div>').join('')+
+    (100*n/(run.overviewStats?.reviewCount ?? run.reviews.length))+'%"></span></div><strong>'+n+'</strong></div>').join('')+
     '</div><div class="llm-box">'+icon('ai')+'<div><strong>Halogen · 로컬 AI 검토</strong><small>'+
-    (run.reviewed?'AI 안내가 있는 URL '+Object.keys(run.suggestions).length+'개 · 모델 호출 시도 '+escape(run.model_calls)+'회':'로컬 검토 전')+
+    escape(reviewOrigin())+
     '</small></div></div></article></div><article class="panel table-panel"><div class="panel-head"><h3>HTTP 상태 변경</h3><button class="link-btn" data-view="changes">전체 보기 ›</button></div>'+
     '<div class="table-wrap"><table><thead><tr><th>URL</th><th>이전 상태</th><th>현재 상태</th></tr></thead><tbody>'+
     latest.map((r,i)=>'<tr tabindex="0" data-change="'+i+'"><td class="mono">'+escape(r[0])+'</td><td>'+badge(r[1])+'</td><td>'+badge(r[2])+'</td></tr>').join('')+
-    (!latest.length?'<tr><td colspan="3" class="empty">기록된 상태 변경이 없습니다.</td></tr>':'')+'</tbody></table></div></article>';
+    (!latest.length?'<tr><td colspan="3" class="empty">'+escape(compared?'기록된 HTTP 상태 변경이 없습니다.':historyDescription(history))+'</td></tr>':'')+'</tbody></table></div></article>';
 }
-function groupRow(group) {
-  const [section,label,indices] = group, item = run.items[indices[0]];
-  return [label,section,item.before||'첫 관측',item.after,labels[item.state]||item.state,indices.length];
+function reviewOrigin() {
+  const annotated=run.overviewStats?.suggestionCount ?? Object.keys(run.suggestions || {}).length;
+  if (annotated) return '규칙으로 분류 · AI 안내 '+annotated.toLocaleString()+'개 URL · 이번 모델 호출 '+run.model_calls+'회';
+  return run.model_calls ? '규칙으로 분류 · 모델 호출 '+run.model_calls+'회 · 저장된 안내 없음' : '규칙으로 분류 · AI 미검토';
+}
+function statusDistribution(statuses) {
+  return Object.entries(statuses).map(([status,n])=>status+' ('+n.toLocaleString()+')').join(' · ');
 }
 function makeTable() {
   if(view.startsWith('archive')) return archiveTable(view,run.archiveRecon);
   if(view==='runs' && run.archiveRecon) return {headers:['실행 시각','대상','URL 수','비교 상태'],rows:reports.map(r=>
     [dateLabel(r),listValues(r.scope),r.urls.length,r.archiveRecon?compareSummary(r.archiveRecon.comparison):'기존 보고서'])};
   switch(view) {
-    case 'assets': return {headers:['호스트','관측 상태','최초 발견일','신규 여부','URL 수'],rows:run.assets,filter:1};
-    case 'urls': case 'http': return {headers:['URL','호스트','HTTP 상태','기능','출처','신규 여부','서버','기술','JS 출처'],rows:run.urls,filter:2};
+    case 'assets': return {headers:['호스트','루트 응답 확인 여부','루트 주소별 상태','하위 URL 응답 수','하위 URL 수','발견 URL 수','최초 발견일','관측 구분'],rows:hostRows(),filter:1};
+    case 'urls': case 'http': return {headers:['URL','호스트','HTTP 상태','기능','출처','관측 구분','서버','기술','JS 출처','검사 근거'],rows:run.urls.map(row=>[...row,urlEvidence(row[2])]),filter:2};
     case 'js': return {headers:['JavaScript 자산 또는 보고서 출처'],rows:run.scripts.map(s=>[s])};
     case 'secrets': return {headers:['JS 출처','탐지기','검증 상태','결과 파일'],rows:run.secrets,filter:2};
-    case 'changes': return {headers:['URL','이전 상태','현재 상태'],rows:run.changes,filter:2};
-    case 'ai': return {headers:['검토 묶음','분류','이전 상태','현재 상태','검토 상태','URL 수'],rows:run.groups.map(groupRow),filter:1};
-    case 'runs': return {headers:['실행 시각','호스트','URL','상태 변경'],rows:reports.map(r=>[dateLabel(r),r.assets.length,r.urls.length,r.changes.length])};
+    case 'changes': return {headers:['URL','비교 결과','이전 상태','현재 상태'],rows:historyRows(),filter:1};
+    case 'risk': {
+      const source=run.extra[run.riskSourceIndex];
+      return {headers:['호스트','규칙 일치 근거','응답 상태 (건수)','대표 URL','기록 수'],
+        rows:run.riskGroups.map(g=>[g.host,g.evidence,statusDistribution(g.statuses),source.rows[g.rows[0]][3],g.rows.length]),filter:1};
+    }
+    case 'ai': return {headers:['호스트','관측 근거','현재 HTTP 상태','대표 URL','URL 수'],
+      rows:run.reviewGroups.map(g=>[g.host,g.evidence,g.status,run.items[g.items[0]].url,g.items.length]),filter:2};
+    case 'runs': return {headers:['실행 시각','호스트','URL','이전 실행과 비교'],rows:reports.map(r=>[dateLabel(r),r.overviewStats?.assetCount??r.assets.length,r.overviewStats?.urlCount??r.urls.length,historyDescription(r.historyComparison)])};
     case 'extra': return run.extra[extraIndex] || {headers:['표'],rows:[]};
   }
 }
@@ -1098,12 +1213,20 @@ function drawRows() {
     (!visible.length?'<tr><td colspan="'+(table.headers.length+1)+'" class="empty">표시할 항목이 없습니다.</td></tr>':'')+
     '</tbody></table></div><div class="table-footer"><span>'+matches.length.toLocaleString()+'건 · '+page+'/'+pages+' 페이지</span><div class="pager"><button id="prev" '+(page===1?'disabled':'')+'>이전</button><button id="next" '+(page===pages?'disabled':'')+'>다음</button></div></div>';
 }
+function reviewObservation(item) {
+  if(run.historyComparison?.state==='compared'){
+    changes ??= new Map(run.changes.map(row => [row[0],row]));
+    const change=changes.get(item.url);
+    if(change) return change[1]+' → '+change[2];
+  }
+  return item.after;
+}
 function handoff() {
   $('draft').value = [...selected].map(i=>{
-    const group = run.groups[i];
-    return group[1]+' · '+group[0]+'\n'+group[2].map(j=>{
+    const group = run.reviewGroups[i];
+    return [group.host,group.evidence,group.status].join(' · ')+'\n'+group.items.map(j=>{
       const it=run.items[j];
-      return [it.url, (it.before||'첫 관측')+' → '+it.after, it.state, it.owner, it.note,
+      return [it.url, reviewObservation(it), labels[it.state]||it.state, it.owner, it.note,
         ...it.refs, ...(run.suggestions[it.url]||[])].filter(Boolean).join(' · ');
     }).join('\n');
   }).join('\n\n');
@@ -1111,7 +1234,8 @@ function handoff() {
 function gallery() {
   const images = run.images.filter(s=>typeof s==='string' && !/[/\\:\x00-\x1f]/.test(s) && /\.(png|jpe?g|webp)$/i.test(s));
   return '<article class="panel"><div class="gallery">'+images.map(s=>'<figure class="gallery-card"><img loading="lazy" alt="저장된 화면" src="screenshot_report/images/'+escape(encodeURIComponent(s))+'"><figcaption class="gallery-info">'+escape(s)+'</figcaption></figure>').join('')+
-    (!images.length?'<p class="empty">이 보고서에 포함된 스크린샷이 없습니다.</p>':'')+'</div></article>';
+    (!images.length?'<p class="empty">'+(run.executionOptions?.mode==='full'&&run.executionOptions.screenshots===false?
+      '이번 실행에서는 스크린샷을 선택하지 않았습니다.':'이 보고서에 포함된 스크린샷이 없습니다.')+'</p>':'')+'</div></article>';
 }
 function render() {
   const title=reportMenus().find(m=>m[0]===view)[1];
@@ -1123,7 +1247,8 @@ function render() {
   else if (view==='gallery') body=intro(title)+gallery();
   else if (view==='settings') body=intro(title)+'<div class="panel settings-panel"><div class="settings-row"><b>화면 테마</b><div class="segmented"><button data-theme="light">라이트</button><button data-theme="dark">다크</button></div></div></div>';
   else {
-    body=intro(title,view==='ai'?(run.reviewed?'로컬 검토 완료 · 묶음을 열어 근거와 AI 안내를 확인하세요.':'저장된 근거를 그룹별로 표시합니다. M5에서 local_review.py로 AI 안내를 추가할 수 있습니다.'):'');
+    body=intro(title,view==='ai'?reviewOrigin():view==='risk'?'호스트별 규칙 일치 근거입니다. 묶음을 열면 원본 URL과 각 응답 상태를 확인할 수 있습니다.':'');
+    if(view==='changes') body+='<p class="recon-note">'+escape(historyDescription(run.historyComparison))+'</p>';
     if(view.startsWith('archive')) body+=archiveContext(view,run.archiveRecon);
     if (view==='extra' && run.extra.length) body+='<select class="select summary-select" id="extra" aria-label="원본 표 선택">'+run.extra.map((t,i)=>'<option value="'+i+'" '+(i===extraIndex?'selected':'')+'>'+escape(t.title)+'</option>').join('')+'</select>';
     body+='<article class="panel">'+toolbar()+'<div id="rows"></div>'+(view==='ai'?'<div class="handoff"><label>선택한 묶음의 인계 초안<textarea id="draft" readonly rows="4"></textarea></label></div>':'')+'</article>';
@@ -1163,16 +1288,44 @@ function detail(headers,row,notes='') {
 function openRow(id) {
   if (view==='runs'){view='dashboard';chooseRun(id);return;}
   const row=table.rows[id];let notes=table.detail?table.detail(id):'';
-  if(view==='ai') notes=run.groups[id][2].map(j=>{
-    const it=run.items[j];
-    return '<article class="detail-note"><b>'+escape(it.url)+'</b><p>'+[it.owner,it.note,...it.refs,...(run.suggestions[it.url]||[])].filter(Boolean).map(escape).join('<br>')+'</p></article>';
-  }).join('');
+  if(view==='ai' || view==='risk'){
+    detail(table.headers,row,'<section id="groupMembers"></section>');
+    showGroupMembers(id,0);
+    return;
+  }
   if(view==='urls'||view==='http'||view==='changes'){
+    changes ??= new Map((run.historyComparison?.state==='compared'?run.changes:[]).map(row => [row[0],row]));
+    reviews ??= new Map(run.reviews.map(row => [row[0],row]));
     const review=reviews.get(row[0]),change=changes.get(row[0]);
     const facts=[change?[change[1],change[2]].join(' → '):'',...(review?review.slice(1):[])].filter(Boolean);
     if(facts.length)notes='<div class="detail-note">'+facts.map(escape).join('<br>')+'</div>';
   }
   detail(table.headers,row,notes);
+}
+function showGroupMembers(id, memberPage) {
+  const candidate=view==='risk';
+  const group=candidate?run.riskGroups[id]:run.reviewGroups[id];
+  const ids=candidate?group.rows:group.items;
+  const maxPage=Math.ceil(ids.length/pageSize)-1;
+  memberPage=Math.min(maxPage,Math.max(0,memberPage));
+  const records=ids.slice(memberPage*pageSize,(memberPage+1)*pageSize).map(index=>{
+    if(candidate){
+      const record=run.extra[run.riskSourceIndex].rows[index];
+      const fields=[[7,'서버'],[8,'기술'],[9,'수집 출처'],[10,'JS 출처']];
+      const provenance=fields.filter(([i])=>record[i] && record[i]!=='-')
+        .map(([i,label])=>label+' '+escape(record[i])).join(' · ');
+      return '<article class="detail-note"><b>'+escape(record[3])+'</b><p>'+badge(record[2])+' '+escape(record[1])+'</p>'+
+        (provenance?'<p>'+provenance+'</p>':'')+'</article>';
+    }
+    const item=run.items[index], cues=[labels[item.state]||item.state,item.owner,item.note,...item.refs,...(run.suggestions[item.url]||[])];
+    const observed=reviewObservation(item);
+    return '<article class="detail-note"><b>'+escape(item.url)+'</b><p>'+badge(observed)+' '+cues.filter(Boolean).map(escape).join(' · ')+'</p></article>';
+  });
+  const nav='<div class="table-footer"><span>'+ids.length.toLocaleString()+'건 · '+(memberPage+1)+'/'+(maxPage+1)+' 페이지</span>'+
+    '<div class="pager"><button data-member-page="'+(memberPage-1)+'" aria-label="이전 원본 기록" '+(memberPage===0?'disabled':'')+'>이전</button>'+
+    '<button data-member-page="'+(memberPage+1)+'" aria-label="다음 원본 기록" '+(memberPage===maxPage?'disabled':'')+'>다음</button></div></div>';
+  const target=$('groupMembers'); target.dataset.groupId=id;
+  target.innerHTML='<h4>원본 기록</h4>'+nav+records.join('');
 }
 function closeDetail(){ $('detailOverlay').hidden=true; if(savedFocus?.isConnected)savedFocus.focus(); }
 function theme(value) {
@@ -1201,6 +1354,7 @@ document.addEventListener('click',e=>{
   if(target.dataset.publicTable!==undefined){extraIndex=Number(target.dataset.publicTable);go("extra");return;}
   if(target.dataset.view){go(target.dataset.view);return;}
   if(target.dataset.theme){theme(target.dataset.theme);return;}
+  if(target.dataset.memberPage!==undefined){showGroupMembers(Number($('groupMembers').dataset.groupId),Number(target.dataset.memberPage));return;}
   if(target.dataset.row!==undefined){openRow(Number(target.dataset.row));return;}
   if(target.dataset.change!==undefined){detail(['URL','이전 상태','현재 상태'],run.changes[Number(target.dataset.change)]);return;}
   switch(target.id){
