@@ -504,7 +504,7 @@ jobs:
         echo "====================================================="
         
         mkdir -p balanced_chunks
-        split -n l/20 -d -a 2 global_live_urls.txt balanced_chunks/live_chunk_
+        split -n r/20 -d -a 2 global_live_urls.txt balanced_chunks/live_chunk_
 
     - name: 균등 분할 탄창 암호화 및 업로드
       run: |
