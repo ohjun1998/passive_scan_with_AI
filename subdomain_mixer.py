@@ -26,15 +26,16 @@ def mix_subdomains():
             open(f'balanced_targets/targets_{i:02d}.txt', 'w').close()
         return
 
-    # 완벽하게 20등분하여 2차 워커들에게 배분할 준비
-    chunk_size = (len(subs_list) + num_chunks - 1) // num_chunks
+    # 섞은 기록을 순환 배정하여 작업별 건수 차이를 최대 1개로 유지
+    sizes = []
     for i in range(num_chunks):
-        chunk = subs_list[i*chunk_size : (i+1)*chunk_size]
+        chunk = subs_list[i::num_chunks]
+        sizes.append(len(chunk))
         with open(f'balanced_targets/targets_{i:02d}.txt', 'w', encoding='utf-8') as out_f:
             for sub in chunk:
                 out_f.write(sub + '\n')
     
-    print(f"[+] 총 {len(subs_list)}개의 서브도메인 중복 제거 및 20분할 배분 완료!")
+    print(f"[+] 총 {len(subs_list)}개의 서브도메인 기록을 20개 작업에 균등 배분: {sizes}")
 
 if __name__ == '__main__':
     mix_subdomains()

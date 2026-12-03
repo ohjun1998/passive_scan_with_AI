@@ -1,8 +1,8 @@
 #!/bin/bash
 GROUP=${1:-"00"}
 
-# 원본 targets.txt를 20분할하여 자신에게 할당된 타겟만 담당
-split -d -n l/20 targets.txt split_targets_
+# 도메인 한 줄씩 순환 배정하여 작업별 건수 차이를 최대 1개로 유지
+split -d -n r/20 targets.txt split_targets_
 MY_TARGET="split_targets_${GROUP}"
 
 mkdir -p results
