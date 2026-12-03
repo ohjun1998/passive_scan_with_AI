@@ -2,7 +2,6 @@
 import os
 import glob
 import re
-from collections import Counter
 import posixpath
 import sqlite3
 from urllib.parse import urlparse, parse_qsl
@@ -118,22 +117,16 @@ def run_mixer():
     os.makedirs('chunks', exist_ok=True)
     mode = os.environ.get('SCAN_MODE', 'full')
     if mode == 'full':
-        # Keep every eligible URL. A hostname belongs to exactly one worker,
-        # so 20 workers do not each consume a separate 10 req/s budget there.
-        counts = Counter(urlparse(u).hostname for u in valid_targets)
-        by_host = {}
-        sizes = [0] * 20
-        for host, size in sorted(counts.items(), key=lambda pair: (-pair[1], pair[0])):
-            index = min(range(20), key=lambda i: (sizes[i], i))
-            by_host[host] = index
-            sizes[index] += size
+        # Sort before round-robin assignment so every URL has one stable worker
+        # and chunk sizes differ by at most one, even for a single large host.
         chunks = [[] for _ in range(20)]
-        for url in sorted(valid_targets):
-            chunks[by_host[urlparse(url).hostname]].append(url)
+        for index, url in enumerate(sorted(valid_targets)):
+            chunks[index % len(chunks)].append(url)
         for index, urls in enumerate(chunks):
             with open(f'chunks/chunk_{index:02d}.txt', 'w') as f:
                 f.writelines(url + '\n' for url in urls)
-        print(f"[+] 전체 URL {len(valid_targets)}개를 호스트 단위로 20개 작업에 배분: {sizes}")
+        sizes = [len(urls) for urls in chunks]
+        print(f"[+] 전체 URL {len(valid_targets)}개를 URL 단위로 20개 작업에 균등 배분: {sizes}")
         return
 
     # The optional bounded mode only probes bare HTTPS roots.

@@ -14,7 +14,7 @@ from openpyxl import load_workbook
 
 
 class ReconRegressionTests(unittest.TestCase):
-    def test_full_mode_checks_every_archived_api_url_on_one_worker(self):
+    def test_full_mode_distributes_fewer_urls_than_workers(self):
         original = Path.cwd()
         with tempfile.TemporaryDirectory() as tmp:
             os.chdir(tmp)
@@ -23,12 +23,11 @@ class ReconRegressionTests(unittest.TestCase):
                 Path("results").mkdir()
                 urls = [f"https://example.test/api/users/{n}" for n in range(8)]
                 Path("results/example.test_katana_00.txt").write_text("\n".join(urls) + "\n")
-                global_mixer.run_mixer()
-                actual = set()
-                for path in Path("chunks").glob("chunk_*.txt"):
-                    actual.update(path.read_text().splitlines())
-                self.assertEqual(actual, set(urls))
-                self.assertEqual(sum(bool(p.read_text()) for p in Path('chunks').glob('chunk_*.txt')), 1)
+                with patch.dict(os.environ, {"SCAN_MODE": "full"}):
+                    global_mixer.run_mixer()
+                chunks = [path.read_text().splitlines() for path in sorted(Path("chunks").glob("chunk_*.txt"))]
+                self.assertEqual([len(chunk) for chunk in chunks], [1] * 8 + [0] * 12)
+                self.assertCountEqual([url for chunk in chunks for url in chunk], urls)
             finally:
                 os.chdir(original)
 
@@ -48,10 +47,15 @@ class ReconRegressionTests(unittest.TestCase):
                 actual = "\n".join(path.read_text() for path in Path("chunks").glob("chunk_*.txt"))
                 self.assertIn("https://example.test/", actual)
                 self.assertNotIn("outside.test", actual)
+                with patch.dict(os.environ, {"SCAN_MODE": "full"}):
+                    global_mixer.run_mixer()
+                actual = [url for path in Path("chunks").glob("chunk_*.txt")
+                          for url in path.read_text().splitlines()]
+                self.assertEqual(actual, ["https://example.test/old"])
             finally:
                 os.chdir(original)
 
-    def test_full_mode_keeps_one_host_on_one_worker(self):
+    def test_full_mode_balances_hosts_and_rewrites_chunks_deterministically(self):
         original = Path.cwd()
         with tempfile.TemporaryDirectory() as tmp:
             os.chdir(tmp)
@@ -60,12 +64,43 @@ class ReconRegressionTests(unittest.TestCase):
                 Path('results').mkdir()
                 urls = [f'https://api.example.test/item/{i}' for i in range(25)]
                 urls += [f'https://www.example.test/page/{i}' for i in range(8)]
+                source = Path('results/wild_example.test_gau_00.txt')
+                source.write_text('\n'.join(urls))
+                with patch.dict(os.environ, {"SCAN_MODE": "full"}):
+                    global_mixer.run_mixer()
+                    paths = sorted(Path('chunks').glob('chunk_*.txt'))
+                    chunks = [path.read_text().splitlines() for path in paths]
+                    self.assertEqual(len(paths), 20)
+                    self.assertEqual([len(chunk) for chunk in chunks], [2] * 13 + [1] * 7)
+                    self.assertCountEqual([url for chunk in chunks for url in chunk], urls)
+                    self.assertEqual(chunks, [sorted(urls)[index::20] for index in range(20)])
+
+                    source.write_text('\n'.join(reversed(urls + urls)))
+                    global_mixer.run_mixer()
+                    self.assertEqual([path.read_text().splitlines() for path in paths], chunks)
+
+                    source.write_text('')
+                    global_mixer.run_mixer()
+                    self.assertEqual([path.read_text() for path in paths], [''] * 20)
+            finally:
+                os.chdir(original)
+
+    def test_full_mode_balances_99527_urls_with_two_dominant_hosts(self):
+        original = Path.cwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                Path('targets.txt').write_text('*.example.test\n')
+                Path('results').mkdir()
+                urls = [f'https://first.example.test/item/{index}' for index in range(55382)]
+                urls += [f'https://second.example.test/item/{index}' for index in range(27625)]
+                urls += [f'https://other.example.test/item/{index}' for index in range(16520)]
                 Path('results/wild_example.test_gau_00.txt').write_text('\n'.join(urls))
-                global_mixer.run_mixer()
-                chunks = [p.read_text().splitlines() for p in Path('chunks').glob('chunk_*.txt')]
-                self.assertEqual(set(sum(chunks, [])), set(urls))
-                self.assertEqual(sum(any('api.example.test' in url for url in chunk) for chunk in chunks), 1)
-                self.assertEqual(sum(any('www.example.test' in url for url in chunk) for chunk in chunks), 1)
+                with patch.dict(os.environ, {"SCAN_MODE": "full"}):
+                    global_mixer.run_mixer()
+                chunks = [path.read_text().splitlines() for path in sorted(Path('chunks').glob('chunk_*.txt'))]
+                self.assertEqual([len(chunk) for chunk in chunks], [4977] * 7 + [4976] * 13)
+                self.assertCountEqual([url for chunk in chunks for url in chunk], urls)
             finally:
                 os.chdir(original)
 
