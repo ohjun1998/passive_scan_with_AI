@@ -90,14 +90,14 @@ class RequestTimingTests(unittest.TestCase):
             asyncio.run(exercise())
         connection.request.assert_called_once()
         [event] = self.events()
-        self.assertEqual((event["tool"], event["status"], event["host"]), ("bookshop", 503, "shop.example.test"))
+        self.assertEqual((event["tool"], event["status"], event["host"]), ("feature-browser", 503, "shop.example.test"))
         for value in ("/blocked", "/data", "sensitive", "private", "body"):
             self.assertNotIn(value, self.log.read_text())
 
     def test_missing_telemetry_destination_does_not_change_result(self):
         self.log.mkdir()  # A write fails but its sibling partial marker remains writable.
         with patch.dict(os.environ, REQUEST_LOAD_FILE=str(self.log)):
-            with patch("sys.stderr", new=io.StringIO()) as warning, measure_request("bookshop", "example.test") as timing:
+            with patch("sys.stderr", new=io.StringIO()) as warning, measure_request("feature-browser", "example.test") as timing:
                 timing.status = 204
             self.assertIn("누락", warning.getvalue())
             self.assertTrue(Path(str(self.log) + ".partial").exists())

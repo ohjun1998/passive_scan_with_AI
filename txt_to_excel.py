@@ -888,7 +888,7 @@ def build_advanced_excel_report(*, include_excel=True, offline=True, workspace=P
     output = output_dir / f"passive_recon_report_{now_str}.html"
     discovery = read_crawl_features(workspace / "results", targets) if feature_discovery else None
     request_load = build_request_load(workspace / "results", targets, mode=load_mode,
-                                      screenshots=load_screenshots, bookshop=feature_walk_path is not None,
+                                      screenshots=load_screenshots, feature_walk=feature_walk_path is not None,
                                       expected_workers=load_workers)
     execution_options = {
         "mode": load_mode,

@@ -7,7 +7,7 @@ from report_dashboard import read_dashboard, read_feature_walk
 from txt_to_excel import build_advanced_excel_report
 
 
-HOST = "bookshop.example"
+HOST = "catalog.example"
 ORIGIN = "https://" + HOST
 
 
@@ -27,7 +27,7 @@ def walk_fixture():
     }
 
 
-class BookshopReportTests(unittest.TestCase):
+class FeatureWalkReportTests(unittest.TestCase):
     def test_full_report_keeps_probe_counts_and_only_attaches_current_evidence(self):
         with TemporaryDirectory() as directory:
             workspace = Path(directory)

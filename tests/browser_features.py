@@ -1,4 +1,5 @@
 """Verify feature-scoped browser traffic against a real loopback HTTP server."""
+import asyncio
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -10,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from playwright.sync_api import sync_playwright, expect
-from feature_walk import run as run_features
+from feature_walk import exercise, run as run_features
 from report_dashboard import read_dashboard
 
 
@@ -73,6 +74,21 @@ class App(BaseHTTPRequestHandler):
 
 
 class FeatureBrowserTests(unittest.TestCase):
+    def test_destructive_button_is_not_clicked_by_an_ambiguous_selector(self):
+        html = ('<meta charset="utf-8"><h1>도서 목록</h1>'
+                '<button aria-label="도서 삭제" onclick="location.href=\'/next\'">선택</button>')
+        profile = {"origin": "https://catalog.example", "read_only": True, "features": [{
+            "id": "books", "name": "도서 목록", "open": "/", "requests": ["/next"],
+            "click": [{"role": "button", "unique_role": True}], "expect_heading": "도서 목록",
+        }]}
+        reply = (200, {"content-type": "text/html; charset=utf-8"}, html.encode(), {})
+        with patch("feature_walk.exchange", return_value=reply) as exchange:
+            walk = asyncio.run(exercise(profile, "catalog", None, 0, 3, lambda _: None))
+        [journey] = walk["features"]
+        self.assertIn("상태 변경", journey["note"])
+        self.assertEqual(journey["actions"], ["화면 열기"])
+        self.assertEqual([call.args[1] for call in exchange.call_args_list], ["/"])
+
     def test_click_pairs_gate_and_saved_report(self):
         with TemporaryDirectory() as tmp, serving(ThreadingHTTPServer(("127.0.0.1",0),App)) as site:
             site.received, site.prompts = [], []

@@ -37,7 +37,7 @@ class LoadReportTests(unittest.TestCase):
                                              ("collect", None, False)):
             with self.subTest(mode=mode):
                 env = dict(os.environ, LOAD_MODE=mode, SCREENSHOTS=str(screenshots).lower(),
-                           FEATURE_PACKET_CLASSIFICATION="false", BOOKSHOP="false",
+                           FEATURE_PACKET_CLASSIFICATION="false",
                            REPORT_EXTERNAL_VERIFICATION=str(mode == "full").lower())
                 output = subprocess.check_output(["bash", "-eu", "-c",
                     'python() { printf "%s\\n" "$@"; }\n' + step["run"]], env=env, text=True)

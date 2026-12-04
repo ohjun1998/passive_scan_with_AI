@@ -11,7 +11,7 @@ import sqlite3
 from domain_scope import ScopeRule, domain_name
 
 
-TOOLS = ("katana", "httpx", "js-download", "bounded-probe", "bookshop", "gowitness")
+TOOLS = ("katana", "httpx", "js-download", "bounded-probe", "feature-browser", "bookshop", "gowitness")
 SHARD = re.compile(r"request_load_(" + "|".join(TOOLS) + r")(?:_([a-zA-Z0-9_-]+))?\.jsonl$")
 MAX_BINS = 360
 MAX_HOST_ROWS = 50
@@ -200,13 +200,15 @@ def _summarize(db, report):
                   tools=[{"tool": name, **tools[name]} for name in TOOLS if name in tools])
 
 
-def build_request_load(results, targets, *, mode=None, screenshots=False, bookshop=False, expected_workers=None):
+def build_request_load(results, targets, *, mode=None, screenshots=False, feature_walk=False, expected_workers=None):
     """Return a dashboard snapshot for this run. Legacy inputs with no timings have no snapshot."""
     expected = set()
     if mode == "full":
         expected.update(("katana", "httpx", "js-download"))
-        if bookshop:
-            expected.add("bookshop")
+        if feature_walk:
+            # Imported browser evidence may use the old timing shard name.
+            browser_tool = "bookshop" if any(Path(results).glob("request_load_bookshop*.jsonl")) else "feature-browser"
+            expected.add(browser_tool)
         if screenshots:
             expected.add("gowitness")
     elif mode == "bounded-probe":

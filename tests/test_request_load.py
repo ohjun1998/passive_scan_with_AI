@@ -62,7 +62,7 @@ class RequestLoadTests(unittest.TestCase):
     def test_distinguishes_archive_legacy_unmeasured_and_complete_empty(self):
         self.assertIsNone(self.read())
         self.assertEqual(build_request_load(None, (), mode="collect")["state"], "archive-only")
-        absent = self.read(mode="full", screenshots=True, bookshop=True, expected_workers=20)
+        absent = self.read(mode="full", screenshots=True, expected_workers=20)
         self.assertEqual(absent["state"], "no-data")
         self.assertEqual(absent["missingShards"], 60)
         self.assertIn("gowitness", absent["unmeasuredTools"])

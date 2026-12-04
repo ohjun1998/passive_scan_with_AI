@@ -337,36 +337,6 @@ jobs:
           echo "::warning::공개 검색 모듈 설치 실패 · 이 묶음은 미수집으로 표시합니다."
         fi
 
-    - name: 쪽빛문고 기능 기록 대상 확인
-      if: matrix.group == '00' && inputs.mode == 'full' && inputs.feature_packet_classification
-      id: bookshop
-      env:
-        TARGET_DOMAINS: ${{ secrets.TARGET_DOMAINS }}
-      run: |
-        python3 host_inventory.py targets --file "$RUNNER_TEMP/bookshop-targets.txt"
-        if grep -Fxq 'jjokbit-bookshop-qa.dhwns5285.chatgpt.site' "$RUNNER_TEMP/bookshop-targets.txt"; then
-          echo 'enabled=true' >> "$GITHUB_OUTPUT"
-        else
-          echo '수집한 화면을 기준으로 기능을 분류합니다. 쪽빛문고 전용 브라우저 기록은 생략합니다.' >> "$GITHUB_STEP_SUMMARY"
-        fi
-
-    - name: 쪽빛문고 조회용 브라우저 준비
-      if: steps.bookshop.outputs.enabled == 'true'
-      run: |
-        python -m pip install playwright
-        if ! command -v google-chrome >/dev/null && ! command -v chromium >/dev/null; then
-          python -m playwright install --with-deps chromium
-        fi
-
-    - name: 쪽빛문고 검색과 상세 보기 기록
-      if: steps.bookshop.outputs.enabled == 'true'
-      env:
-        TARGET_DOMAINS: ${{ secrets.TARGET_DOMAINS }}
-        REQUEST_LOAD_FILE: results/request_load_bookshop_00.jsonl
-      run: |
-        touch "$REQUEST_LOAD_FILE"
-        python -u bookshop_walk.py --output results/bookshop-walk.json
-
     - name: 결과물 암호화
       run: |
         mkdir -p encrypted_final
@@ -987,16 +957,8 @@ jobs:
         REPORT_PASSWORD: ${{ secrets.ACTIONS_CRYPTO_PASSWORD }}
       run: unzip -o -P "$REPORT_PASSWORD" passive_recon_report_secured.zip
 
-    - name: 수집된 쪽빛문고 기록 확인
-      id: bookshop
-      run: |
-        if [[ -s results/bookshop-walk.json ]]; then
-          echo "enabled=true" >> "$GITHUB_OUTPUT"
-        fi
-
     - name: HTML 통합 대시보드 생성
       env:
-        BOOKSHOP: ${{ steps.bookshop.outputs.enabled }}
         FEATURE_PACKET_CLASSIFICATION: ${{ inputs.mode == 'full' && inputs.feature_packet_classification }}
         LOAD_MODE: ${{ inputs.mode }}
         SCREENSHOTS: ${{ inputs.mode == 'full' && inputs.screenshots }}
@@ -1025,9 +987,6 @@ jobs:
         else
           options+=(--no-report-external-verification)
         fi
-        if [[ "$BOOKSHOP" == true ]]; then
-          options+=(--feature-walk results/bookshop-walk.json)
-        fi
         python -u txt_to_excel.py "${options[@]}"
 
     - name: 🗂️ 에러 로그 취합 및 최종 리포트 금고 봉인
@@ -1049,12 +1008,9 @@ jobs:
         retention-days: 14
 
     - name: 생성된 HTML의 HTTP 결과 확인
-      env:
-        BOOKSHOP: ${{ steps.bookshop.outputs.enabled }}
       shell: bash
       run: |
         python - <<'PYREPORT' | tee -a "$GITHUB_STEP_SUMMARY"
-        import os
         from collections import Counter
         from pathlib import Path
         from urllib.parse import urlsplit
@@ -1070,19 +1026,7 @@ jobs:
                      and urlsplit(row[0]).scheme == "https" and urlsplit(row[0]).path in ("", "/")
                      and not urlsplit(row[0]).query and not urlsplit(row[0]).fragment}
             print("HTML HTTPS 첫 페이지 상태:", ", ".join(sorted(roots)) or "기록 없음")
-        if os.environ.get("BOOKSHOP") == "true":
-            from bookshop_audit import print_bookshop_audit
-            print_bookshop_audit(current)
         PYREPORT
-
-    - name: 데스크톱·모바일에서 쪽빛문고 HTML의 패킷 분류 확인
-      if: steps.bookshop.outputs.enabled == 'true'
-      run: |
-        python -m pip install playwright
-        if ! command -v google-chrome >/dev/null && ! command -v chromium >/dev/null; then
-          python -m playwright install --with-deps chromium
-        fi
-        python tests/verify_bookshop_html.py reports/passive_recon_report_*.html
 
     - name: 디스코드 배송
       if: inputs.mode != 'full' || inputs.external_verification

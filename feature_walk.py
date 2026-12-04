@@ -221,7 +221,7 @@ def exchange(origin, path, method, accept, token=None, cookie=False):
         request_headers = headers.copy()
         if token:
             request_headers["Cookie" if cookie else "Authorization"] = ("token=" if cookie else "Bearer ") + token
-        with measure_request("bookshop", u.hostname) as timing:
+        with measure_request("feature-browser", u.hostname) as timing:
             conn.request(method,path,headers=request_headers)
             resp=conn.getresponse()
             timing.status=resp.status

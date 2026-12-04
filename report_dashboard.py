@@ -13,7 +13,6 @@ from urllib.parse import urlsplit
 
 from openpyxl import load_workbook
 
-from bookshop_audit import BOOKSHOP_ORIGIN, audit_bookshop, audit_summary
 from local_review import CHANGES, REVIEWS, SECRETS, group_items, read_workbook
 
 from report_codec import dashboard_blocks, unpack_document
@@ -200,8 +199,6 @@ def generate_dashboard(wb, output, scope, scripts, previous_dir, *, response_cou
         current["executionOptions"] = execution_options
     if feature_walk is not None:
         current["featureWalk"] = feature_walk
-        if feature_walk.get("origin") == BOOKSHOP_ORIGIN:
-            current["featureWalk"] = {**feature_walk, "classificationAudit": audit_summary(audit_bookshop(current))}
         # The main dashboard counts URL probes; browser responses appear in the feature view.
         current["responseStatusSource"] = "url-probes"
     runs = [current]

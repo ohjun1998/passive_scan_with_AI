@@ -7,9 +7,8 @@ import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from bookshop_audit import audit_bookshop
 from report_dashboard import read_dashboard
-from test_bookshop_audit import sample_run
+from test_feature_walk_report import walk_fixture, HOST as CATALOG_HOST
 from txt_to_excel import build_advanced_excel_report
 
 
@@ -105,18 +104,18 @@ esac
                                                  offline=True, include_excel=False)
         self.assertNotIn("featureDiscovery", read_dashboard(off_report)[0])
 
-    def test_generic_site_and_existing_bookshop_walk_share_one_report(self):
+    def test_generic_site_and_imported_walk_share_one_report(self):
         work = self.collect("mixed", "full", "true")
-        bookshop = sample_run()
-        (work / "targets.txt").write_text("\n".join([HOST, *bookshop["scope"]]) + "\n")
-        evidence = work / "bookshop-walk.json"
-        evidence.write_text(json.dumps(bookshop["featureWalk"]))
+        walk = walk_fixture()
+        (work / "targets.txt").write_text("\n".join([HOST, CATALOG_HOST]) + "\n")
+        evidence = work / "walk.json"
+        evidence.write_text(json.dumps(walk))
         report = build_advanced_excel_report(workspace=work, output_dir=work / "reports",
                                              offline=True, include_excel=False, feature_discovery=True,
                                              feature_walk_path=evidence)
         current = read_dashboard(report)[0]
         self.assertTrue(any(page["url"] == HOME_URL for page in current["featureDiscovery"]["pages"]))
-        self.assertEqual(audit_bookshop(current)["issues"], [])
+        self.assertEqual(current["featureWalk"], walk)
 
     def test_archive_only_mode_makes_no_katana_call_and_missing_input_is_visible(self):
         work = self.collect("archive", "collect", "true")

@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WorkflowCollectTests(unittest.TestCase):
-    def test_general_discovery_uses_full_opt_in_and_bookshop_capture_has_its_own_gate(self):
+    def test_general_discovery_uses_full_opt_in_and_only_collected_pages(self):
         workflow = yaml.load((ROOT / ".github/workflows/passive_recon.yml").read_text(), Loader=yaml.BaseLoader)
         option = workflow["on"]["workflow_dispatch"]["inputs"]["feature_packet_classification"]
         self.assertEqual((option["type"], option["default"]), ("boolean", "false"))
@@ -26,34 +26,15 @@ class WorkflowCollectTests(unittest.TestCase):
                          if "./collect_urls.sh" in step.get("run", ""))
         self.assertEqual(collector["env"]["FEATURE_PACKET_CLASSIFICATION"], enabled_expr)
         steps = workflow["jobs"]["excel-reporter"]["steps"]
-        upstream = workflow["jobs"]["recon-node"]["steps"]
-        gate = next(step for step in upstream if step.get("id") == "bookshop")
-        self.assertEqual(gate["if"], "matrix.group == '00' && inputs.mode == 'full' && inputs.feature_packet_classification")
-        for command, job_steps in (("pip install playwright", upstream), ("bookshop_walk.py", upstream),
-                                   ("verify_bookshop_html.py", steps)):
-            step = next(step for step in job_steps if command in step.get("run", ""))
-            self.assertEqual(step["if"], "steps.bookshop.outputs.enabled == 'true'")
-        report = next(step for step in steps if "--feature-walk" in step.get("run", ""))
-        self.assertEqual(report["env"]["BOOKSHOP"], "${{ steps.bookshop.outputs.enabled }}")
+        report = next(step for step in steps if "txt_to_excel.py" in step.get("run", ""))
         self.assertEqual(report["env"]["FEATURE_PACKET_CLASSIFICATION"], enabled_expr)
-        for general, bookshop in (("false", ""), ("true", ""), ("true", "true")):
+        for general in ("false", "true"):
             result = subprocess.run(["bash", "-e", "-c", 'python() { echo "$@"; }\n' + report["run"]],
-                                    env=dict(os.environ, BOOKSHOP=bookshop, FEATURE_PACKET_CLASSIFICATION=general,
+                                    env=dict(os.environ, FEATURE_PACKET_CLASSIFICATION=general,
                                              RUNNER_TEMP="/tmp"),
                                     capture_output=True, text=True, check=True)
-            self.assertEqual("--feature-walk" in result.stdout.split(), bookshop == "true")
+            self.assertNotIn("--feature-walk", result.stdout.split())
             self.assertEqual("--feature-discovery" in result.stdout.split(), general == "true")
-        with TemporaryDirectory() as directory:
-            work = Path(directory)
-            output = work / "step-output"
-            env = dict(os.environ, GITHUB_OUTPUT=str(output), GITHUB_STEP_SUMMARY=str(work / "summary"))
-            for target, enabled in (("jjokbit-bookshop-qa.dhwns5285.chatgpt.site", True),
-                                    ("*.dhwns5285.chatgpt.site", False)):
-                with self.subTest(target=target):
-                    output.write_text("")
-                    env.update(TARGET_DOMAINS=target, RUNNER_TEMP=str(work))
-                    subprocess.run(["bash", "-e", "-c", gate["run"]], cwd=ROOT, env=env, check=True)
-                    self.assertEqual(output.read_text().splitlines(), ["enabled=true"] if enabled else [])
 
     def test_dispatch_uses_one_scope_for_all_modes(self):
         workflow = yaml.load((ROOT / ".github/workflows/passive_recon.yml").read_text(), Loader=yaml.BaseLoader)

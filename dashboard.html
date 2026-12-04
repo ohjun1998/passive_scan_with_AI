@@ -1391,7 +1391,7 @@ function loadTime(ms) {
   return Number.isFinite(ms)?loadClock.format(ms):'시각 미기록';
 }
 const loadTools={httpx:'HTTP 상태 검사 (httpx)',katana:'Katana 크롤링','js-download':'JavaScript 다운로드',
-  bookshop:'쪽빛문고 브라우저','bounded-probe':'제한된 HTTP 검사',gowitness:'스크린샷'};
+  'feature-browser':'기능별 브라우저',bookshop:'브라우저 기록','bounded-probe':'제한된 HTTP 검사',gowitness:'스크린샷'};
 const loadTool=tool=>loadTools[tool]||tool;
 const loadStageCounts=rows=>(rows||[]).map(r=>loadTool(r.tool)+' '+r.count+'건').join(' · ');
 
