@@ -113,7 +113,7 @@ class FeatureActivityTests(unittest.TestCase):
         script = r"""
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
-const source = fs.readFileSync(process.argv[1], 'utf8').split('<script>')[1].split('</script>')[0];
+const source = fs.readFileSync(process.argv[2], 'utf8').split('<script>')[1].split('</script>')[0];
 const report = {changes:[], reviews:[], urls:[], scope:[], assets:[], groups:[], generated:''};
 const element = {textContent:JSON.stringify({runs:[report]}), querySelectorAll:()=>[]};
 const document = {getElementById:()=>element, addEventListener:()=>{}, documentElement:{dataset:{}}};
@@ -166,7 +166,10 @@ for (const observation of repeats) {
     assert.ok(!html.includes('private-api'));
 }
 """
+        # Pass the UTF-8 script through stdin instead of the Windows command line.
+        # The timeout includes Node startup on a shared CI runner.
         result = subprocess.run(
-            ["node", "-e", script, str(dashboard)], capture_output=True, text=True, encoding="utf-8", timeout=15
+            [shutil.which("node"), "-", str(dashboard)], input=script,
+            capture_output=True, text=True, encoding="utf-8", timeout=60,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
