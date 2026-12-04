@@ -5,6 +5,7 @@ import unittest
 
 from playwright.sync_api import expect, sync_playwright
 
+from browser_report_navigation import choose_report_page
 from report_dashboard import generate_dashboard, read_dashboard
 from test_dashboard import sample_workbook
 
@@ -43,10 +44,7 @@ class CollectedFeaturesViewerTests(unittest.TestCase):
                         page.on("request", lambda request: requests.append(request.url))
                         for path in (empty, report):
                             page.goto(path.as_uri())
-                            if width == 390:
-                                page.get_by_role("button", name="메뉴 열기").click()
-                            menu = page.get_by_role("button", name="기능별 요청·응답", exact=True)
-                            menu.click()
+                            choose_report_page(page, "기능별 요청·응답")
                             expect(page.get_by_role("heading", name="크롤링에서 발견한 기능")).to_be_visible()
                             if path == empty:
                                 expect(page.get_by_text("분석할 HTML 응답이 없습니다.", exact=False)).to_be_visible()
@@ -63,7 +61,7 @@ class CollectedFeaturesViewerTests(unittest.TestCase):
                         self.assertFalse(page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"))
                         page.locator("#runSelect").select_option("1")
                         expect(page.get_by_role("heading", name="수집 결과 요약")).to_be_visible()
-                        expect(menu).to_have_count(0)
+                        expect(page.locator('[data-view="features"]')).to_have_count(0)
                         self.assertFalse(any(url.startswith(("https:", "http:")) for url in requests))
                         page.close()
             finally:

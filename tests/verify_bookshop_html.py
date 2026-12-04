@@ -81,9 +81,7 @@ def verify_report(path):
                                     service_workers="block")
             page.goto(path.resolve().as_uri())
             expect(page.get_by_role("columnheader", name="URL 검사 수신 응답")).to_be_visible()
-            if width == 390:
-                page.get_by_role("button", name="메뉴 열기").click()
-            nav = page.locator("#navigation").get_by_role("button", name="기능별 요청·응답", exact=True)
+            nav = page.locator("#quickNavigation").get_by_role("button", name="기능별 요청·응답", exact=True)
             nav.click()
             badge = page.locator('.classification-audit[data-audit-state="verified"]')
             expect(badge).to_be_visible()
