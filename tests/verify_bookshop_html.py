@@ -97,7 +97,7 @@ def verify_report(path):
             if len(captures) > 1 and not any(captures[1].get(key) for key in
                                              ("featureWalk", "featureWalks", "featureDiscovery")):
                 page.locator("#runSelect").select_option("1")
-                expect(page.get_by_role("heading", name="수집 결과 요약")).to_be_visible()
+                expect(page.locator("html[data-screen=dashboard] #runSelect")).to_be_visible()
                 expect(nav).to_have_count(0)
             print(f"HTML {width}px · 기능별 동작 {len(audited['phases'])}개 및 패킷 분류 확인")
             page.close()

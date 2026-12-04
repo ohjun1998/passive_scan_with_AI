@@ -60,7 +60,7 @@ class CollectedFeaturesViewerTests(unittest.TestCase):
                         expect(page.locator(".missing-proof")).to_contain_text("읽지 못했거나 누락된 수집 자료 2건")
                         self.assertFalse(page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"))
                         page.locator("#runSelect").select_option("1")
-                        expect(page.get_by_role("heading", name="수집 결과 요약")).to_be_visible()
+                        expect(page.locator("html[data-screen=dashboard] #runSelect")).to_be_visible()
                         expect(page.locator('[data-view="features"]')).to_have_count(0)
                         self.assertFalse(any(url.startswith(("https:", "http:")) for url in requests))
                         page.close()

@@ -38,7 +38,7 @@ class ReportCodecViewerTests(unittest.TestCase):
                     };
                 }""")
                 page.goto(output.as_uri())
-                overview = page.get_by_role("heading", name="수집 결과 요약")
+                overview = page.locator("html[data-screen=dashboard] #runSelect")
                 expect(overview).to_be_visible()
                 self.assertEqual(page.evaluate("window.urlSectionReads"), [])
                 choose_report_page(page, "URL 목록")
