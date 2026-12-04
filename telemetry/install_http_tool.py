@@ -5,8 +5,12 @@ import json
 import os
 from pathlib import Path
 import shutil
-import subprocess
 from tempfile import TemporaryDirectory
+
+if __package__:
+    from .go_retry import run_go
+else:
+    from go_retry import run_go
 
 
 TOOLS = {
@@ -25,8 +29,9 @@ def install(tool):
     with TemporaryDirectory() as directory:
         temp = Path(directory)
         # Module download verifies the pinned release against Go's checksum database.
-        module_info = subprocess.check_output(
-            ["go", "mod", "download", "-json", module + "@" + version], cwd=temp)
+        module_info = run_go(
+            ["mod", "download", "-json", module + "@" + version], cwd=temp,
+            capture_stdout=True)
         info = json.loads(module_info)
         if info.get("Version") != version or info.get("Path") != module or not info.get("Sum"):
             raise ValueError("Could not verify the selected module release")
@@ -45,8 +50,8 @@ def install(tool):
         observer = Path(__file__).with_name("http_observer.go").read_text(encoding="utf-8")
         target.with_name("request_load_observer.go").write_text(
             observer.replace("package telemetry", "package " + package, 1), encoding="utf-8")
-        subprocess.run(["go", "install", "-mod=readonly", "./cmd/" + tool], cwd=work,
-                       env={**os.environ, "GOWORK": "off"}, check=True)
+        run_go(["install", "-mod=readonly", "./cmd/" + tool], cwd=work,
+               env={**os.environ, "GOWORK": "off"})
 
 
 if __name__ == "__main__":

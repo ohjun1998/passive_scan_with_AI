@@ -198,10 +198,10 @@ jobs:
       run: python3 host_inventory.py targets --file targets.txt
     - name: Go 환경 세팅
       uses: actions/setup-go@v5
-      with: { go-version: 'stable' }
+      with: { go-version: 'stable', cache: false }
     - name: Subfinder 설치
       run: |
-        go install -v github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest
+        python3 telemetry/go_retry.py install -v github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest
         echo "$HOME/go/bin" >> $GITHUB_PATH
     - name: 서브도메인 발굴 가동
       run: |
@@ -254,17 +254,17 @@ jobs:
     - uses: actions/checkout@v4
     - name: Go 환경 세팅
       uses: actions/setup-go@v5
-      with: { go-version: 'stable' }
+      with: { go-version: 'stable', cache: false }
     - name: 공개 아카이브 수집 도구 설치
       run: |
-        go install github.com/lc/gau/v2/cmd/gau@latest
-        go install github.com/tomnomnom/waybackurls@latest
+        python3 telemetry/go_retry.py install github.com/lc/gau/v2/cmd/gau@latest
+        python3 telemetry/go_retry.py install github.com/tomnomnom/waybackurls@latest
         pip install uro
         echo "$HOME/go/bin" >> $GITHUB_PATH
     - name: 전체 검사 분석 도구 설치
       if: inputs.mode == 'full'
       run: |
-        go install github.com/BishopFox/jsluice/cmd/jsluice@latest
+        python3 telemetry/go_retry.py install github.com/BishopFox/jsluice/cmd/jsluice@latest
         python3 telemetry/install_http_tool.py katana
         sudo apt-get install jq -y
         curl -sSfL --retry 5 --retry-delay 5 "https://github.com/trufflesecurity/trufflehog/releases/download/v3.82.0/trufflehog_3.82.0_linux_amd64.tar.gz" -o trufflehog.tar.gz
@@ -551,9 +551,10 @@ jobs:
         group: ["00", "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19"]
       fail-fast: false
     steps:
+    - uses: actions/checkout@v4
     - name: Gowitness 및 필수 패키지 설치
       run: |
-        go install github.com/sensepost/gowitness@latest
+        python3 telemetry/go_retry.py install github.com/sensepost/gowitness@latest
         sudo apt-get update
         sudo apt-get install -y sqlite3 fonts-nanum fonts-noto-cjk language-pack-ko locales
         sudo locale-gen ko_KR.UTF-8
