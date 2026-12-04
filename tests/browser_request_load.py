@@ -48,12 +48,16 @@ class RequestLoadViewerTests(unittest.TestCase):
                     with self.subTest(width=width):
                         page = browser.new_page(viewport={"width": width, "height": 850}, offline=True)
                         page.goto(output.as_uri())
-                        summary = page.locator(".execution-summary")
+                        summary = page.locator("#execution-viz")
                         for label, value in [("스크린샷", "선택"), ("기능별 패킷 분류", "미선택"),
                                              ("외부 검증", "미선택"), ("계측 요청", "5건"),
                                              ("전송·수신 오류", "2건"), ("오류 중 시간 초과", "1건")]:
                             term = summary.get_by_text(label, exact=True)
-                            expect(term.locator("xpath=following-sibling::dd")).to_have_text(value)
+                            if term.evaluate("node => node.tagName === 'TH'"):
+                                cell = term.locator("..").get_by_role("cell")
+                                expect(cell).to_contain_text(value)
+                            else:
+                                expect(term.locator("xpath=following-sibling::b")).to_have_text(value)
                         panel = page.locator(".request-load")
                         expect(panel.get_by_role("heading", name="시간대별 동시 요청")).to_be_visible()
                         expect(panel).to_contain_text("2024-01-01 09:00:00 KST")
@@ -70,7 +74,7 @@ class RequestLoadViewerTests(unittest.TestCase):
                         expect(panel.get_by_text("app.example", exact=True)).to_be_visible()
                         self.assertFalse(page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"))
                         page.locator("#runSelect").select_option("1")
-                        expect(summary.get_by_text("선택 여부 미기록", exact=True)).to_have_count(3)
+                        expect(summary.get_by_role("cell").filter(has_text="선택 여부 미기록")).to_have_count(3)
                         expect(summary.get_by_text("미계측", exact=True)).to_have_count(4)
                         expect(panel).to_contain_text("시작·종료 시각 기록이 없어")
                         expect(panel.get_by_label("집계 간격")).to_have_count(0)

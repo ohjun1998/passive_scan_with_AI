@@ -46,7 +46,7 @@ class ArchiveReconBrowserTests(unittest.TestCase):
                 for width in [1280, 390]:
                     page = browser.new_page(viewport={"width": width, "height": 800})
                     page.goto(output.as_uri())
-                    expect(page.get_by_role("heading", name="수집 결과 요약")).to_be_visible()
+                    expect(page.locator("html[data-screen=dashboard] #runSelect")).to_be_visible()
                     expect(page.get_by_role("button", name="경로별 입력 조합", exact=False)).to_contain_text("2개")
                     expect(page.locator("#content")).to_contain_text("조회 실패")
                     choose_report_page(page, "경로와 입력 조합")
@@ -70,7 +70,7 @@ class ArchiveReconBrowserTests(unittest.TestCase):
                     expect(page.locator("#rows")).to_contain_text("변화 판단 보류")
                     self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
                     page.locator("#runSelect").select_option("1")
-                    expect(page.get_by_role("heading", name="수집 결과 요약")).to_be_visible()
+                    expect(page.locator("html[data-screen=dashboard] #runSelect")).to_be_visible()
                     expect(page.locator("#navigation")).not_to_contain_text("프로그램 범위와 자산")
                     page.close()
                 browser.close()

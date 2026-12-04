@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-theme="dark">
+<html lang="ko" data-theme="dark" data-screen="dashboard">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:; base-uri 'none'; form-action 'none'">
@@ -548,7 +548,105 @@ html.record-open { overflow: hidden; overscroll-behavior: none; }
   .host-legend {display:grid; gap:4px}
 }
 </style>
-</head>
+<style>:root{--radius:24px;--surface1:#e9e6ff;--surface2:#eadff1;--surface3:#f6e2dc;--surface4:#e0eeed;--wall:linear-gradient(153deg,#eeecfc,#f3e8f1 68%,#e9dce8);--glow:#fff9}
+html[data-theme=dark]{--bg:#141023;--text:#f6f1ff;--muted:#cbc2d8;--panel:#211b30;--panel-solid:#241c32;--line:#4b4056;--accent:#d7bdff;--accent-bg:#42304e;--surface1:#35325f;--surface2:#472b54;--surface3:#492f38;--surface4:#23383b;--wall:radial-gradient(ellipse at 98% 100%,#553047 0,transparent 58%),linear-gradient(155deg,#0f1025 4%,#21162e 55%,#39233e);--lens:#241c38b8;--menu-bg:#2a2139;--glass-rim:#9582aa8c;--glass-glint:#f6deff8c;--edge-blue:#a2b2eb6b;--glow:#dcc5ff48;--glass-surface:linear-gradient(155deg,#ded2ff25,#b7a6e011 65%,#b6b5ff26)}
+body{background:var(--wall) fixed;min-height:100vh;letter-spacing:-.015em}
+.shell{max-width:1320px}.panel,.feature-stats,.kpi{border-radius:22px;border:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.report-mast,.contents-frame,.detail-window{border-radius:24px}.contents-toggle,.quick-nav button,.mast-tools .iconbtn,.detail-head .iconbtn{border-radius:99px}
+.report-mast .brand{min-height:42px}.topbar{align-items:flex-end;margin-bottom:12px}.topbar h1{font-weight:730;letter-spacing:-.07em}
+.brand b{font-size:16px}.brand svg{width:23px}.top-actions{background:transparent}
+.intro{margin:0 0 18px}.intro p{color:var(--muted);margin:0}.intro .select{border-radius:13px}
+.intro h2{font-size:17px}.intro p:empty{display:none}.shell{padding-bottom:64px}
+.kpis{display:grid;grid-template-columns:1.5fr repeat(3,1fr);gap:12px;border:0;padding:0;margin:0 0 17px}
+.kpis .kpi,.kpis .kpi+.kpi{position:relative;overflow:hidden;min-width:0;padding:20px;text-align:left;border:1px solid color-mix(in srgb,var(--glass-rim) 46%,transparent);border-radius:22px;background:var(--surface2)}
+.kpis .kpi[data-view=urls]{order:-1;background:linear-gradient(128deg,var(--surface1),color-mix(in srgb,var(--surface1) 78%,#6b5ca4))}
+.kpis .kpi[data-view=changes]{background:var(--surface3)}.kpis .kpi[data-view=ai]{background:var(--surface4)}
+.kpi .labelrow{font-size:14px}.kpi .metric{font:650 clamp(34px,4vw,53px)/1.16 system-ui;letter-spacing:-.065em;margin:11px 0 5px}
+.kpi .metric span{font-size:14px;letter-spacing:0;margin-left:4px}.kpi .delta{color:var(--muted);font-size:12px}
+.kpi[data-view=urls] .kpi-icon{opacity:0}.kpi[data-view=urls]::after{content:"";pointer-events:none;position:absolute;right:15px;top:50%;width:55px;height:61px;transform:translateY(-50%) rotate(26deg);border-radius:37% 56% 43% 52%;background:radial-gradient(ellipse at 28% 17%,#fff9,transparent 30%),conic-gradient(from -40deg at 42% 52%,#e9dcffa8,#b4b7f66b,#514577,#dbb7ed,#8278b3,#c7d0fb);box-shadow:inset -3px -2px 4px #efeaff85,inset 1px 2px 4px #fffa,0 10px 20px #170d352e}
+.kpi:active,.quick-nav button:active{scale:.98}.panel-pad{padding:clamp(16px,2vw,26px)}
+.feature-stats{background:var(--surface1);padding:14px;gap:12px}.feature-stats>div{background:transparent}.feature-site h4{margin-top:22px}
+.activity-group{border-radius:16px}.detail-window{background:var(--lens);padding:3px;border-color:var(--glass-rim);box-shadow:inset 0 1px 2px var(--glass-glint),inset -1px -1px 2px var(--edge-blue),0 18px 58px #06031177}
+.detail-head{background:var(--glass-surface);border-radius:20px 20px 0 0}.detail-body{background:var(--panel-solid);border-radius:0 0 20px 20px}.detail-window::backdrop{background:#0c091e99}
+@supports(backdrop-filter:blur(1px)){.detail-window,.contents-frame{backdrop-filter:blur(18px) saturate(135%);-webkit-backdrop-filter:blur(18px) saturate(135%)}.contents-frame{background:var(--lens)}}
+@media(max-width:700px){
+ .shell{padding:10px 15px 112px}.topbar{margin-top:24px;display:block}.date-pill{font-size:11px}.top-actions{margin-top:6px}
+ .report-mast{display:flex;justify-content:space-between;top:8px;padding:3px 8px}.mast-tools{margin-inline-start:auto}
+ .quick-nav{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(calc(100% - 26px),500px);box-sizing:border-box;padding:5px;gap:2px;border-radius:26px;border:1px solid var(--glass-rim);background:var(--menu-bg);box-shadow:inset 1px 1px 1px var(--glass-glint),inset -1px -1px 2px var(--edge-blue),0 8px 24px #110b2580}
+ @supports(backdrop-filter:blur(1px)){.quick-nav{background:var(--lens);backdrop-filter:blur(16px) saturate(145%);-webkit-backdrop-filter:blur(16px) saturate(145%)}}
+ .quick-nav button{display:flex;min-height:47px;line-height:1.2;flex-direction:column;gap:3px;font-size:11px;border-radius:22px}.quick-nav button .ico{height:17px;width:17px}
+ .quick-nav button[aria-current=page]{background:var(--glass-surface)}
+ .intro{align-items:start;gap:8px;flex-wrap:wrap}.intro p{font-size:13px}.intro h2{font-size:16px}
+ .kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .kpis .kpi,.kpis .kpi+.kpi{padding:14px 10px;min-height:100px}.kpi .labelrow{font-size:12px;line-height:1.3;white-space:normal}.kpi .kpi-icon{display:none}.kpi .metric{font-size:30px}.kpi .delta{line-height:1.4;font-size:11px}
+ .kpis .kpi[data-view=urls]{grid-column:1/-1;padding:18px 20px;min-height:130px}.kpi[data-view=urls]::after{width:84px;height:92px;right:29px}.kpi[data-view=urls] .metric{font-size:45px}
+ [data-screen=risk] #rows table,[data-screen=risk] #rows tbody,[data-screen=risk] #rows tr{display:block}
+ [data-screen=risk] #rows table{min-width:0;width:100%;white-space:normal}
+ [data-screen=risk] #rows thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ [data-screen=risk] #rows tr[data-row]{background:var(--panel);margin:10px 12px;padding:12px;border:1px solid var(--line);border-radius:16px}
+ [data-screen=risk] #rows td{display:block;padding:3px 2px;width:auto;max-width:none;border:0;white-space:normal;overflow-wrap:anywhere}
+ [data-screen=risk] #rows td:first-child{color:var(--accent);font-weight:700;font-size:15px}
+ [data-screen=risk] #rows td:nth-child(3)::before{content:"HTTP  "}[data-screen=risk] #rows td:nth-child(5)::before{content:"기록 "}[data-screen=risk] #rows td:nth-child(5)::after{content:"건"}
+}
+@media(prefers-reduced-transparency:reduce){.detail-window,.contents-frame,.mast-lens,.quick-nav{background:var(--menu-bg);backdrop-filter:none;-webkit-backdrop-filter:none}}
+/* Dashboard opens at the report picker. Keep its heading available to keyboard and screen-reader users. */
+html[data-screen=dashboard] .topbar {position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+html[data-screen=dashboard] .top-actions {display:none}
+.dashboard-picker {display:flex;justify-content:flex-end;margin:16px 0 12px}
+
+:root{--url-response:#8065c5;--url-excluded:#dc935d;--url-unlinked:#70a5b6;--url-transport:#ca658e;--url-error:#ac769e;--url-unknown:#a6a4b2;--peak-ink:#9b5220}
+html[data-theme=dark]{--url-response:#bea2f6;--url-excluded:#efa877;--url-unlinked:#86c7d4;--peak-ink:#ffc189}
+.viz-card .panel-head{align-items:center;gap:8px;flex-wrap:wrap}.viz-card h3{margin:0}.v-tag,.v-choice{display:inline-flex;align-items:center;gap:6px;border-radius:20px;background:var(--accent-bg);color:var(--accent);padding:4px 10px;font-size:12px;font-weight:700}
+.v-table{width:100%;min-width:0;border-collapse:collapse;table-layout:auto;font-size:13px;color:var(--text)}
+.v-table th,.v-table td{position:static;background:transparent;border:0;border-bottom:1px solid var(--line);padding:9px 2px;text-align:start;font-weight:500;white-space:normal}
+.v-table th:not(:first-child),.v-table td{text-align:end;white-space:nowrap}
+.v-table thead th{color:var(--muted);font-size:11px;font-weight:600}
+.v-choice{color:var(--muted);background:color-mix(in srgb,var(--line) 40%,transparent)}.v-choice.on{color:var(--green);background:var(--green-bg)}.v-choice i{font-style:normal}
+.v-metrics,.request-load .load-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:14px 0 0}
+.v-metrics>div,.load-stats>div{border-radius:12px;background:var(--panel);border:1px solid var(--line);padding:10px}.v-metrics small,.v-pop small{color:var(--muted);display:block;font-size:12px}
+.v-metrics b{display:block;font-size:20px;margin-top:4px}.v-metrics>div:first-child,.load-stats>div:first-child{background:var(--surface1)}
+.v-cover{display:flex;align-items:center;gap:clamp(16px,3vw,36px);padding:14px 0 20px}
+.v-ring{width:104px;height:104px;border-radius:50%;display:grid;place-items:center;flex:none}.v-ring>div{width:78%;height:78%;border-radius:50%;background:var(--panel-solid);display:grid;place-content:center;text-align:center}
+.v-ring b{font-size:22px;line-height:1.2}.v-ring small{font-size:10px;color:var(--muted)}.v-pop strong{display:block;font-size:30px;line-height:1.4;letter-spacing:-.05em}.v-pop span,.v-foot{font-size:12px;color:var(--muted)}.v-foot{margin:12px 0 0}
+.v-legend th i{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:7px}.v-legend td{padding-left:8px}.v-legend td:last-child{color:var(--muted)}
+.request-load .load-stats{grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:16px}.request-load .load-stats dd{margin-bottom:0}.request-load .load-plot{height:106px;border-radius:6px 6px 0 0}
+@media(max-width:650px){.v-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.request-load .load-stats{grid-template-columns:repeat(6,minmax(0,1fr))}.load-stats>div{grid-column:span 2}.load-stats>div:nth-child(-n+2){grid-column:span 3}.v-table th,.v-table td{font-size:12px}.v-table thead th{font-size:11px}}
+
+html[data-theme=dark]{
+  --wall:#000;--bg:#000;--panel:#151619;--panel-solid:#17181c;--menu-bg:#17171c;
+  --line:#34353d;--text:#f5f5f8;--muted:#b6b6c2;--lens:#15151dc7;
+  --surface1:#262534;--surface2:#24252c;--surface3:#302a25;--surface4:#1e2b2e;
+  --accent-bg:#2b2737;--glass-rim:#7f778e83;--edge-blue:#9caad862;--glass-glint:#e9deff70
+}
+html[data-theme=dark] body{background:#000}
+html[data-screen=dashboard] .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+html[data-screen=dashboard] .kpis>.kpi{
+  --flare:#8860d5;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;
+  min-width:0;min-height:128px;grid-column:auto;position:relative;padding:17px 17px 15px;gap:0;
+  border:1px solid color-mix(in srgb,var(--line) 78%,transparent);border-radius:16px;
+  background:radial-gradient(85% 110% at 99% 0%,color-mix(in srgb,var(--flare) 19%,transparent),transparent 68%),var(--panel-solid)
+}
+html[data-screen=dashboard] .kpi[data-view=assets]{--flare:#4982b8}
+html[data-screen=dashboard] .kpi[data-view=changes]{--flare:#bd8f4c}
+html[data-screen=dashboard] .kpi[data-view=ai]{--flare:#7187d0}
+html[data-screen=dashboard] .kpi[data-view=urls]::after{content:none}
+html[data-screen=dashboard] .kpi .metric{order:-1;font-size:clamp(34px,4.2vw,51px);line-height:1.1;margin:0 0 12px;color:var(--text);font-variant-numeric:tabular-nums}
+html[data-screen=dashboard] .kpi .metric span{font-size:13px;font-weight:540;margin-left:3px;color:var(--muted)}
+html[data-screen=dashboard] .kpi .labelrow{font-size:14px;font-weight:650;line-height:1.4;color:var(--text)}
+html[data-screen=dashboard] .kpi .delta{margin-top:4px;font-size:11px;line-height:1.45;color:var(--muted)}
+html[data-screen=dashboard] .kpi .kpi-icon{display:none}
+html[data-screen=dashboard] .kpi:hover,html[data-screen=dashboard] .kpi:focus-visible{border-color:var(--accent)}
+.host-strip{display:flex;height:12px;overflow:hidden;border-radius:5px;background:var(--line);margin:18px 0 12px}
+.host-strip span{flex-basis:0;box-shadow:inset -1px 0 var(--panel-solid)}
+.host-breakdown{list-style:none;padding:0;margin:0}
+.host-breakdown li{display:grid;grid-template-columns:9px minmax(0,1fr) auto 50px;align-items:baseline;gap:8px;padding:8px 0;font-size:13px}
+.host-breakdown li+li{border-top:1px solid var(--line)}
+.host-breakdown i{width:8px;height:8px;align-self:center;border-radius:3px}
+.host-breakdown span{overflow-wrap:anywhere}.host-breakdown b,.host-breakdown small{text-align:right;font-variant-numeric:tabular-nums}.host-breakdown small{font-size:12px;color:var(--muted)}
+.host-tone-0{background:#669eef}.host-tone-1{background:#ac90df}.host-tone-2{background:#57bba9}.host-tone-3{background:#dca167}.host-tone-4{background:#9e9fab}
+@media(max-width:700px){html[data-screen=dashboard] .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+html[data-screen=dashboard] .kpis>.kpi{min-height:118px;padding:15px}html[data-screen=dashboard] .kpi .metric{font-size:35px;margin-bottom:9px}}
+</style></head>
 <body>
 <div class="shell">
 <header class="report-mast">
@@ -681,12 +779,14 @@ function runPicker() {
     '<option value="'+i+'" '+(i===current?'selected':'')+'>'+escape(dateLabel(r))+'</option>').join('')+'</select></label>';
 }
 function intro(title, description='') {
-  return '<div class="intro"><div><h2>'+escape(title)+'</h2><p>'+escape(description)+'</p></div>'+runPicker()+'</div>';
+  if (view==='dashboard') return '<div class="dashboard-picker">'+runPicker()+'</div>';
+  const heading=title===$('pageTitle').textContent?'':'<h2>'+escape(title)+'</h2>';
+  return '<div class="intro"><div>'+heading+'<p>'+escape(description)+'</p></div>'+runPicker()+'</div>';
 }
 function nav() {
   const available = reportMenus();
   const priority = run.archiveRecon ? ['dashboard','archiveAssets','archiveChanges'] : ['dashboard','risk','features','urls','http'];
-  const quick = priority.map(key=>available.find(item=>item[0]===key)).filter(Boolean).slice(0,3);
+  const quick = priority.map(key=>available.find(item=>item[0]===key)).filter(Boolean).slice(0,4);
   function button([key,label,symbol]) {
     const current = view===key ? ' aria-current="page"' : '';
     return '<button type="button" data-view="'+key+'"'+current+'>'+icon(symbol)+'<span>'+label+'</span></button>';
@@ -716,18 +816,13 @@ function hostChart() {
   if (groups.length === 4 && groups.reduce((sum,group)=>sum+group.count,0)<total) {
     groups[3] = {label:'기타 호스트', count:total-groups[0].count-groups[1].count-groups[2].count};
   }
-  function tiles(index) {
-    const {label,count} = groups[index];
-    const tile = '<div class="host-tile tone-'+index+'" style="flex:'+Number(count)+'" title="'+escape(label)+' · '+count.toLocaleString()+'건">'+
-      '<span>'+escape(label)+'</span><b>'+count.toLocaleString()+'</b></div>';
-    if (index===groups.length-1) return tile;
-    const rest = groups.slice(index+1).reduce((sum,group)=>sum+group.count,0);
-    return tile+'<div class="host-split" style="flex:'+rest+'">'+tiles(index+1)+'</div>';
-  }
-  const labels = groups.map(({label,count},i)=>'<li><i class="tone-'+i+'"></i><span>'+escape(label)+'</span><b>'+count.toLocaleString()+'</b></li>').join('');
-  const small = groups.some(group=>group.count/total<0.13);
-  return heading+'<div class="host-map" aria-hidden="true">'+tiles(0)+'</div>'+
-    '<ul aria-label="호스트별 URL 수" class="host-legend'+(small?' show-legend':'')+'">'+labels+'</ul>';
+  const listed=groups.reduce((sum,g)=>sum+g.count,0);
+  if(listed<total) groups.push({label:'기타 호스트',count:total-listed});
+  const segments=groups.map(({count},i)=>'<span class="host-tone-'+i+'" style="flex-grow:'+count+'"></span>').join('');
+  const labels=groups.map(({label,count},i)=>'<li><i aria-hidden="true" class="host-tone-'+i+'"></i><span>'+escape(label)+'</span><b>'+
+    count.toLocaleString()+'건</b><small>'+(100*count/total).toLocaleString('ko-KR',{maximumFractionDigits:1})+'%</small></li>').join('');
+  return heading+'<div class="host-strip" aria-hidden="true">'+segments+'</div>'+
+    '<ul class="host-breakdown" aria-label="호스트별 URL 수와 비율">'+labels+'</ul>';
 }
 
 function chart() {
@@ -1322,7 +1417,7 @@ function loadTimeSeries(series,seconds) {
   const start=bins[0].startMs, end=bins[bins.length-1].startMs+seconds*1000, span=end-start;
   const bars=bins.filter(b=>b.peak>0).map(b=>{
     const x=1000*(b.startMs-start)/span,height=88*b.peak/Math.max(1,series.peak);
-    return '<rect x="'+x+'" y="'+(88-height)+'" width="'+(1000*seconds*1000/span)+'" height="'+height+'"><title>'+
+    return '<rect fill="'+(b.peak===series.peak?'var(--peak-ink)':'currentColor')+'" x="'+x+'" y="'+(88-height)+'" width="'+(1000*seconds*1000/span)+'" height="'+height+'"><title>'+
       escape(loadTime(b.startMs)+' KST · 최대 '+b.peak+'건')+'</title></rect>';
   }).join('');
   const rows=bins.map(b=>[loadTime(b.startMs),b.peak,b.starts,b.http429,b.http5xx,b.errors,loadStageCounts(b.atPeak)||'—']);
@@ -1363,8 +1458,8 @@ function loadSeriesPanel(series) {
   };
   const hostsNotice=series.hostsOmitted?'<p>추가 호스트 '+escape(series.hostsOmitted)+'개는 표시 한도를 넘었습니다.</p>':'';
   return '<section data-load-series><dl class="load-stats">'+stats.map(([label,n])=>
-    '<div><dt>'+label+'</dt><dd>'+escape(n)+'건</dd></div>').join('')+'</dl>'+peakNote+picker+
-    '<div data-load-timeline>'+loadTimeSeries(series,series.bucketSeconds)+'</div>'+
+    '<div><dt>'+label+'</dt><dd>'+escape(n)+'건</dd></div>').join('')+'</dl>'+picker+
+    '<div data-load-timeline>'+loadTimeSeries(series,series.bucketSeconds)+'</div>'+peakNote+
     breakdown('호스트별 요청 집중도',series.hosts,'host',hostsNotice)+
     breakdown('단계별 요청 집중도',series.tools,'tool')+'</section>';
 }
@@ -1382,13 +1477,15 @@ function executionSummaryCard(snapshot) {
       restore_failed:'이전 보고서 복원 실패'})[history?.state]||'비교 기준 미확인';
   const evidence=load&&['measured','empty','archive-only'].includes(load.state);
   const count=key=>evidence&&Number.isSafeInteger(load[key])?load[key].toLocaleString('ko-KR')+'건':'미계측';
-  const rows=[['실행 모드',mode||'미기록'],['스크린샷',selection(options.screenshots)],
-    ['기능별 패킷 분류',selection(options.featurePacketClassification)],
-    ['외부 검증',selection(options.externalVerification)],['이력 비교',historyState],
-    ['계측 요청',count('requests')],['최대 동시 요청',count('peak')],
-    ['전송·수신 오류',count('errors')],['오류 중 시간 초과',count('timeouts')]];
-  return '<article class="panel panel-pad execution-summary"><div class="panel-head"><h3>실행 옵션과 요청 계측</h3></div>'+
-    '<dl>'+rows.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+escape(value)+'</dd></div>').join('')+'</dl>'+
+  const flags=[['스크린샷',options.screenshots],['기능별 패킷 분류',options.featurePacketClassification],['외부 검증',options.externalVerification]];
+  const totals=[['계측 요청','requests'],['최대 동시 요청','peak'],['전송·수신 오류','errors'],['오류 중 시간 초과','timeouts']];
+  return '<article class="panel panel-pad execution-summary viz-card" id="execution-viz"><div class="panel-head"><h3>실행 옵션과 요청 계측</h3><span class="v-tag">'+escape(mode||'모드 미기록')+'</span></div>'+
+    '<table class="v-table"><thead><tr><th scope="col">실행 옵션</th><th scope="col">상태</th></tr></thead><tbody>'+
+    flags.map(([label,value])=>{
+      const status=selection(value), on=status==='선택';
+      return '<tr><th scope="row">'+label+'</th><td><span class="v-choice '+(on?'on':'')+'"><i aria-hidden="true">'+(on?'✓':'–')+'</i>'+status+'</span></td></tr>';
+    }).join('')+'<tr><th scope="row">이력 비교</th><td>'+escape(historyState)+'</td></tr></tbody></table>'+
+    '<div class="v-metrics">'+totals.map(([label,key])=>'<div><small>'+label+'</small><b>'+count(key)+'</b></div>').join('')+'</div>'+
     (load?.partial||load?.truncated?'<p class="recon-note">일부 요청 구간만 계측되었습니다.</p>':'')+'</article>';
 }
 function requestLoadPanel(load) {
@@ -1400,7 +1497,7 @@ function requestLoadPanel(load) {
     const empty=load.state==='empty'?'기록한 단계에서 관찰된 요청은 0건입니다.':'집계할 시작·종료 기록이 없어 동시 요청 수를 확인할 수 없습니다.';
     return head+'<p>'+empty+'</p>'+coverage+'</article>';
   }
-  return head+'<p>대상 서비스로 향한 요청을 한국 시간(KST)으로 표시합니다. 같은 시간대의 429·5xx 응답과 서버 지표를 함께 보면 부하 여부를 판단할 수 있습니다.</p>'+
+  return head+'<p>한국 시간(KST) 기준 · 가장 높았던 구간을 강조했습니다.</p>'+
     (load.partial?'<p><b>일부 구간 실측</b> · 기록된 구간에서 동시에 진행된 요청을 셉니다. 전체 동시 요청 수는 더 클 수 있습니다.</p>':'')+
     loadSeriesPanel(load)+coverage+'</article>';
 }
@@ -1425,13 +1522,23 @@ function urlEvidence(status) {
 }
 function coverageCard(info) {
   if(!info?.counts) return '';
-  const count=n=>Number.isSafeInteger(n)?n.toLocaleString()+'건':'미기록';
-  const rows=[['보고서 고유 URL',info.total],['검사 작업에 배정한 URL',info.assigned],
-    ...Object.entries(coverageLabels).map(([key,label])=>[label,info.counts[key]])];
-  return '<article class="panel panel-pad execution-summary"><div class="panel-head"><h3>URL별 검사 결과 확인 범위</h3>'+
-    '<button class="link-btn" data-view="http">URL별 근거 ›</button></div><dl>'+rows.map(([label,n])=>
-    '<div><dt>'+escape(label)+'</dt><dd>'+count(n)+'</dd></div>').join('')+'</dl>'+
-    '<p class="recon-note">배정 건수는 작업 입력 목록을 기준으로 합니다. URL별 집계는 보고서에 저장된 마지막 결과를 기준으로 합니다.</p></article>';
+  const valid=n=>Number.isSafeInteger(n)&&n>=0;
+  const fmt=n=>valid(n)?n.toLocaleString('ko-KR')+'건':'미기록';
+  const entries=Object.entries(coverageLabels).map(([key,label])=>({key,label,n:info.counts[key]}));
+  const complete=valid(info.total)&&info.total>0&&entries.every(r=>valid(r.n))&&entries.reduce((sum,r)=>sum+r.n,0)===info.total;
+  let pos=0;
+  const slices=complete?entries.filter(r=>r.n>0).map(r=>{
+    const start=pos;pos+=100*r.n/info.total;
+    return 'var(--url-'+r.key+') '+start+'% '+pos+'%';
+  }).join(','):'';
+  const pct=n=>(100*n/info.total).toLocaleString('ko-KR',{maximumFractionDigits:1})+'%';
+  const graph=complete?'<div class="v-ring" aria-hidden="true" style="background:conic-gradient('+slices+')"><div><b>'+pct(info.counts.response)+'</b><small>응답 확인</small></div></div>':'';
+  return '<article class="panel panel-pad execution-summary viz-card" id="coverage-viz"><div class="panel-head"><h3>URL별 검사 결과 확인 범위</h3>'+
+    '<button class="link-btn" data-view="http">URL별 근거 ›</button></div><div class="v-cover">'+graph+
+    '<div class="v-pop"><small>보고서 고유 URL</small><strong>'+fmt(info.total)+'</strong><span>검사 작업 배정 <b>'+fmt(info.assigned)+'</b></span></div></div>'+
+    '<table class="v-table v-legend"><thead><tr><th scope="col">검사 결과</th><th scope="col">건수</th>'+(complete?'<th scope="col">비율</th>':'')+'</tr></thead><tbody>'+
+    entries.map(r=>'<tr><th scope="row"><i style="background:var(--url-'+r.key+')" aria-hidden="true"></i>'+r.label+'</th><td>'+fmt(r.n)+'</td>'+(complete?'<td>'+pct(r.n)+'</td>':'')+'</tr>').join('')+
+    '</tbody></table><p class="v-foot">배정 건수는 작업 입력 목록 기준이며, 결과는 URL별 마지막 기록 기준입니다.</p></article>';
 }
 function hostRows() {
   const observations=run.hostCoverage||{};
@@ -1551,6 +1658,7 @@ function gallery() {
 function render() {
   const title=reportMenus().find(m=>m[0]===view)[1];
   $('pageTitle').textContent=title; $('generatedAt').textContent=dateLabel(run); nav();
+  document.documentElement.dataset.screen=view;
   table=makeTable();
   let body;
   if (view==='dashboard') body=overview();
