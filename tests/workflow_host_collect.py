@@ -26,10 +26,12 @@ class WorkflowCollectTests(unittest.TestCase):
                          if "./collect_urls.sh" in step.get("run", ""))
         self.assertEqual(collector["env"]["FEATURE_PACKET_CLASSIFICATION"], enabled_expr)
         steps = workflow["jobs"]["excel-reporter"]["steps"]
-        gate = next(step for step in steps if step.get("id") == "bookshop")
-        self.assertEqual(gate["if"], "inputs.mode == 'full' && inputs.feature_packet_classification")
-        for command in ("pip install playwright", "bookshop_walk.py", "verify_bookshop_html.py"):
-            step = next(step for step in steps if command in step.get("run", ""))
+        upstream = workflow["jobs"]["recon-node"]["steps"]
+        gate = next(step for step in upstream if step.get("id") == "bookshop")
+        self.assertEqual(gate["if"], "matrix.group == '00' && inputs.mode == 'full' && inputs.feature_packet_classification")
+        for command, job_steps in (("pip install playwright", upstream), ("bookshop_walk.py", upstream),
+                                   ("verify_bookshop_html.py", steps)):
+            step = next(step for step in job_steps if command in step.get("run", ""))
             self.assertEqual(step["if"], "steps.bookshop.outputs.enabled == 'true'")
         report = next(step for step in steps if "--feature-walk" in step.get("run", ""))
         self.assertEqual(report["env"]["BOOKSHOP"], "${{ steps.bookshop.outputs.enabled }}")
@@ -49,8 +51,8 @@ class WorkflowCollectTests(unittest.TestCase):
                                     ("*.dhwns5285.chatgpt.site", False)):
                 with self.subTest(target=target):
                     output.write_text("")
-                    (work / "targets.txt").write_text(target + "\n")
-                    subprocess.run(["bash", "-e", "-c", gate["run"]], cwd=work, env=env, check=True)
+                    env.update(TARGET_DOMAINS=target, RUNNER_TEMP=str(work))
+                    subprocess.run(["bash", "-e", "-c", gate["run"]], cwd=ROOT, env=env, check=True)
                     self.assertEqual(output.read_text().splitlines(), ["enabled=true"] if enabled else [])
 
     def test_dispatch_uses_one_scope_for_all_modes(self):

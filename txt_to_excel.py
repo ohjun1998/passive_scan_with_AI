@@ -5,8 +5,8 @@ import json
 import posixpath
 import sqlite3
 import shutil
-import asyncio
-import time
+from archive_observations import archive_timestamp
+from indexed_pages import scoped_url
 from collections import Counter
 from itertools import groupby
 from datetime import datetime
@@ -21,13 +21,6 @@ from urllib.parse import urlparse, parse_qsl
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
-
-# === DuckDuckGo Dorking 모듈 라이브러리 교체 완료 ===
-try:
-    from duckduckgo_search import DDGS
-    HAS_DDG_SEARCH = True
-except ImportError:
-    HAS_DDG_SEARCH = False
 
 def escape_formula(value):
     if isinstance(value, str) and value.startswith(('=', '+', '-', '@')): return "'" + value
@@ -123,91 +116,42 @@ regex_sensitive_paths = re.compile(r'/(admin|administrator|wp-admin|manage|phpmy
 regex_credential_params = re.compile(r'(?:\?|&)(api_?key|token|jwt|auth|secret|password|pwd|access_?token)=([a-zA-Z0-9\-_\.]{8,})', re.IGNORECASE)
 regex_infra_paths = re.compile(r'/\.(git|svn|hg|aws|ssh|docker)($|/)', re.IGNORECASE)
 
-async def fetch_wayback_first_seen(session, subdomain):
-    url = f"https://web.archive.org/cdx/search/cdx?url={subdomain}/*&limit=1&fl=timestamp&output=json"
-    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) PassiveRecon/1.0"}
-    for attempt in range(3):
-        try:
-            async with session.get(url, headers=headers, timeout=10) as response:
-                if response.status == 200:
-                    data = await response.json()
-                    if len(data) > 1 and len(data[1]) > 0:
-                        ts = data[1][0]
-                        return f"{ts[:4]}-{ts[4:6]}-{ts[6:8]}"
-                    else: return "기록 없음"
-                elif response.status in [429, 503]:
-                    await asyncio.sleep(2)
-                    continue
-                else: break
-        except Exception: await asyncio.sleep(1)
-    return "기록 없음"
+def collected_search_pages(results, targets):
+    pages = {}
+    allowed = set(targets)
+    for path in sorted(results.glob("indexed_pages_[0-9][0-9].json")):
+        shard = json.loads(path.read_text(encoding="utf-8"))
+        for target, urls in shard.items():
+            if target in allowed and isinstance(urls, list):
+                pages.setdefault(target, set()).update(url for url in urls if scoped_url(url, target))
+    return pages
 
-async def fetch_subdomain_status(session, subdomain):
-    try:
-        async with session.get(f"https://{subdomain}", timeout=5, allow_redirects=False) as resp: return str(resp.status)
-    except Exception:
-        try:
-            async with session.get(f"http://{subdomain}", timeout=5, allow_redirects=False) as resp: return str(resp.status)
-        except Exception: return "Dead"
 
-async def analyze_subdomain(session, subdomain):
-    wb_task = asyncio.create_task(fetch_wayback_first_seen(session, subdomain))
-    wb_date = await wb_task
-    return subdomain, wb_date, "NotProbed"
+def collected_wayback_dates(workspace, hosts):
+    dates = {}
+    states = {}
+    paths = [workspace / "inventory" / "wayback-cdx.json",
+             *sorted((workspace / "results").glob("*wayback-cdx*.json"))]
+    for path in paths:
+        if not path.is_file():
+            continue
+        shard = json.loads(path.read_text(encoding="utf-8"))
+        host = shard.get("host")
+        if host not in hosts or shard.get("source") != "wayback-cdx":
+            continue
+        state = shard.get("state")
+        records = shard.get("records", [])
+        if state == "failed" and shard.get("detail") != "missing_artifact":
+            states[host] = "조회 실패"
+        elif state == "ok" and not records and shard.get("inputCount") == 0:
+            states.setdefault(host, "기록 없음")
+        for row in records:
+            if row.get("provider") == "Wayback Machine" and scoped_url(row.get("url"), host):
+                stamp = archive_timestamp(row.get("firstArchive"))
+                if stamp and (host not in dates or stamp[:10] < dates[host]):
+                    dates[host] = stamp[:10]
+    return {**states, **dates}
 
-async def analyze_all_subdomains(subdomains):
-    import aiohttp
-
-    results = {}
-    connector = aiohttp.TCPConnector(limit=20)
-    async with aiohttp.ClientSession(connector=connector) as session:
-        tasks = []
-        for sub in subdomains:
-            tasks.append(analyze_subdomain(session, sub))
-            if len(tasks) >= 20:
-                batch_results = await asyncio.gather(*tasks)
-                for sub, wb_date, status in batch_results: results[sub] = {"wayback": wb_date, "status": status}
-                tasks = []
-                await asyncio.sleep(1) 
-        if tasks:
-            batch_results = await asyncio.gather(*tasks)
-            for sub, wb_date, status in batch_results: results[sub] = {"wayback": wb_date, "status": status}
-    return results
-
-def run_duckduckgo_dorking(targets):
-    if not HAS_DDG_SEARCH:
-        print("[-] duckduckgo-search 패키지가 없어 Dorking을 건너뜁니다.")
-        return []
-
-    print(f"\n[*] 🦆 DuckDuckGo Dorking OSINT 엔진 가동 (대상: {len(targets)}개)")
-    results = []
-    for raw_target in targets:
-        base_domain = raw_target[2:] if raw_target.startswith('*.') else raw_target
-        dorks = [
-            f'site:{base_domain} ext:log OR ext:env OR ext:bak OR ext:sql OR ext:db',
-            f'site:{base_domain} inurl:admin OR inurl:swagger OR inurl:api_key OR inurl:graphql',
-            f'site:{base_domain} intitle:"index of"'
-        ]
-        for dork in dorks:
-            print(f"  [+] 검색 중: {dork}")
-            try:
-                with DDGS() as ddgs:
-                    for r in ddgs.text(dork, max_results=10):
-                        url = r.get('href')
-                        if not url: continue
-                        
-                        risk = "Low"
-                        if any(x in url.lower() for x in ['.log', '.env', '.sql', '.bak', '.db']): risk = "🚨 High (민감 파일)"
-                        elif "admin" in url.lower() or "swagger" in url.lower(): risk = "⚠️ Medium (관리자/API)"
-                        elif "index of" in dork: risk = "⚠️ Medium (디렉토리 리스팅)"
-
-                        results.append({"target": base_domain, "dork": dork, "url": url, "risk": risk})
-            except Exception as e:
-                print(f"  [-] DuckDuckGo 검색 에러: {e}")
-                time.sleep(2) 
-                continue 
-            time.sleep(3)
-    return results
 
 def read_crawl_features(results, targets):
     """Join only this run's scoped Katana shards, including partial and empty collections."""
@@ -257,7 +201,7 @@ def read_crawl_features(results, targets):
     return {"pages": pages, "limitations": dict(limits), "missingInputs": missing, "partialInputs": partial}
 
 
-def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=Path("."), output_dir=Path("reports"),
+def build_advanced_excel_report(*, include_excel=True, offline=True, workspace=Path("."), output_dir=Path("reports"),
                                 feature_walk_path=None, feature_discovery=None, load_mode=None,
                                 load_screenshots=None, load_workers=None, external_verification=None):
     print("[+] 초고속 SQLite DB 기반 차분 분석 엔진 가동 중...", flush=True)
@@ -471,7 +415,7 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
                       and probe_state(url, status_codes, blacklist_words, junk_extensions) == status]
     reviews = {row[0]: row[1:] for row in cursor.execute("SELECT url, status, owner, note FROM endpoint_reviews")}
 
-    dork_results = [] if offline else run_duckduckgo_dorking(targets)
+    search_pages = collected_search_pages(workspace / "results", targets)
 
     now_str = datetime.now().strftime("%Y%m%d_%H%M")
 
@@ -515,7 +459,7 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
         "No", "타겟 도메인", "🌟 서브도메인 (누적/신규)", "📊 누적 / 🔥 신규 URL", 
         "Katana 탐지", "jsluice (누적 / 신규)", "TruffleHog 탐지",
         "웹 서버 탐지", "기술 스택 탐지",
-        "🔍 OSINT Dorks", "키워드 일치 URL",
+        "공개 검색 URL", "키워드 일치 URL",
         "🔑 인증(Auth)", "📦 객체(Object)", "📁 파일(File)", "💸 자금(Money)", "🛠️ 관리자(Admin)",
         "🟢 2xx 성공", "🟠 403/401 (권한)", "🔴 500대 (에러)"
     ]
@@ -531,7 +475,7 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
     g_passive_tot = g_passive_new = 0
     g_katana_tot = 0
     g_jsluice_tot = g_jsluice_new = 0
-    g_truf = g_server_tot = g_tech_tot = g_dorks = g_high_value = g_2xx = g_40x = g_50x = 0
+    g_truf = g_server_tot = g_tech_tot = total_search_urls = g_high_value = g_2xx = g_40x = g_50x = 0
     g_auth = g_obj = g_file = g_money = g_admin = 0 # 전체 누적 변수
 
     previous_subdomains = {row[0] for row in prior["assets"] if row} if compared else set()
@@ -541,13 +485,12 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
     domain_sheets_data = []
 
     for raw_target, url_map in matrix_data.items():
-        base_domain_for_dork = raw_target[2:] if raw_target.startswith('*.') else raw_target
-        domain_dork_count = sum(1 for d in dork_results if d['target'] == base_domain_for_dork)
+        domain_search_count = len(search_pages.get(raw_target, ()))
 
         cursor.execute("SELECT passive_tot FROM target_stats WHERE target = ?", (raw_target,))
         has_db = cursor.fetchone()
 
-        if not url_map and not has_db and domain_dork_count == 0: continue
+        if not url_map and not has_db and domain_search_count == 0: continue
 
         sheet_title = re.sub(r'[\\/\?\*\:\[\]]', '_', raw_target)[:30]
         postman_folder = {"name": raw_target, "item": []}
@@ -621,7 +564,7 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
         g_truf += trufflehog_count
         g_server_tot += domain_server_count
         g_tech_tot += domain_tech_count
-        g_dorks += domain_dork_count
+        total_search_urls += domain_search_count
         g_high_value += domain_high_value_count
         g_2xx += count_2xx; g_40x += count_40x; g_50x += count_50x
         
@@ -632,7 +575,7 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
             f"{new_passive_tot} / {domain_new_count if compared else baseline_label}", domain_katana_count,
             f"{new_jsluice_tot} / {jsluice_new if compared else baseline_label}", trufflehog_count,
             domain_server_count, domain_tech_count,
-            domain_dork_count, domain_high_value_count, 
+            domain_search_count if raw_target in search_pages else "미수집", domain_high_value_count,
             count_auth, count_obj, count_file, count_money, count_admin, # 추가된 카운트 반영
             count_2xx, count_40x, count_50x
         ])
@@ -647,14 +590,14 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
                 else: cell.font = Font(name='Malgun Gothic', color='777777', italic=True)
             elif c == 3 and new_sub_count > 0: cell.font = Font(name='Malgun Gothic', bold=True, color='E83E8C')
 
-            if today_passive_count > 0 or domain_dork_count > 0:
+            if today_passive_count > 0 or domain_search_count > 0:
                 if c == 4 and domain_new_count > 0: cell.font = Font(name='Malgun Gothic', bold=True, color='E83E8C')
                 elif c == 5 and domain_katana_count > 0: cell.font = Font(name='Malgun Gothic', bold=True, color='E83E8C')
                 elif c == 6 and jsluice_new > 0: cell.font = Font(name='Malgun Gothic', bold=True, color='E83E8C')
                 elif c == 7 and trufflehog_count > 0: cell.font = Font(name='Malgun Gothic', bold=True, color='E83E8C')
                 elif c == 8 and domain_server_count > 0: cell.font = Font(name='Malgun Gothic', bold=True, color='28A745')
                 elif c == 9 and domain_tech_count > 0: cell.font = Font(name='Malgun Gothic', bold=True, color='17A2B8')
-                elif c == 10 and domain_dork_count > 0: cell.font = Font(name='Malgun Gothic', bold=True, color='E83E8C')
+                elif c == 10 and domain_search_count > 0: cell.font = Font(name='Malgun Gothic', bold=True, color='E83E8C')
                 elif c == 11 and domain_high_value_count > 0: cell.font = Font(name='Malgun Gothic', bold=True, color='E83E8C')
                 # 추가된 기능 카운트 색상 하이라이팅
                 elif c == 12 and count_auth > 0: cell.font = Font(name='Malgun Gothic', bold=True, color='E83E8C')
@@ -706,10 +649,9 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
                     "priority": get_status_priority(current_status)
                 })
 
-    subdomain_analysis_results = {}
-    if global_current_subdomains and not offline:
-        print(f"[*] Wayback 연혁 분석 가동 (대상 서버 상태 확인 생략, 총 {len(global_current_subdomains)}개)...", flush=True)
-        subdomain_analysis_results = asyncio.run(analyze_all_subdomains(list(global_current_subdomains)))
+    capture_dates = collected_wayback_dates(workspace, global_current_subdomains)
+    dated = sum(value[:1].isdigit() for value in capture_dates.values())
+    print(f"저장된 Wayback 캡처일 {dated}/{len(global_current_subdomains)}개 호스트", flush=True)
 
     # =========================================================================
     # 3. 규칙 일치 근거별 검토 후보 시트 생성
@@ -766,7 +708,7 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
             (url, "", str(probe_state(url, status_codes, blacklist_words, junk_extensions)))
             for url in all_today_raw_urls
         ]})
-        subs_headers = ["No", "📡 호스트 루트 상태", "🌐 서브도메인 (Subdomain)", "📅 최초 발견일 (Wayback)",
+        subs_headers = ["No", "📡 호스트 루트 상태", "🌐 서브도메인 (Subdomain)", "📅 수집 기록 중 가장 이른 Wayback 캡처일",
                         "🔥 신규 여부", "하위 URL 응답 수", "하위 URL 수", "루트 주소별 상태"]
         ws_subs.append(subs_headers)
         for c in range(1, len(subs_headers) + 1):
@@ -777,8 +719,8 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
         sorted_subs = sorted(list(global_current_subdomains), key=lambda x: (x not in global_new_subdomains, x))
         for sub in sorted_subs:
             is_new_mark = ("🌟 신규" if sub in global_new_subdomains else "-") if compared else baseline_label
-            analysis = subdomain_analysis_results.get(sub, {"wayback": "기록 없음", "status": "NotProbed"})
-            first_seen, status = analysis["wayback"], analysis["status"]
+            first_seen = capture_dates.get(sub, "날짜 미수집")
+            status = "NotProbed"
             observation = host_observations[sub]
             roots = observation["roots"]
             root_details = "\n".join(f"{origin} {', '.join(states)}" for origin, states in sorted(roots.items()))
@@ -797,36 +739,20 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
                     cell.font = Font(name='Malgun Gothic', bold=True, color='FFFFFF'); cell.alignment = align_center
                 elif c == 3: cell.alignment = align_left
                 elif c == 8: cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
-                elif c == 4 and first_seen != "기록 없음": cell.font = Font(name='Malgun Gothic', bold=True, color='28A745'); cell.alignment = align_center
+                elif c == 4 and first_seen[:1].isdigit(): cell.font = Font(name='Malgun Gothic', bold=True, color='28A745'); cell.alignment = align_center
                 elif c == 5 and sub in global_new_subdomains: cell.font = Font(name='Malgun Gothic', bold=True, color='E83E8C'); cell.alignment = align_center
                 else: cell.alignment = align_center
             sub_idx += 1
 
     # =========================================================================
-    # 5. 🔍 OSINT Dorking 시트 생성
+    # 5. 공개 검색 색인 시트 생성
     # =========================================================================
-    if dork_results:
-        ws_dork = wb.create_sheet(title="🔍 OSINT Dorking")
-        dork_headers = ["No", "🚨 위험도", "🎯 발견된 인덱싱 URL", "🏢 타겟 도메인", "⌨️ 사용된 Dork 쿼리"]
-        ws_dork.append(dork_headers)
-        dork_fill = PatternFill(start_color='4285F4', end_color='4285F4', fill_type='solid')
-        for c in range(1, 6):
-            ws_dork.cell(1, c).font = font_header; ws_dork.cell(1, c).fill = dork_fill
-            ws_dork.cell(1, c).alignment = align_center; ws_dork.cell(1, c).border = thin_border
-
-        for idx, res in enumerate(dork_results, 1):
-            ws_dork.append([idx, escape_formula(res['risk']), escape_formula(res['url']), escape_formula(res['target']), escape_formula(res['dork'])])
-            for c in range(1, 6):
-                cell = ws_dork.cell(idx + 1, c)
-                cell.font = font_data; cell.border = thin_border
-                if (idx % 2) == 1: cell.fill = fill_zebra
-
-                if c == 2:
-                    cell.alignment = align_center
-                    if "High" in res['risk']: cell.font = Font(name='Malgun Gothic', bold=True, color='DC3545')
-                    elif "Medium" in res['risk']: cell.font = Font(name='Malgun Gothic', bold=True, color='FD7E14')
-                elif c in [3, 4, 5]: cell.alignment = align_left
-                else: cell.alignment = align_center
+    if any(search_pages.values()):
+        ws_search = wb.create_sheet(title="공개 검색 색인")
+        ws_search.append(["대상", "공개 페이지 URL"])
+        for target, urls in sorted(search_pages.items()):
+            for url in sorted(urls):
+                ws_search.append([escape_formula(target), escape_formula(url)])
 
     # =========================================================================
     # 6. 나머지 도메인별 상세 시트들 생성 (기능 5개 그룹으로 최상단 정렬 분리)
@@ -897,11 +823,12 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
 
     if dash_idx > 2:
         g_sub_tot, g_sub_new = len(global_current_subdomains), len(global_new_subdomains)
+        search_summary = total_search_urls if len(search_pages) == len(targets) else f"{total_search_urls} (일부 미수집)"
         # === [수정] 대시보드 하단 총 합계도 컬럼 증가분 매핑 ===
         ws_dash.append([
             "", "📊 총 합계 (Total)", f"{g_sub_tot} / {g_sub_new if compared else baseline_label}", f"{g_passive_tot} / {g_passive_new if compared else baseline_label}",
             g_katana_tot, f"{g_jsluice_tot} / {g_jsluice_new if compared else baseline_label}", g_truf,
-            g_server_tot, g_tech_tot, g_dorks, g_high_value, 
+            g_server_tot, g_tech_tot, search_summary, g_high_value,
             g_auth, g_obj, g_file, g_money, g_admin,
             g_2xx, g_40x, g_50x
         ])
@@ -910,7 +837,7 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
             cell.font = Font(name='Malgun Gothic', size=11, bold=True, color='FFFFFF'); cell.fill = PatternFill(start_color='1F4E78', end_color='1F4E78', fill_type='solid')
             cell.border = thin_border; cell.alignment = align_center if c != 2 else align_left
 
-    sheet_order = ["Summary Dashboard", "🔄 Status Changes", "🔐 Secrets (검토)", "📝 Review Queue", RISK_SHEET, "🌐 서브도메인 연혁(Wayback)", "🔍 OSINT Dorking"]
+    sheet_order = ["Summary Dashboard", "🔄 Status Changes", "🔐 Secrets (검토)", "📝 Review Queue", RISK_SHEET, "🌐 서브도메인 연혁(Wayback)", "공개 검색 색인"]
     ordered_sheets = []
     for title in sheet_order:
         if title in wb.sheetnames:
@@ -942,7 +869,7 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
     # 열 너비(Width) 자동 맞춤 조정 (변경된 헤더명 기준 매핑)
     # =========================================================================
     for sheet in wb.worksheets:
-        header_row_val = 1 if sheet.title in ["Summary Dashboard", "🔄 Status Changes", "🔐 Secrets (검토)", "📝 Review Queue", RISK_SHEET, "🌐 서브도메인 연혁(Wayback)", "🔍 OSINT Dorking"] else 2
+        header_row_val = 1 if sheet.title in ["Summary Dashboard", "🔄 Status Changes", "🔐 Secrets (검토)", "📝 Review Queue", RISK_SHEET, "🌐 서브도메인 연혁(Wayback)", "공개 검색 색인"] else 2
         for col_idx, col in enumerate(sheet.columns, 1):
             col_letter = get_column_letter(col_idx)
             header = str(sheet.cell(header_row_val, col_idx).value or "")
@@ -950,9 +877,9 @@ def build_advanced_excel_report(*, include_excel=True, offline=False, workspace=
             if header in ["🎯 타겟 절대 경로 (URL)", "대상 URL", "🎯 타겟 URL", "🎯 발견된 인덱싱 URL", "⌨️ 사용된 Dork 쿼리"]: sheet.column_dimensions[col_letter].width = 80
             elif header == "📜 발견된 JS 파일명": sheet.column_dimensions[col_letter].width = 50  
             elif header in ["규칙 일치 근거", "🌐 서브도메인 (Subdomain)", "루트 주소별 상태"]: sheet.column_dimensions[col_letter].width = 55
-            elif header in ["📊 누적 / 🔥 신규 URL", "jsluice (누적 / 신규)", "🌟 서브도메인 (누적/신규)", "📅 최초 발견일 (Wayback)", "🏢 타겟 도메인", "⚙️ 기능(Function)"]: sheet.column_dimensions[col_letter].width = 28
+            elif header in ["📊 누적 / 🔥 신규 URL", "jsluice (누적 / 신규)", "🌟 서브도메인 (누적/신규)", "📅 수집 기록 중 가장 이른 Wayback 캡처일", "🏢 타겟 도메인", "⚙️ 기능(Function)"]: sheet.column_dimensions[col_letter].width = 28
             elif header in ["🛠️ 기술 스택", "🌐 웹 서버", "기술 스택 탐지", "웹 서버 탐지", "📂 소스 출처"]: sheet.column_dimensions[col_letter].width = 25
-            elif header in ["📡 응답 상태", "🔥 신규여부", "🌟 신규 서브", "🔮 잠재적 위험 확률 (%)", "🔍 OSINT Dorks", "키워드 일치 URL", "Katana 탐지", "🚨 위험도"]: sheet.column_dimensions[col_letter].width = 18
+            elif header in ["📡 응답 상태", "🔥 신규여부", "🌟 신규 서브", "🔮 잠재적 위험 확률 (%)", "공개 검색 URL", "키워드 일치 URL", "Katana 탐지", "🚨 위험도"]: sheet.column_dimensions[col_letter].width = 18
             # === [수정] 5개의 기능 분류 컬럼 너비 설정 ===
             elif header in ["🔑 인증(Auth)", "📦 객체(Object)", "📁 파일(File)", "💸 자금(Money)", "🛠️ 관리자(Admin)"]: sheet.column_dimensions[col_letter].width = 15
             else: sheet.column_dimensions[col_letter].width = 18

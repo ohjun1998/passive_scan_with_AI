@@ -324,6 +324,49 @@ jobs:
         QA_VERIFICATION_TOKEN: ${{ inputs.external_verification && secrets.QA_VERIFICATION_TOKEN || '' }}
       run: bash scan_trufflehog.sh ${{ matrix.group }}
 
+    - name: 배정된 입력 도메인의 공개 검색 결과 저장
+      env:
+        TARGET_DOMAINS: ${{ secrets.TARGET_DOMAINS }}
+        GROUP: ${{ matrix.group }}
+        GROUP_COUNT: ${{ strategy.job-total }}
+      run: |
+        mkdir -p results
+        if python3 -m pip install 'duckduckgo-search>=8,<9'; then
+          python3 indexed_pages.py "$GROUP" "$GROUP_COUNT"
+        else
+          echo "::warning::공개 검색 모듈 설치 실패 · 이 묶음은 미수집으로 표시합니다."
+        fi
+
+    - name: 쪽빛문고 기능 기록 대상 확인
+      if: matrix.group == '00' && inputs.mode == 'full' && inputs.feature_packet_classification
+      id: bookshop
+      env:
+        TARGET_DOMAINS: ${{ secrets.TARGET_DOMAINS }}
+      run: |
+        python3 host_inventory.py targets --file "$RUNNER_TEMP/bookshop-targets.txt"
+        if grep -Fxq 'jjokbit-bookshop-qa.dhwns5285.chatgpt.site' "$RUNNER_TEMP/bookshop-targets.txt"; then
+          echo 'enabled=true' >> "$GITHUB_OUTPUT"
+        else
+          echo '수집한 화면을 기준으로 기능을 분류합니다. 쪽빛문고 전용 브라우저 기록은 생략합니다.' >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+    - name: 쪽빛문고 조회용 브라우저 준비
+      if: steps.bookshop.outputs.enabled == 'true'
+      run: |
+        python -m pip install playwright
+        if ! command -v google-chrome >/dev/null && ! command -v chromium >/dev/null; then
+          python -m playwright install --with-deps chromium
+        fi
+
+    - name: 쪽빛문고 검색과 상세 보기 기록
+      if: steps.bookshop.outputs.enabled == 'true'
+      env:
+        TARGET_DOMAINS: ${{ secrets.TARGET_DOMAINS }}
+        REQUEST_LOAD_FILE: results/request_load_bookshop_00.jsonl
+      run: |
+        touch "$REQUEST_LOAD_FILE"
+        python -u bookshop_walk.py --output results/bookshop-walk.json
+
     - name: 결과물 암호화
       run: |
         mkdir -p encrypted_final
@@ -627,7 +670,7 @@ jobs:
       with: { python-version: '3.10' }
 
     - name: Python 라이브러리 설치
-      run: pip install openpyxl requests aiohttp duckduckgo-search
+      run: pip install openpyxl requests
 
     - name: 타겟 도메인 리스트 생성
       env:
@@ -944,32 +987,12 @@ jobs:
         REPORT_PASSWORD: ${{ secrets.ACTIONS_CRYPTO_PASSWORD }}
       run: unzip -o -P "$REPORT_PASSWORD" passive_recon_report_secured.zip
 
-    - name: 쪽빛문고 기능 기록 대상 확인
-      if: inputs.mode == 'full' && inputs.feature_packet_classification
+    - name: 수집된 쪽빛문고 기록 확인
       id: bookshop
       run: |
-        if grep -Fxq 'jjokbit-bookshop-qa.dhwns5285.chatgpt.site' targets.txt; then
-          echo 'enabled=true' >> "$GITHUB_OUTPUT"
-        else
-          echo '수집한 화면을 기준으로 기능을 분류합니다. 쪽빛문고 전용 브라우저 기록은 생략합니다.' >> "$GITHUB_STEP_SUMMARY"
+        if [[ -s results/bookshop-walk.json ]]; then
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
         fi
-
-    - name: 쪽빛문고 조회용 브라우저 준비
-      if: steps.bookshop.outputs.enabled == 'true'
-      run: |
-        python -m pip install playwright
-        if ! command -v google-chrome >/dev/null && ! command -v chromium >/dev/null; then
-          python -m playwright install --with-deps chromium
-        fi
-
-    - name: 쪽빛문고 검색과 상세 보기 기록
-      if: steps.bookshop.outputs.enabled == 'true'
-      env:
-        TARGET_DOMAINS: ${{ secrets.TARGET_DOMAINS }}
-        REQUEST_LOAD_FILE: results/request_load_bookshop_reporter.jsonl
-      run: |
-        touch "$REQUEST_LOAD_FILE"
-        python -u bookshop_walk.py --output "$RUNNER_TEMP/bookshop-walk.json"
 
     - name: HTML 통합 대시보드 생성
       env:
@@ -1003,7 +1026,7 @@ jobs:
           options+=(--no-report-external-verification)
         fi
         if [[ "$BOOKSHOP" == true ]]; then
-          options+=(--feature-walk "$RUNNER_TEMP/bookshop-walk.json")
+          options+=(--feature-walk results/bookshop-walk.json)
         fi
         python -u txt_to_excel.py "${options[@]}"
 
@@ -1054,7 +1077,12 @@ jobs:
 
     - name: 데스크톱·모바일에서 쪽빛문고 HTML의 패킷 분류 확인
       if: steps.bookshop.outputs.enabled == 'true'
-      run: python tests/verify_bookshop_html.py reports/passive_recon_report_*.html
+      run: |
+        python -m pip install playwright
+        if ! command -v google-chrome >/dev/null && ! command -v chromium >/dev/null; then
+          python -m playwright install --with-deps chromium
+        fi
+        python tests/verify_bookshop_html.py reports/passive_recon_report_*.html
 
     - name: 디스코드 배송
       if: inputs.mode != 'full' || inputs.external_verification

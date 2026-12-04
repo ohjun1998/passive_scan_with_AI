@@ -1594,7 +1594,7 @@ function makeTable() {
   if(view==='runs' && run.archiveRecon) return {headers:['실행 시각','대상','URL 수','비교 상태'],rows:reports.map(r=>
     [dateLabel(r),listValues(r.scope),r.urls.length,r.archiveRecon?compareSummary(r.archiveRecon.comparison):'기존 보고서'])};
   switch(view) {
-    case 'assets': return {headers:['호스트','루트 응답 확인 여부','루트 주소별 상태','하위 URL 응답 수','하위 URL 수','발견 URL 수','최초 발견일','관측 구분'],rows:hostRows(),filter:1};
+    case 'assets': return {headers:['호스트','루트 응답 확인 여부','루트 주소별 상태','하위 URL 응답 수','하위 URL 수','발견 URL 수','수집 기록 중 가장 이른 Wayback 캡처일','관측 구분'],rows:hostRows(),filter:1};
     case 'urls': case 'http': return {headers:['URL','호스트','HTTP 상태','기능','출처','관측 구분','서버','기술','JS 출처','검사 근거'],rows:run.urls.map(row=>[...row,urlEvidence(row[2])]),filter:2};
     case 'js': return {headers:['JavaScript 자산 또는 보고서 출처'],rows:run.scripts.map(s=>[s])};
     case 'secrets': return {headers:['JS 출처','탐지기','검증 상태','결과 파일'],rows:run.secrets,filter:2};

@@ -82,9 +82,7 @@ class LocalRunTests(unittest.TestCase):
                          '{"url":"https://docs.example/help","status_code":200}\n')
         (workspace / "strike_out").mkdir()
         shutil.copyfile(probe, workspace / "strike_out" / probe.name)
-        with patch("txt_to_excel.run_duckduckgo_dorking", side_effect=AssertionError), patch(
-            "txt_to_excel.analyze_all_subdomains", side_effect=AssertionError
-        ):
+        with patch("socket.socket.connect", side_effect=AssertionError("report opened a connection")):
             output = local_run.run(workspace, self.output)
         self.assertTrue((output.parent / "recon_history.db").is_file())
         self.assertEqual(read_dashboard(output)[0]["urls"][0][2], "200")

@@ -156,8 +156,7 @@ class ReconRegressionTests(unittest.TestCase):
                 Path("results").mkdir()
                 Path("results/example.test_gau_00.txt").write_text("https://example.test/api/users/123\n")
                 Path("results/example.test_trufflehog_00.txt").write_text("app.js\tGeneric\tverified\n")
-                with patch.object(txt_to_excel, "run_duckduckgo_dorking", return_value=[]), patch.object(
-                    txt_to_excel, "analyze_all_subdomains", return_value={}):
+                with patch("socket.socket.connect", side_effect=AssertionError("report opened a connection")):
                     txt_to_excel.build_advanced_excel_report()
                 self.assertTrue(next(Path("reports").glob("passive_recon_report_*.html")).is_file())
                 report = next(Path("reports").glob("*.xlsx"))
