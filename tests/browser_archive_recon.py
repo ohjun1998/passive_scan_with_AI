@@ -6,6 +6,7 @@ import unittest
 
 from playwright.sync_api import expect, sync_playwright
 
+from browser_report_navigation import choose_report_page
 from report_dashboard import workbook_snapshot, write_dashboard
 from test_dashboard import sample_workbook
 
@@ -45,31 +46,26 @@ class ArchiveReconBrowserTests(unittest.TestCase):
                 for width in [1280, 390]:
                     page = browser.new_page(viewport={"width": width, "height": 800})
                     page.goto(output.as_uri())
-                    def navigate(label):
-                        if width == 390:
-                            page.get_by_role("button", name="메뉴 열기").click()
-                        page.locator("#navigation").get_by_role("button", name=label, exact=True).click()
-
                     expect(page.get_by_role("heading", name="수집 결과 요약")).to_be_visible()
                     expect(page.get_by_role("button", name="경로별 입력 조합", exact=False)).to_contain_text("2개")
                     expect(page.locator("#content")).to_contain_text("조회 실패")
-                    navigate("경로와 입력 조합")
+                    choose_report_page(page, "경로와 입력 조합")
                     page.locator("#search").fill("page + q")
                     expect(page.locator("tr[data-row]")).to_have_count(1)
                     page.locator("tr[data-row]").press("Enter")
                     expect(page.get_by_role("dialog")).to_contain_text("2025-01-10")
                     page.keyboard.press("Escape")
-                    navigate("프로그램 범위와 자산")
+                    choose_report_page(page, "프로그램 범위와 자산")
                     expect(page.locator("#rows")).to_contain_text("범위 내")
-                    navigate("수집 출처")
+                    choose_report_page(page, "수집 출처")
                     expect(page.locator("#rows")).to_contain_text("시간 초과")
-                    navigate("업무와 API 근거")
+                    choose_report_page(page, "업무와 API 근거")
                     page.locator("tr[data-row]").first.click()
                     expect(page.get_by_role("dialog")).to_contain_text("doc-2")
                     expect(page.get_by_role("dialog")).to_contain_text("<img src=x")
                     expect(page.locator("#detailBody img")).to_have_count(0)
                     page.keyboard.press("Escape")
-                    navigate("이전 실행과 비교")
+                    choose_report_page(page, "이전 실행과 비교")
                     expect(page.locator("#content")).to_contain_text("일부 출처")
                     expect(page.locator("#rows")).to_contain_text("변화 판단 보류")
                     self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))

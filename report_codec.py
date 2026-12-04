@@ -46,6 +46,7 @@ def summary(run):
         "reviewGroupCount": len(run.get("reviewGroups", run["groups"])),
         "changeCount": len(run["changes"]), "recentChanges": run["changes"][:6],
         "freshCount": sum(row[5] == "🆕 NEW" for row in urls),
+        "topHosts": Counter(row[1] or "" for row in urls).most_common(4),
         "statuses": dict(Counter(row[2] or "상태 없음" for row in urls)),
         "reviewStates": dict(Counter(row[1] for row in reviews)),
         "suggestionCount": len(run["suggestions"]),

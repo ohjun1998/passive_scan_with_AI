@@ -54,6 +54,15 @@ class ReportCodecTests(unittest.TestCase):
         self.output.write_text(report, encoding="utf-8")
         self.assertEqual(read_dashboard(self.output), [current, previous])
 
+    def test_host_summary_remains_bounded_and_counts_unassigned_urls(self):
+        run = example_run()
+        template = run["urls"][0]
+        hosts = ["a.test"] * 5 + ["b.test"] * 4 + [""] * 3 + ["c.test"] * 2 + ["d.test"]
+        run["urls"] = [[f"https://demo.test/{i}", host, *template[2:]] for i, host in enumerate(hosts)]
+        stats = manifest(dashboard_blocks([run]))["runs"][0]["summary"]
+        self.assertEqual(stats["topHosts"], [["a.test", 5], ["b.test", 4], ["", 3], ["c.test", 2]])
+        self.assertEqual(stats["urlCount"], len(hosts))
+
     def test_read_legacy_inline_snapshot(self):
         run = example_run()
         self.output.write_text(DATA_TAG + script_data({"schema": 1, "runs": [run]}) + "</script>",

@@ -1,50 +1,22 @@
 <!doctype html>
-<html lang="ko" data-theme="light">
+<html lang="ko" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Passive Scan with AI · 통합 보고서</title>
 <style>
-:root{color-scheme:light;--bg:#f1f4fa;--panel:rgba(255,255,255,.82);--panel-solid:#fff;--line:rgba(70,87,120,.13);--text:#16243a;--muted:#66768e;--accent:#2563eb;--accent-bg:#eaf1ff;--green:#16876a;--green-bg:#e5f7f0;--amber:#a86712;--amber-bg:#fff2d9;--red:#c2475f;--red-bg:#ffeaf0;--blue:#3c6fe5;--shadow:0 9px 30px rgba(42,60,104,.06);--radius:19px}
-
-html[data-theme=dark]{color-scheme:dark;--bg:#101623;--panel:rgba(24,34,50,.88);--panel-solid:#192435;--line:rgba(173,193,230,.15);--text:#eff5ff;--muted:#9daec8;--accent:#83aaff;--accent-bg:#24395c;--green:#76d9b9;--green-bg:#1d423e;--amber:#f2ca85;--amber-bg:#493c29;--red:#ff9bad;--red-bg:#4a273b;--blue:#81a1ff;--shadow:0 12px 34px #050a1428}
-
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",Arial,sans-serif;font-size:14px}
-body:before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse at 86% 0%,#90b8ff28,transparent 54%),radial-gradient(ellipse at 25% 96%,#af94fd18,transparent 45%);pointer-events:none}
 button,input,select{font:inherit}
 button{cursor:pointer;color:inherit}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-.shell{display:grid;grid-template-columns:234px minmax(0,1fr);min-height:100vh}
-.sidebar{position:sticky;top:0;height:100vh;height:100dvh;overflow-y:auto;padding:23px 14px;display:flex;flex-direction:column;background:var(--panel);border-right:1px solid var(--line);backdrop-filter:blur(24px);z-index:30}
-.brand{display:flex;align-items:center;gap:12px;margin:4px 6px 26px}
-.logo{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(150deg,#5c8eff,#2852cf);box-shadow:0 6px 16px #3876ec3d;color:white;flex:none}
-.logo svg{width:26px;height:26px}
-.brand b{display:block;font-size:14px;letter-spacing:-.4px}
-.brand small{color:var(--muted);font-size:11px;display:block;margin-top:3px}
-.nav{display:grid;gap:3px}
-.nav-label{font-size:11px;color:var(--muted);font-weight:650;margin:14px 11px 4px;letter-spacing:.03em}
-.nav button{display:flex;align-items:center;gap:11px;padding:10px 12px;border:1px solid transparent;border-radius:10px;background:transparent;min-height:40px;text-align:left;font-weight:550;color:var(--muted)}
-.nav button:hover{background:var(--accent-bg);color:var(--text)}
-.nav button.active{background:var(--accent-bg);color:var(--accent);border-color:var(--line);font-weight:750}
 .ico{width:19px;height:19px;display:inline-grid;place-items:center;flex:none}
 .ico svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.nav .count{margin-left:auto;font-size:10px;display:grid;place-items:center;padding:2px 6px;border-radius:6px;background:var(--amber-bg);color:var(--amber);font-weight:700}
-.side-bottom{margin-top:auto;padding:10px}
-.local{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:11px;margin:8px 0 2px}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block;flex:none}
-.workspace{min-width:0;padding:23px 29px 32px;max-width:1600px;width:100%;margin:0 auto;align-self:start}
-.topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:4px 0 21px}
-.top-left{display:flex;align-items:center;gap:12px}
-.eyebrow{color:var(--muted);font-size:11px;font-weight:600;letter-spacing:.06em;margin-bottom:5px}
-.topbar h1{font-size:26px;letter-spacing:-.8px;line-height:1.2;margin:0}
-.top-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end}
 .pill{display:inline-flex;align-items:center;gap:6px;border-radius:9px;border:1px solid var(--line);background:var(--panel);padding:8px 10px;font-size:11px;color:var(--muted);white-space:nowrap}
-.sample{background:var(--accent-bg);color:var(--accent);border-color:transparent;font-weight:700}
 .iconbtn{height:36px;width:36px;display:grid;place-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
 .iconbtn:hover{background:var(--accent-bg)}
-.menu-toggle{display:none}
 .intro{display:flex;justify-content:space-between;align-items:flex-end;gap:15px;margin-bottom:17px}
 .intro h2{font-size:18px;letter-spacing:-.4px;margin:0 0 5px}
 .intro p{margin:0;color:var(--muted);font-size:12px}
@@ -151,22 +123,9 @@ tbody tr[data-id]:hover{background:var(--accent-bg)}
 .segmented{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .segmented button{border:0;background:var(--panel-solid);padding:8px 10px;font-size:12px}
 .segmented button.active{background:var(--accent-bg);color:var(--accent);font-weight:700}
-.detail-overlay{position:fixed;inset:0;background:#10172958;backdrop-filter:blur(3px);z-index:60;display:flex;justify-content:flex-end}
-.detail-overlay[hidden]{display:none}
-.detail{width:min(455px,100%);height:100%;background:var(--panel-solid);padding:23px;box-shadow:-12px 0 40px #0002;overflow:auto}
-.detail .panel-head{margin-bottom:20px}
-.detail h3{font-size:16px}
-.detail-url{word-break:break-all;white-space:normal;font-size:13px;line-height:1.6;padding:14px;border:1px solid var(--line);border-radius:11px;background:var(--bg);margin-bottom:17px}
-.detail-line{display:flex;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);font-size:13px}
-.detail-line span:first-child{color:var(--muted)}
-.detail-note{padding:14px;background:var(--accent-bg);border-radius:11px;line-height:1.65;font-size:12px;margin-top:18px}
-.detail-note h4{margin:0 0 5px;font-size:12px}
-.detail-note p{margin:0;color:var(--muted)}
-.overlay{display:none}
 .footer{color:var(--muted);font-size:11px;text-align:right;margin-top:15px}
 
-@media(max-width:1190px){.workspace{padding:20px}
-.shell{grid-template-columns:210px minmax(0,1fr)}
+@media(max-width:1190px){
 .status-chart{gap:15px}
 .donut{width:132px;height:132px}
 .donut:before{inset:17px}
@@ -174,27 +133,13 @@ tbody tr[data-id]:hover{background:var(--accent-bg)}
 .metric{font-size:26px}
 }
 
-@media(max-width:960px){.shell{grid-template-columns:0 minmax(0,1fr)}
-.sidebar{position:fixed;width:234px;left:0;top:0;transform:translateX(-105%);transition:transform .22s}
-.sidebar.open{transform:translateX(0)}
-.overlay.open{display:block;position:fixed;inset:0;background:#0c15264d;backdrop-filter:blur(2px);z-index:29}
-.menu-toggle{display:grid}
-.workspace{grid-column:2;padding:17px 20px 25px}
-.topbar h1{font-size:23px}
-.topbar{margin-bottom:18px}
+@media(max-width:960px){
 .kpis{gap:10px}
 .dashboard-grid{gap:12px}
 .gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
-@media(max-width:640px){.workspace{padding:13px 13px 22px}
-.topbar{align-items:center;gap:5px;margin:3px 0 15px}
-.topbar h1{font-size:20px}
-.top-left{gap:8px}
-.eyebrow{font-size:10px}
-.top-actions{gap:6px}
-.top-actions .date-pill{display:none}
-.sample{font-size:10px;padding:6px 8px}
+@media(max-width:640px){
 .iconbtn{width:33px;height:33px}
 .intro{align-items:flex-start;display:block}
 .intro h2{font-size:17px}
@@ -218,7 +163,6 @@ tbody tr[data-id]:hover{background:var(--accent-bg)}
 td,th{padding:11px 12px}
 .gallery{grid-template-columns:1fr;padding:12px}
 .settings-row{gap:10px}
-.detail{padding:17px}
 .footer{text-align:center}
 }
 
@@ -227,9 +171,9 @@ td,th{padding:11px 12px}
 
 
 .gallery-card img{display:block;width:100%;height:165px;object-fit:contain;background:var(--bg)}
-.detail-line>span:last-child{overflow-wrap:anywhere;min-width:0;text-align:right}.handoff{padding:12px 18px;border-top:1px solid var(--line)}.handoff textarea{width:100%;background:var(--panel-solid);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px}.summary-select{margin:12px 0}.detail-url img{width:100%;height:auto}.dashboard-grid{align-items:stretch}
+.handoff{padding:12px 18px;border-top:1px solid var(--line)}.handoff textarea{width:100%;background:var(--panel-solid);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px}.summary-select{margin:12px 0}.dashboard-grid{align-items:stretch}
 .feature-site,.feature-review{margin:16px 0}.feature-site p,.feature-group small{color:var(--muted);overflow-wrap:anywhere}.feature-group{padding:10px 0;border-top:1px solid var(--line)}.feature-group summary{cursor:pointer;overflow-wrap:anywhere}.feature-group small{margin-inline-start:12px}.exchange{margin:8px 0 0 12px;padding:8px;border:1px solid var(--line);border-radius:8px}.exchange pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}.exchange h5{margin:10px 0 2px}.exchange p{margin:6px 0}
-.coverage-state,.action-evidence{margin:12px 0;border-top:1px solid var(--line);padding-top:8px}.coverage-state summary{cursor:pointer}.coverage-item{margin:12px}.coverage-state li,.action-evidence{overflow-wrap:anywhere}.recon-note{margin:0 0 15px;padding:13px 16px;border-left:3px solid var(--accent);background:var(--panel);line-height:1.65;overflow-wrap:anywhere}.recon-sources{margin-bottom:15px}.recon-sources summary{cursor:pointer}.recon-facts{margin:12px 0;padding-left:20px;line-height:1.8;overflow-wrap:anywhere}.detail-note{overflow-wrap:anywhere}tbody tr[data-row]{cursor:pointer}tbody tr[data-row]:hover{background:var(--accent-bg)}.action-evidence h4{margin:10px 0 2px}
+.coverage-state,.action-evidence{margin:12px 0;border-top:1px solid var(--line);padding-top:8px}.coverage-state summary{cursor:pointer}.coverage-item{margin:12px}.coverage-state li,.action-evidence{overflow-wrap:anywhere}.recon-note{margin:0 0 15px;padding:13px 16px;border-left:3px solid var(--accent);background:var(--panel);line-height:1.65;overflow-wrap:anywhere}.recon-sources{margin-bottom:15px}.recon-sources summary{cursor:pointer}.recon-facts{margin:12px 0;padding-left:20px;line-height:1.8;overflow-wrap:anywhere}tbody tr[data-row]{cursor:pointer}tbody tr[data-row]:hover{background:var(--accent-bg)}.action-evidence h4{margin:10px 0 2px}
 .feature-stats{display:flex;flex-wrap:wrap;gap:12px 32px;margin:14px 0 20px;padding:14px 20px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
 .classification-audit{margin:12px 0;padding:10px 14px;border-left:3px solid var(--green);background:var(--green-bg);border-radius:0 7px 7px 0}
 .classification-audit[data-audit-state="review"]{border-color:var(--amber);background:var(--amber-bg)}
@@ -286,24 +230,354 @@ td,th{padding:11px 12px}
   .action-evidence{margin-left:3px;padding-left:8px}
   .http-pair{grid-template-columns:minmax(0,1fr)}
 }
+
+:root {
+  color-scheme: light;
+  --bg: #f5f3fa; --panel: #faf9fd; --panel-solid: #fff;
+  --line: #d5d1df; --text: #211e2b; --muted: #655e74;
+  --accent: #654194; --accent-bg: #ece6f8; --blue: #5066a9;
+  --green: #24704c; --green-bg: #e1f2e7; --amber: #875914; --amber-bg: #fbedd2;
+  --red: #a34358; --red-bg: #fae5e9; --radius: 13px; --shadow: none;
+  --grid: #55406a09; --lens: #f9f7ffbf; --menu-bg: #fcfafe;
+  --glass-rim: #9c90b7; --glass-glint: #ffffffd9; --edge-blue: #8194c6;
+  --glass-surface: linear-gradient(158deg, #ffffffbf, #f2eef7a8 62%, #e9e6f4b0);
+  --glass-shadow: 0 6px 19px #36254d19;
+  --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+}
+html[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #0b0a12; --panel: #15141e; --panel-solid: #15151e;
+  --line: #353340; --text: #f0eef6; --muted: #b0abbe;
+  --accent: #bea3ff; --accent-bg: #292237; --blue: #9aaefa;
+  --green: #8cdeb0; --green-bg: #1b332a; --amber: #f4c37e; --amber-bg: #3a3020;
+  --red: #f29faa; --red-bg: #3f2532;
+  --grid: #ab97d008; --lens: #171521bd; --menu-bg: #1c1927;
+  --glass-rim: #756584; --glass-glint: #eadcff54; --edge-blue: #7486cd;
+  --glass-surface: linear-gradient(153deg, #ae8ed236, #4a355c21 56%, #797eb82d);
+  --glass-shadow: 0 7px 22px #05030988;
+}
+body {
+  font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  background: linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/44px 44px,
+              linear-gradient(var(--grid) 1px,transparent 1px) 0 0/44px 44px, var(--bg);
+}
+.shell { max-width: 1550px; min-height: 100vh; margin: 0 auto; padding: 12px clamp(12px,3.2vw,52px) 30px; }
+html { scroll-padding-top: 90px; }
+.report-mast {
+  position: sticky; top: 10px; z-index: 30; isolation: isolate;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; min-height: 58px;
+  padding: 7px 12px; border-radius: 17px;
+}
+.mast-lens {
+  position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  border: 1px solid var(--glass-rim); border-top-color: var(--glass-glint);
+  border-right-color: var(--edge-blue); border-radius: inherit; background: var(--menu-bg);
+  box-shadow: inset 1px 1px 2px var(--glass-glint), inset -1px -1px 2px var(--edge-blue), var(--glass-shadow);
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  .mast-lens {
+    background: linear-gradient(168deg,var(--glass-glint) -65%,transparent 32%), var(--lens);
+    -webkit-backdrop-filter: blur(9px) saturate(125%); backdrop-filter: blur(9px) saturate(125%);
+  }
+}
+.brand { display: inline-flex; gap: 9px; align-items: center; padding: 4px 8px; color: var(--text); background: transparent; border: 0; border-radius: 6px; white-space: nowrap; }
+.brand svg { width: 29px; height: 29px; }.brand b { font-size: clamp(15px,1.35vw,19px); letter-spacing: -.05em; }
+.brand b span { color: var(--accent); }
+.quick-nav, .mast-tools { display: flex; gap: 3px; align-items: center; }
+.mast-tools { margin-inline-start: auto; gap: 8px; }
+.quick-nav button, .contents-toggle, .mast-tools .iconbtn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px;
+  padding: 6px 11px; border-radius: 10px; border: 1px solid transparent; background: transparent;
+  color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap;
+}
+.mast-tools .iconbtn { padding: 5px; width: 36px; color: var(--text); }
+.quick-nav .ico, .quick-nav svg, .contents-toggle .ico { width: 16px; height: 16px; }
+.contents-toggle, .quick-nav button[aria-current=page], .contents-toggle[aria-expanded=true], .contents-toggle.current {
+  border-color: var(--glass-rim); background: var(--glass-surface); color: var(--text);
+  box-shadow: inset 0 1px var(--glass-glint), inset 0 -1px 1px var(--edge-blue);
+}
+.quick-nav button[aria-current=page] { background-color: var(--accent-bg); }
+.quick-nav button:hover, .mast-tools button:hover, .nav button:hover { color: var(--text); background-color: var(--accent-bg); }
+.report-mast button:active { transform: translateY(1px); }
+.contents-frame { position: absolute; inset-inline-end: 0; top: calc(100% + 7px); width: min(340px,100%); max-height: min(70vh,620px); max-height: min(70dvh,620px); overflow: auto; overscroll-behavior: contain; padding: 9px; border: 1px solid var(--glass-rim); border-radius: 13px; background: var(--menu-bg); box-shadow: var(--glass-shadow); }
+.contents-frame[hidden] { display: none; }
+.nav { display: grid; gap: 2px; }
+.nav button { display: flex; gap: 10px; align-items: center; padding: 8px 11px; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 7px; color: var(--text); }
+.nav button[aria-current=page] { background: var(--accent-bg); border-color: var(--glass-rim); color: var(--accent); }
+.workspace { min-width: 0; width: 100%; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: clamp(24px,3vw,44px) 0 16px; }
+.topbar h1 { font-size: clamp(30px,4.3vw,57px); letter-spacing: -.065em; line-height: 1.14; margin: 0; }
+.topbar h1:focus { outline: 0; }
+.top-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.date-pill { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+@media(max-width:830px) {
+  .report-mast { column-gap: 4px; }
+  .quick-nav button { padding-inline: 8px; }
+}
+@media(max-width:700px) {
+  html { scroll-padding-top: 118px; }
+  .shell { padding-top: 8px; }
+  .report-mast { display: grid; grid-template-columns: minmax(0,1fr) auto; top: 5px; gap: 2px; padding: 5px 8px; }
+  .brand { justify-self: start; padding-inline: 2px; gap: 6px; }
+  .brand svg { width: 23px; height: 23px; }
+  .mast-tools { grid-column: 2; grid-row: 1; gap: 1px; }
+  .contents-toggle { font-size: 12px; padding-inline: 7px; }
+  .quick-nav { grid-column: 1 / -1; grid-row: 2; min-width: 0; gap: 2px; }
+  .quick-nav button { flex: 1; padding-inline: 3px; min-width: 0; font-size: 12px; gap: 4px; }
+  .quick-nav .ico, .quick-nav svg { width: 13px; height: 13px; }
+  .topbar { margin: 23px 0 12px; flex-wrap: wrap; }
+}
+@media(prefers-reduced-transparency:reduce) {
+  .mast-lens { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--menu-bg); }
+}
+@media(forced-colors:active) {
+  .mast-lens,.contents-frame,.quick-nav button[aria-current=page] { border: 1px solid ButtonText; }
+}
+
+/* Data stays on opaque surfaces. Only report controls reflect the glass rim. */
+.panel, .feature-stats, .recon-note {
+  background: var(--panel-solid);
+  box-shadow: none;
+}
+.panel-head h3, .feature-site h4 {
+  font-size: clamp(15px, 1.25vw, 19px);
+  letter-spacing: -.035em;
+}
+.intro { gap: 16px; align-items: center; }
+.intro p { line-height: 1.6; overflow-wrap: anywhere; }
+.run-select { min-width: 0; max-width: 100%; }
+.run-select .select { min-width: 0; }
+.mono, code, pre, .exchange > summary code, .exchange pre,
+.exchange-hash code, .metric, .donut-label b, .load-stats dd {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.metric span { font-family: inherit; }
+.mono, .http-pair pre, .exchange > summary code { font-size: 12px; }
+
+/* A continuous band keeps the four measures and their units aligned. */
+.kpis {
+  gap: 0;
+  padding-block: 10px;
+  margin: 0 0 20px;
+  border-block: 1px solid var(--line);
+}
+.kpi {
+  padding: 8px clamp(14px, 2vw, 30px);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transition: none;
+}
+.kpi + .kpi { border-inline-start: 1px solid var(--line); }
+.kpi:first-child { padding-inline-start: 8px; }
+.kpi:hover { transform: none; border-color: var(--line); background: var(--accent-bg); }
+.kpi:focus-visible { outline-offset: -3px; }
+.kpi-icon, .kpi-icon.green, .kpi-icon.amber, .kpi-icon.red {
+  width: 24px;
+  height: 24px;
+  background: transparent;
+}
+.metric {
+  font-size: clamp(28px, 3.2vw, 44px);
+  letter-spacing: -.065em;
+  line-height: 1.12;
+  margin: 7px 0;
+}
+.labelrow { color: var(--text); }
+
+.search, .select, .pager button, .load-controls select,
+.segmented button {
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-rim);
+  box-shadow: inset 0 1px 0 var(--glass-glint);
+  color: var(--text);
+}
+.search, .select { min-height: 38px; }
+.search:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.search input::placeholder { color: var(--muted); opacity: 1; }
+select option { background: var(--panel-solid); color: var(--text); }
+.toolbar .select { max-width: 100%; }
+.toolbar, .table-footer, .exchange-detail { background: var(--panel-solid); }
+.segmented { gap: 3px; border: 0; overflow: visible; }
+.segmented button { border-radius: 7px; }
+html[data-theme=light] .segmented [data-theme=light],
+html[data-theme=dark] .segmented [data-theme=dark] {
+  background-color: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--text);
+  font-weight: 700;
+}
+
+table { font-size: 13px; font-variant-numeric: tabular-nums; }
+thead th {
+  background: var(--panel-solid);
+  border-block: 1px solid var(--line);
+  letter-spacing: .015em;
+}
+.status-chart tbody th { background: transparent; }
+tbody tr[tabindex]:is(:hover, :focus-visible),
+tbody tr:has(input[data-select]:checked) { background-color: var(--accent-bg); }
+tbody tr[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+tbody tr:has(input[data-select]:checked) td:first-child {
+  box-shadow: inset 3px 0 var(--accent);
+}
+input[type=checkbox] { accent-color: var(--accent); }
+.badge { font-variant-numeric: tabular-nums; }
+/* Keep the report in place while the record window owns the scroll gesture. */
+html.record-open { overflow: hidden; overscroll-behavior: none; }
+.detail-window {
+  --window-gap: clamp(16px, 4vw, 36px);
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  box-sizing: border-box;
+  width: min(660px, calc(100% - 2 * var(--window-gap)));
+  max-width: calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 2 * var(--window-gap));
+  max-height: min(84vh, 800px);
+  max-height: min(84dvh, 800px, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 2 * var(--window-gap)));
+  padding: 0;
+  border: 1px solid var(--glass-rim);
+  border-radius: 19px;
+  background: var(--panel-solid);
+  color: var(--text);
+  box-shadow: 0 18px 65px #06051252;
+  overflow: hidden;
+}
+.detail-window[open] { display: flex; flex-direction: column; }
+.detail-window::backdrop { background: rgb(7 6 15 / 58%); }
+.detail-head {
+  flex: none; display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 18px 24px 16px; border-bottom: 1px solid var(--line);
+  background: linear-gradient(110deg, var(--accent-bg), var(--panel-solid) 85%);
+}
+.detail-context { display: block; margin-bottom: 3px; color: var(--accent); font-size: 12px; font-weight: 650; }
+.detail-head h2 { margin: 0; font-size: clamp(21px, 3vw, 26px); line-height: 1.25; letter-spacing: -.045em; }
+.detail-head .iconbtn {
+  flex: none; width: 44px; height: 44px; border-radius: 13px;
+  color: var(--text); border: 1px solid var(--glass-rim);
+  background: var(--glass-surface); box-shadow: inset 0 1px var(--glass-glint);
+}
+.detail-body {
+  min-height: 0; min-width: 0; padding: 18px 24px 22px;
+  overflow-y: auto; overscroll-behavior: contain;
+  overflow-wrap: anywhere; line-height: 1.6; text-align: start;
+}
+.detail-body:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.detail-fields { margin: 0; }
+.detail-field { display: grid; grid-template-columns: minmax(70px, 28%) minmax(0, 1fr); gap: 4px 14px; align-items: baseline; padding: 10px 0; }
+.detail-field + .detail-field { border-top: 1px solid var(--line); }
+.detail-field dt { color: var(--muted); font-size: 13px; }
+.detail-field dd { min-width: 0; margin: 0; font-size: 14px; white-space: pre-wrap; }
+.detail-field code { font: 500 13px/1.65 var(--mono); }
+.detail-address {
+  margin: 0 0 8px; padding: 12px 15px; border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--accent); border-radius: 10px; background: var(--bg);
+}
+.detail-address dt { color: var(--accent); font-family: var(--mono); font-size: 12px; font-weight: 700; }
+.detail-address dd { margin: 3px 0 0; font: 500 15px/1.55 var(--mono); }
+.detail-missing { border-top: 1px solid var(--line); margin-top: 6px; padding: 8px 0 0; color: var(--muted); font-size: 13px; }
+.detail-missing summary { width: fit-content; cursor: pointer; padding: 5px 3px; }
+.detail-missing ul { margin: 4px 0 2px; padding-inline-start: 22px; }
+.detail-note { margin-top: 12px; padding: 13px 15px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 13px; }
+.detail-note h4, .detail-note p { margin: 0; }
+.detail-note p { color: var(--muted); margin-top: 4px; }
+#groupMembers h4 { margin: 20px 0 8px; font-size: 15px; }
+#groupMembers .table-footer { flex-wrap: wrap; padding: 8px 0; }
+@media (max-width:640px) {
+  .detail-head { padding: 14px 16px; }
+  .detail-body { padding: 12px 16px 16px; }
+  .detail-field { padding-block: 9px; }
+}
+@media (max-height:440px) {
+  .detail-head { padding-block: 6px; }
+}
+
+.activity-group[open] > summary,
+.activity-action[open] > summary,
+.exchange[open] > summary {
+  border-radius: 7px;
+  background: var(--glass-surface);
+  background-color: var(--accent-bg);
+  box-shadow: inset 3px 0 var(--accent), inset 0 1px var(--glass-glint);
+}
+.activity-action[open] > summary { padding-inline: 12px; }
+.exchange > summary code { font-size: 13px; }
+.exchange-detail, .http-pair section { border-radius: 0 0 7px 7px; }
+.http-pair section { border: 1px solid var(--line); border-radius: 7px; }
+
+@media (max-width:640px) {
+  .intro { align-items: stretch; }
+  .kpis { gap: 0; padding-block: 0; }
+  .kpi, .kpi:first-child { padding: 10px; }
+  .kpi:nth-child(odd) { border-inline-start: 0; }
+  .kpi:nth-child(n+3) { border-block-start: 1px solid var(--line); }
+  .metric { font-size: clamp(25px, 7vw, 32px); }
+  .search { flex-basis: 100%; min-width: 0; }
+  .toolbar .select { flex: 1 1 110px; min-width: 0; }
+}
+
+.host-map {
+  display:flex; height:clamp(150px,15vw,218px); gap:2px;
+  border-radius:9px; overflow:hidden; font-family:var(--mono);
+}
+.host-split {display:flex; flex-direction:column; min-width:0; min-height:0; gap:2px}
+.host-split .host-split {flex-direction:row}
+.host-map .tone-0,.host-legend .tone-0 {background:#544078}
+.host-map .tone-1,.host-legend .tone-1 {background:#354771}
+.host-map .tone-2,.host-legend .tone-2 {background:#473953}
+.host-map .tone-3,.host-legend .tone-3 {background:#303b58}
+.host-tile {position:relative; min-width:0; min-height:0; overflow:hidden; color:#f9f7ff}
+.host-tile span,.host-tile b {position:absolute; left:10px; right:8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.host-tile span {top:8px; font-size:11px}
+.host-tile b {bottom:4px; font-size:clamp(18px,2vw,30px)}
+.host-legend {padding:0; margin:10px 0 0; list-style:none; font-size:12px; font-family:var(--mono)}
+.host-legend li {display:grid; grid-template-columns:8px minmax(0,1fr) auto; align-items:baseline; gap:7px}
+.host-legend i {width:8px; height:8px; border-radius:2px; align-self:center; border:1px solid var(--glass-rim)}
+.host-legend span {overflow-wrap:anywhere}
+@media (min-width:641px) {
+  .host-legend:not(.show-legend) {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+}
+@media (max-width:640px) {
+  .host-map {height:122px}
+  .host-tile span {display:none}
+  .host-legend {display:grid; gap:4px}
+}
 </style>
 </head>
 <body>
-<div id="overlay" class="overlay" ></div>
 <div class="shell">
-<aside class="sidebar" id="sidebar">
-<div class="brand"><span class="logo"><svg viewBox="0 0 32 32" fill="none"><path d="M16 5 26 10v12l-10 5L6 22V10l10-5Z" stroke="white" stroke-width="1.6"/><path d="M10 16h4l2-5 3 10 2-5h3" stroke="white" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><b>Passive Scan with AI</b><small>통합 결과 보고서</small></div></div>
-<nav class="nav" id="navigation" aria-label="보고서 메뉴"></nav>
-<div class="side-bottom"><div class="local"><i class="dot"></i> 오프라인 보고서</div><div class="local">Passive Scan with AI</div></div>
-</aside>
+<header class="report-mast">
+  <div class="mast-lens" aria-hidden="true"></div>
+  <button class="brand" type="button" data-view="dashboard" aria-label="Passive Scan with AI 보고서 홈">
+    <svg aria-hidden="true" viewBox="0 0 40 40" fill="none"><defs><linearGradient id="brand-ink" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#c19aff"/><stop offset="1" stop-color="#829aff"/></linearGradient></defs><path fill="url(#brand-ink)" d="M4 28 16.5 6.5h5L9 28zm9 0L25.5 6.5h5L18 28zm10.3 0 6.3-10.8H35L28.8 28zM4 32h24.3L26 36H1.7z"/></svg>
+    <b>Passive Scan <span>with AI</span></b>
+  </button>
+  <nav class="quick-nav" id="quickNavigation" aria-label="바로가기"></nav>
+  <div class="mast-tools">
+    <button class="iconbtn" id="themeToggle" type="button" aria-label="테마 변경"></button>
+    <button class="contents-toggle" id="openMenu" type="button" aria-expanded="false" aria-controls="sidebar"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span>전체 목차</button>
+  </div>
+  <div class="contents-frame" id="sidebar" hidden><nav class="nav" id="navigation" aria-label="전체 보고서 메뉴"></nav></div>
+</header>
 <main class="workspace">
-<header class="topbar"><div class="top-left"><button class="iconbtn menu-toggle" id="openMenu" aria-label="메뉴 열기"></button><div><div class="eyebrow">PASSIVE SCAN / REPORT</div><h1 id="pageTitle">대시보드</h1></div></div><div class="top-actions"><span class="pill sample">실행 보고서</span><span class="pill date-pill" id="generatedAt"></span><button class="iconbtn" id="themeToggle" aria-label="테마 변경"></button></div></header>
+<header class="topbar"><h1 id="pageTitle" tabindex="-1">대시보드</h1><div class="top-actions"><span class="date-pill" id="generatedAt"></span></div></header>
 <noscript>대시보드 조회에는 브라우저의 JavaScript가 필요합니다.</noscript>
 <section id="content" aria-live="polite"></section>
 <footer class="footer">Passive Scan with AI · 오프라인 보고서</footer>
 </main>
 </div>
-<div class="detail-overlay" id="detailOverlay" hidden><aside class="detail" role="dialog" aria-modal="true" aria-label="상세 정보"><div class="panel-head"><h3 id="detailTitle">상세 정보</h3><button class="iconbtn" id="closeDetail" aria-label="상세 정보 닫기"></button></div><div id="detailBody"></div></aside></div>
+<dialog class="detail-window" id="detailOverlay" aria-labelledby="detailTitle">
+  <header class="detail-head">
+    <div><span class="detail-context" id="detailContext"></span><h2 id="detailTitle">기록 상세 정보</h2></div>
+    <button class="iconbtn" id="closeDetail" type="button" aria-label="상세 정보 닫기" autofocus></button>
+  </header>
+  <section class="detail-body" id="detailBody" tabindex="0" aria-label="기록 내용"></section>
+</dialog>
 <!--REPORT_DATA-->
 <script>
 const icons={dashboard:'<rect x="3" y="3" width="7" height="7" rx="1.3"/><rect x="14" y="3" width="7" height="7" rx="1.3"/><rect x="3" y="14" width="7" height="7" rx="1.3"/><rect x="14" y="14" width="7" height="7" rx="1.3"/>',
@@ -410,16 +684,52 @@ function intro(title, description='') {
   return '<div class="intro"><div><h2>'+escape(title)+'</h2><p>'+escape(description)+'</p></div>'+runPicker()+'</div>';
 }
 function nav() {
-  $('navigation').innerHTML = reportMenus().map(([key,label,symbol],i) =>
-    (i===1?'<div class="nav-label">수집 결과</div>':i===6?'<div class="nav-label">검토 및 관리</div>':'')+
-    '<button data-view="'+key+'" class="'+(view===key?'active':'')+'" '+(view===key?'aria-current="page"':'')+'>'+
-    icon(symbol)+'<span>'+label+'</span></button>').join('');
+  const available = reportMenus();
+  const priority = run.archiveRecon ? ['dashboard','archiveAssets','archiveChanges'] : ['dashboard','risk','features','urls','http'];
+  const quick = priority.map(key=>available.find(item=>item[0]===key)).filter(Boolean).slice(0,3);
+  function button([key,label,symbol]) {
+    const current = view===key ? ' aria-current="page"' : '';
+    return '<button type="button" data-view="'+key+'"'+current+'>'+icon(symbol)+'<span>'+label+'</span></button>';
+  }
+  $('quickNavigation').innerHTML = quick.map(button).join('');
+  $('navigation').innerHTML = available.map(button).join('');
+  $('openMenu').className = quick.some(([key])=>key===view) ? 'contents-toggle' : 'contents-toggle current';
 }
 function metric(label,value,unit,hint,key,symbol,tone) {
   return '<button class="kpi" data-view="'+key+'"><div class="labelrow">'+label+'<span class="kpi-icon '+tone+'">'+
     icon(symbol)+'</span></div><div class="metric">'+value.toLocaleString()+'<span>'+unit+
     '</span></div><div class="delta">'+escape(hint)+'</div></button>';
 }
+function hostChart() {
+  const total = run.overviewStats?.urlCount ?? run.urls.length;
+  const heading = '<div class="panel-head"><h3>호스트별 수집 URL</h3><button class="link-btn" data-view="assets">호스트 보기 ›</button></div>';
+  if (!total) return heading+'<p class="empty">수집한 URL이 없습니다.</p>';
+
+  let entries = run.overviewStats?.topHosts;
+  if (!entries) {
+    // Legacy inline reports already contain their URL rows.
+    const counts = new Map();
+    for (const row of run.urls) counts.set(row[1] || '', (counts.get(row[1] || '') || 0)+1);
+    entries = Array.from(counts).sort((a,b)=>b[1]-a[1]).slice(0,4);
+  }
+  const groups = entries.map(([host,count])=>({label:host || '호스트 미기록', count}));
+  if (groups.length === 4 && groups.reduce((sum,group)=>sum+group.count,0)<total) {
+    groups[3] = {label:'기타 호스트', count:total-groups[0].count-groups[1].count-groups[2].count};
+  }
+  function tiles(index) {
+    const {label,count} = groups[index];
+    const tile = '<div class="host-tile tone-'+index+'" style="flex:'+Number(count)+'" title="'+escape(label)+' · '+count.toLocaleString()+'건">'+
+      '<span>'+escape(label)+'</span><b>'+count.toLocaleString()+'</b></div>';
+    if (index===groups.length-1) return tile;
+    const rest = groups.slice(index+1).reduce((sum,group)=>sum+group.count,0);
+    return tile+'<div class="host-split" style="flex:'+rest+'">'+tiles(index+1)+'</div>';
+  }
+  const labels = groups.map(({label,count},i)=>'<li><i class="tone-'+i+'"></i><span>'+escape(label)+'</span><b>'+count.toLocaleString()+'</b></li>').join('');
+  const small = groups.some(group=>group.count/total<0.13);
+  return heading+'<div class="host-map" aria-hidden="true">'+tiles(0)+'</div>'+
+    '<ul aria-label="호스트별 URL 수" class="host-legend'+(small?' show-legend':'')+'">'+labels+'</ul>';
+}
+
 function chart() {
   const total = run.overviewStats?.urlCount ?? run.urls.length;
   const last = new Map(Object.entries(run.overviewStats?.statuses || {}));
@@ -1151,17 +1461,18 @@ function overview() {
     metric('수집 URL',run.overviewStats?.urlCount ?? run.urls.length,'건',compared?'신규 관측 '+history.added.toLocaleString()+'건':'이번 실행의 기준선','urls','url','green')+
     metric('HTTP 상태 변경',compared?history.changed:'—',compared?'건':'',compared?'같은 범위의 이전 보고서와 비교':'비교 기준 없음','changes','change','amber')+
     metric('담당자 검토 묶음',run.overviewStats?.reviewGroupCount ?? run.reviewGroups?.length ?? 0,'개','호스트 · 근거 · 응답 상태','ai','ai','red')+'</div>'+
-    executionSummaryCard(run)+coverageCard(run.urlCoverage)+requestLoadPanel(run.requestLoad)+
-    '<div class="dashboard-grid"><article class="panel panel-pad"><div class="panel-head"><h3>HTTP 응답 분포</h3><button class="link-btn" data-view="http">자세히 ›</button></div>'+
-    chart()+'</article><article class="panel panel-pad"><div class="panel-head"><h3>담당자 검토 현황</h3><button class="link-btn" data-view="ai">검토 목록 ›</button></div><div class="review-stacks">'+
+    '<div class="dashboard-grid"><article class="panel panel-pad">'+hostChart()+'</article>'+
+    '<article class="panel panel-pad"><div class="panel-head"><h3>HTTP 응답 분포</h3><button class="link-btn" data-view="http">자세히 ›</button></div>'+
+    chart()+'</article></div>'+executionSummaryCard(run)+coverageCard(run.urlCoverage)+requestLoadPanel(run.requestLoad)+
+    '<div class="dashboard-grid"><article class="panel panel-pad"><div class="panel-head"><h3>담당자 검토 현황</h3><button class="link-btn" data-view="ai">검토 목록 ›</button></div><div class="review-stacks">'+
     [...types].map(([k,n])=>'<div class="bar-row"><span>'+escape(labels[k]||k)+'</span><div class="bar-track"><span style="background:var(--blue);width:'+
     (100*n/(run.overviewStats?.reviewCount ?? run.reviews.length))+'%"></span></div><strong>'+n+'</strong></div>').join('')+
     '</div><div class="llm-box">'+icon('ai')+'<div><strong>Halogen · 로컬 AI 검토</strong><small>'+
     escape(reviewOrigin())+
-    '</small></div></div></article></div><article class="panel table-panel"><div class="panel-head"><h3>HTTP 상태 변경</h3><button class="link-btn" data-view="changes">전체 보기 ›</button></div>'+
+    '</small></div></div></article><article class="panel table-panel"><div class="panel-head"><h3>HTTP 상태 변경</h3><button class="link-btn" data-view="changes">전체 보기 ›</button></div>'+
     '<div class="table-wrap"><table><thead><tr><th>URL</th><th>이전 상태</th><th>현재 상태</th></tr></thead><tbody>'+
     latest.map((r,i)=>'<tr tabindex="0" data-change="'+i+'"><td class="mono">'+escape(r[0])+'</td><td>'+badge(r[1])+'</td><td>'+badge(r[2])+'</td></tr>').join('')+
-    (!latest.length?'<tr><td colspan="3" class="empty">'+escape(compared?'기록된 HTTP 상태 변경이 없습니다.':historyDescription(history))+'</td></tr>':'')+'</tbody></table></div></article>';
+    (!latest.length?'<tr><td colspan="3" class="empty">'+escape(compared?'기록된 HTTP 상태 변경이 없습니다.':historyDescription(history))+'</td></tr>':'')+'</tbody></table></div></article></div>';
 }
 function reviewOrigin() {
   const annotated=run.overviewStats?.suggestionCount ?? Object.keys(run.suggestions || {}).length;
@@ -1276,20 +1587,55 @@ function render() {
   }
   if(table){drawRows();if(view==='ai')handoff();}
 }
-function closeNav(){ $('sidebar').classList.remove('open'); $('overlay').classList.remove('open'); }
-function go(key) {view=key;page=1;query='';filter='';descending=false;closeNav();render();window.scrollTo(0,0);}
-function chooseRun(i) {current=i;selected.clear();extraIndex=0;indexRun();go(reportMenus().some(([key])=>key===view)?view:'dashboard');}
-function detail(headers,row,notes='') {
-  savedFocus=document.activeElement;
-  $('detailTitle').textContent='기록 상세 정보';
-  $('detailBody').innerHTML=headers.map((h,i)=>'<div class="detail-line"><span>'+escape(h)+'</span><span>'+escape(row[i]??'')+'</span></div>').join('')+notes;
-  $('detailOverlay').hidden=false; $('closeDetail').focus();
+function setContents(open, restoreFocus=false) {
+  $('sidebar').hidden = !open;
+  $('openMenu').setAttribute('aria-expanded', String(open));
+  if (open) $('navigation').querySelector('[aria-current="page"]').focus();
+  else if (restoreFocus) $('openMenu').focus();
 }
-function openRow(id) {
+document.addEventListener('pointerdown', event=>{
+  if (!$('sidebar').hidden && !event.target.closest('#sidebar,#openMenu')) setContents(false);
+});
+document.addEventListener('focusin', event=>{
+  if (!$('sidebar').hidden && !event.target.closest('#sidebar,#openMenu')) setContents(false);
+});
+function go(key) {view=key;page=1;query='';filter='';descending=false;setContents(false);render();$('pageTitle').focus({preventScroll:true});window.scrollTo(0,0);}
+function chooseRun(i) {current=i;selected.clear();extraIndex=0;indexRun();go(reportMenus().some(([key])=>key===view)?view:'dashboard');}
+function detail(headers, row, trigger, notes='') {
+  const fields = [], missing = [];
+  let address = '';
+  headers.forEach((label,i)=>{
+    const value = String(row[i] ?? '');
+    if (!value.trim()) {
+      missing.push('<li>'+escape(label)+'</li>');
+      return;
+    }
+    const name = '<dt>'+escape(label)+'</dt>';
+    const text = escape(value);
+    if (!address && (label==='URL' || label==='대표 URL') && /^https?:\/\//i.test(value)) {
+      address = '<dl class="detail-address">'+name+'<dd>'+text+'</dd></dl>';
+      return;
+    }
+    let content = text;
+    if (label==='호스트') content = '<code>'+text+'</code>';
+    if (String(label).includes('상태') && /^[1-5]\d\d$/.test(value)) content = badge(value);
+    fields.push('<div class="detail-field">'+name+'<dd>'+content+'</dd></div>');
+  });
+  const empty = missing.length ? '<details class="detail-missing"><summary>미기록 항목 '+missing.length+'개</summary><ul>'+missing.join('')+'</ul></details>' : '';
+  const body = $('detailBody');
+  $('detailContext').textContent = $('pageTitle').textContent;
+  body.innerHTML = address+'<dl class="detail-fields">'+fields.join('')+'</dl>'+empty+notes;
+  savedFocus = trigger;
+  trigger.focus({preventScroll:true});
+  document.documentElement.classList.add('record-open');
+  $('detailOverlay').showModal();
+  body.scrollTop = 0;
+}
+function openRow(id, trigger) {
   if (view==='runs'){view='dashboard';chooseRun(id);return;}
   const row=table.rows[id];let notes=table.detail?table.detail(id):'';
   if(view==='ai' || view==='risk'){
-    detail(table.headers,row,'<section id="groupMembers"></section>');
+    detail(table.headers,row,trigger,'<section id="groupMembers"></section>');
     showGroupMembers(id,0);
     return;
   }
@@ -1300,7 +1646,7 @@ function openRow(id) {
     const facts=[change?[change[1],change[2]].join(' → '):'',...(review?review.slice(1):[])].filter(Boolean);
     if(facts.length)notes='<div class="detail-note">'+facts.map(escape).join('<br>')+'</div>';
   }
-  detail(table.headers,row,notes);
+  detail(table.headers,row,trigger,notes);
 }
 function showGroupMembers(id, memberPage) {
   const candidate=view==='risk';
@@ -1327,11 +1673,22 @@ function showGroupMembers(id, memberPage) {
   const target=$('groupMembers'); target.dataset.groupId=id;
   target.innerHTML='<h4>원본 기록</h4>'+nav+records.join('');
 }
-function closeDetail(){ $('detailOverlay').hidden=true; if(savedFocus?.isConnected)savedFocus.focus(); }
-function theme(value) {
+function closeDetail() {
+  $('detailOverlay').close();
+  document.documentElement.classList.remove('record-open');
+  if (savedFocus?.isConnected) savedFocus.focus({preventScroll:true});
+  savedFocus = null;
+}
+const recordWindow = $('detailOverlay');
+recordWindow.oncancel = event=>{ event.preventDefault(); closeDetail(); };
+// A drag that starts on evidence and ends on the backdrop must not dismiss the record.
+let backdropPress = false;
+recordWindow.onpointerdown = event=>{ backdropPress = event.target===recordWindow; };
+recordWindow.onpointercancel = ()=>{ backdropPress = false; };
+function theme(value, remember=true) {
   document.documentElement.dataset.theme=value;
   $('themeToggle').innerHTML=icon(value==='light'?'moon':'sun');
-  try{localStorage.setItem('passive-report-theme',value);}catch{}
+  if (remember) { try { localStorage.setItem('passive-report-theme',value); } catch {} }
 }
 document.addEventListener('change',e=>{
   if(e.target.id==='runSelect') chooseRun(Number(e.target.value));
@@ -1349,32 +1706,32 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('input',e=>{if(e.target.id==='search'){query=e.target.value;page=1;drawRows();}});
 document.addEventListener('click',e=>{
-  const target=e.target.closest('button,[data-row],[data-change],input,#overlay,#detailOverlay');
+  const target=e.target.closest('button,[data-row],[data-change],input,#detailOverlay');
   if(!target || target.matches('input'))return;
   if(target.dataset.publicTable!==undefined){extraIndex=Number(target.dataset.publicTable);go("extra");return;}
   if(target.dataset.view){go(target.dataset.view);return;}
   if(target.dataset.theme){theme(target.dataset.theme);return;}
   if(target.dataset.memberPage!==undefined){showGroupMembers(Number($('groupMembers').dataset.groupId),Number(target.dataset.memberPage));return;}
-  if(target.dataset.row!==undefined){openRow(Number(target.dataset.row));return;}
-  if(target.dataset.change!==undefined){detail(['URL','이전 상태','현재 상태'],run.changes[Number(target.dataset.change)]);return;}
+  if(target.dataset.row!==undefined){openRow(Number(target.dataset.row),target);return;}
+  if(target.dataset.change!==undefined){detail(['URL','이전 상태','현재 상태'],run.changes[Number(target.dataset.change)],target);return;}
   switch(target.id){
     case 'themeToggle':theme(document.documentElement.dataset.theme==='light'?'dark':'light');break;
-    case 'openMenu':$('sidebar').classList.add('open');$('overlay').classList.add('open');break;
-    case 'overlay':closeNav();break;
+    case 'openMenu':setContents($('sidebar').hidden);break;
     case 'closeDetail':closeDetail();break;
-    case 'detailOverlay':if(e.target===target)closeDetail();break;
+    case 'detailOverlay':if(backdropPress && e.target===target)closeDetail();break;
     case 'sort':descending=!descending;page=1;target.textContent=descending?'이름순 ↓':'이름순 ↑';drawRows();break;
     case 'prev':page--;drawRows();break;
     case 'next':page++;drawRows();break;
   }
 });
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){closeDetail();closeNav();}
+  if (e.key==='Escape' && !recordWindow.open && !$('sidebar').hidden) setContents(false,true);
   if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr[tabindex]')){e.preventDefault();e.target.click();}
 });
-$('openMenu').innerHTML=icon('menu');$('closeDetail').innerHTML=icon('close');
-let preferred='light';try{preferred=localStorage.getItem('passive-report-theme')==='dark'?'dark':'light';}catch{}
-theme(preferred);indexRun();render();
+$('closeDetail').innerHTML=icon('close');
+let preferred='dark';
+try { if (localStorage.getItem('passive-report-theme')==='light') preferred='light'; } catch {}
+theme(preferred,false);indexRun();render();
 </script>
 </body>
 </html>

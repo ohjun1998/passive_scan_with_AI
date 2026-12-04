@@ -6,6 +6,7 @@ import unittest
 
 from playwright.sync_api import expect, sync_playwright
 
+from browser_report_navigation import choose_report_page
 from report_dashboard import write_dashboard
 from test_review_evidence import historical_run
 
@@ -20,7 +21,7 @@ class GroupedReviewViewerTests(unittest.TestCase):
             try:
                 page = browser.new_page(viewport={"width": 1280, "height": 850}, offline=True)
                 page.goto(output.as_uri())
-                page.locator('#navigation [data-view="risk"]').click()
+                choose_report_page(page, "검토 후보")
                 risk_rows = page.locator('#rows tr[data-row]')
                 expect(risk_rows).to_have_count(3)
                 risk_rows.filter(has_text="admin.example.test").click()
@@ -31,7 +32,7 @@ class GroupedReviewViewerTests(unittest.TestCase):
                 expect(dialog.locator("#groupMembers")).to_contain_text("https://admin.example.test/absent")
                 page.keyboard.press("Escape")
 
-                page.locator('#navigation [data-view="ai"]').click()
+                choose_report_page(page, "검토 목록")
                 expect(page.locator("#content")).to_contain_text("미검토")
                 selected = page.locator('#rows tr[data-row]').filter(has_text="admin.example.test").filter(has_text="200")
                 expect(selected).to_have_count(1)

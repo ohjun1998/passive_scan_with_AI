@@ -6,6 +6,7 @@ import unittest
 
 from playwright.sync_api import expect, sync_playwright
 
+from browser_report_navigation import choose_report_page
 from report_codec import DATA_TAG, script_data
 from report_dashboard import TEMPLATE, write_dashboard
 from test_report_codec import example_run
@@ -40,30 +41,28 @@ class ReportCodecViewerTests(unittest.TestCase):
                 overview = page.get_by_role("heading", name="수집 결과 요약")
                 expect(overview).to_be_visible()
                 self.assertEqual(page.evaluate("window.urlSectionReads"), [])
-                nav = page.locator("#navigation")
-                urls = nav.get_by_role("button", name="URL 목록")
-                urls.click()
+                choose_report_page(page, "URL 목록")
                 rows = page.locator("#rows tbody tr")
                 expect(rows).to_have_count(2)
                 expect(page.get_by_role("cell", name="@0", exact=True)).to_be_visible()
                 expect(page.get_by_role("cell", name=literal_html, exact=True)).to_be_visible()
                 self.assertEqual(page.locator("#codec-fixture-tag").count(), 0)
                 self.assertEqual(page.evaluate("window.urlSectionReads"), ["report-part-0-urls"])
-                nav.get_by_role("button", name="대시보드").click()
-                urls.click()
+                page.locator("#quickNavigation").get_by_role("button", name="대시보드", exact=True).click()
+                choose_report_page(page, "URL 목록")
                 expect(rows).to_have_count(2)
                 self.assertEqual(page.evaluate("window.urlSectionReads"), ["report-part-0-urls"])
-                nav.get_by_role("button", name="대시보드").click()
+                page.locator("#quickNavigation").get_by_role("button", name="대시보드", exact=True).click()
                 page.locator("#runSelect").select_option("1")
                 expect(overview).to_be_visible()
                 self.assertEqual(page.evaluate("window.urlSectionReads"), ["report-part-0-urls"])
-                urls.click()
+                choose_report_page(page, "URL 목록")
                 expect(rows).to_have_count(1)
                 self.assertEqual(page.evaluate("window.urlSectionReads"), ["report-part-0-urls", "report-part-1-urls"])
 
                 page.goto(legacy.as_uri())
                 expect(overview).to_be_visible()
-                urls.click()
+                choose_report_page(page, "URL 목록")
                 expect(rows).to_have_count(2)
                 expect(page.get_by_role("cell", name=literal_html, exact=True)).to_be_visible()
             finally:
