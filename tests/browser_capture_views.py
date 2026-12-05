@@ -20,17 +20,12 @@ class CaptureViewsTests(unittest.TestCase):
             run = example_run()
             run['images'] = [f'capture-{i:02d}.png' for i in range(31)]
             write_dashboard(output, [run])
-            chosen = root / 'captures'
-            chosen.mkdir()
             exact = 'https://docs.example/captured?view=public'
-            (chosen / 'capture-00.png').write_bytes(PIXEL)
-            (chosen / 'capture-30.png').write_bytes(PIXEL)
-            (chosen / 'other.png').write_bytes(PIXEL)
-            (chosen / 'manifest.json').write_text(json.dumps({
+            mapping = json.dumps({
                 'capture-00.png': exact,
                 'capture-30.png': 'javascript:alert(1)',
                 'other.png': 'https://docs.example/unrelated',
-            }))
+            })
 
             browser = playwright.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
             try:
@@ -42,7 +37,20 @@ class CaptureViewsTests(unittest.TestCase):
                 cards = page.locator('.gallery-card')
                 expect(cards).to_have_count(30)
                 page.get_by_text('이 기기의 스크린샷 연결', exact=True).click()
-                page.get_by_label('스크린샷 폴더 선택').set_input_files(chosen)
+                folder = page.get_by_label('스크린샷 폴더 선택')
+                expect(folder).to_have_js_property('webkitdirectory', True)
+                # Supply the same FileList a directory selection emits. Native
+                # directory enumeration through headless Chrome's automation
+                # protocol can hang on hosted runners before firing change.
+                folder.evaluate("""(input, {pixel, mapping}) => {
+                    const files = new DataTransfer();
+                    for (const name of ['capture-00.png', 'capture-30.png', 'other.png']) {
+                        files.items.add(new File([Uint8Array.from(pixel)], name, {type: 'image/png'}));
+                    }
+                    files.items.add(new File([mapping], 'manifest.json', {type: 'application/json'}));
+                    input.files = files.files;
+                    input.dispatchEvent(new Event('change', {bubbles: true}));
+                }""", {'pixel': list(PIXEL), 'mapping': mapping})
                 expect(page.get_by_role('status').filter(has_text='2 / 31개 연결')).to_contain_text('URL 1개 연결')
                 expect(cards.first.locator('img')).to_have_js_property('naturalWidth', 1)
                 expect(cards.first.get_by_role('link')).to_have_attribute('href', exact)
