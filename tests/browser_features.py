@@ -118,6 +118,7 @@ class FeatureBrowserTests(unittest.TestCase):
                 expect(report.get_by_role("heading", name="실제 요청·응답", level=1)).to_be_visible()
                 expect(report.get_by_role("heading",name="기능 점검 범위")).to_be_visible()
                 expect(report.locator(".activity-group").first).to_be_attached()
+                expect(report.locator(".activity-action summary").filter(has_text="상품 상세 - Details 클릭")).to_have_count(1)
                 phase = report.locator("#evidence-0-detail-1")
                 expect(phase.locator(".verified-exchanges .exchange summary")).to_contain_text("GET /detail")
                 report.locator(".coverage-state summary").filter(has_text="실행 확인").first.click()
