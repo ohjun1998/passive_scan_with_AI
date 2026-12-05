@@ -587,9 +587,9 @@ jobs:
           echo "========================================================="
           echo "🚀 [1단계] 고속 일괄 사격(Batch Mode) 개시..."
           
-          timeout 10m gowitness scan file -f "$TARGET_FILE" --timeout 15 --delay 3 2>&1 | tee -a gowitness_console_${{ matrix.group }}.log | grep -viE "error|fail|timeout|canceled|deadline|refused|blocked|killed|panic|sigsegv|warn" || true
+          timeout 10m gowitness scan file -f "$TARGET_FILE" --write-db --timeout 15 --delay 3 2>&1 | tee -a gowitness_console_${{ matrix.group }}.log | grep -viE "error|fail|timeout|canceled|deadline|refused|blocked|killed|panic|sigsegv|warn" || true
           
-          sqlite3 gowitness.sqlite3 "SELECT url FROM urls WHERE screenshot_path IS NOT NULL;" > success_urls.txt 2>/dev/null || touch success_urls.txt
+          sqlite3 gowitness.sqlite3 "SELECT url FROM results WHERE filename != '' AND failed = 0;" > success_urls.txt 2>/dev/null || touch success_urls.txt
           
           awk 'NR==FNR{a[$0];next} !($0 in a)' success_urls.txt "$TARGET_FILE" > missing_urls.txt
           MISSING_COUNT=$(wc -l < missing_urls.txt)
@@ -597,14 +597,15 @@ jobs:
           if [ "$MISSING_COUNT" -gt 0 ]; then
             echo "⚠️ 누락된 $MISSING_COUNT 개 타겟에 대해 [2단계] 정밀 단발 사격 개시..."
             while IFS= read -r url; do
-              timeout 25s gowitness scan single -u "$url" --timeout 15 --delay 3 >> gowitness_fallback_${{ matrix.group }}.log 2>&1 || true
+              timeout 25s gowitness scan single -u "$url" --write-db --timeout 15 --delay 3 >> gowitness_fallback_${{ matrix.group }}.log 2>&1 || true
             done < missing_urls.txt
             cat gowitness_fallback_${{ matrix.group }}.log >> gowitness_console_${{ matrix.group }}.log 2>/dev/null || true
           fi
           
           grep -iE "error|failed|timeout|canceled|context deadline|refused|blocked|killed|panic|SIGSEGV" gowitness_console_${{ matrix.group }}.log > screenshot_errors_${{ matrix.group }}.txt || true
-          sqlite3 gowitness.sqlite3 -header -csv "SELECT url, response_code, response_reason, title FROM urls WHERE screenshot_path IS NULL OR response_reason != '';" > gowitness_failures_${{ matrix.group }}.csv 2>/dev/null || true
+          sqlite3 gowitness.sqlite3 -header -csv "SELECT url, response_code, failed_reason, title FROM results WHERE filename = '' OR failed = 1;" > gowitness_failures_${{ matrix.group }}.csv 2>/dev/null || true
           
+          python3 report_screenshots.py export gowitness.sqlite3 "strike_out/screenshot_manifest_${{ matrix.group }}.json"
           if [ -d "screenshots" ]; then
             mv screenshots strike_out/
           fi
@@ -677,6 +678,7 @@ jobs:
           cp results/screenshots/* reports/screenshot_report/images/ 2>/dev/null || true
         fi
         
+        python3 report_screenshots.py merge results reports/screenshot_report/manifest.json
         cat << 'EOF' > generate_gallery.py
         import os, urllib.parse, hashlib, json, glob, base64, mimetypes, re
         from collections import defaultdict

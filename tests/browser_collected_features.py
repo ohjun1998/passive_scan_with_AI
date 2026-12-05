@@ -48,7 +48,7 @@ class CollectedFeaturesViewerTests(unittest.TestCase):
                             expect(page.get_by_role("heading", name="크롤링에서 발견한 기능")).to_be_visible()
                             if path == empty:
                                 expect(page.get_by_text("분석할 HTML 응답이 없습니다.", exact=False)).to_be_visible()
-                        page.locator("[data-collected-page] summary").click()
+                        page.locator("[data-collected-page] summary .group-count").click()
                         controls = page.locator(".discovered-controls")
                         expect(controls.get_by_text("<em>자료실</em>", exact=True)).to_be_visible()
                         expect(controls.locator("em")).to_have_count(0)

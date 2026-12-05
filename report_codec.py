@@ -8,7 +8,7 @@ PART = re.compile(r'<script type="application/json" id="report-part-(\d+-[a-zA-Z
 DETAIL_FIELDS = (
     "urls", "assets", "scripts", "images", "changes", "reviews", "secrets", "items", "groups",
     "suggestions", "extra", "riskGroups", "reviewGroups", "featureWalk", "featureWalks",
-    "featureDiscovery", "hostCoverage", "notObservedUrls",
+    "featureDiscovery", "hostCoverage", "notObservedUrls", "imageAssets",
 )
 
 
