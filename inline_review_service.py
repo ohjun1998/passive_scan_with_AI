@@ -20,6 +20,7 @@ from chatgpt_qa import SubscriptionError
 from inline_review_protocol import ReviewInputError, review_request, validate_request
 
 MAX_BODY = 64 * 1024
+NONCE_LIFETIME = 1800
 COOKIE = "passive_review_session"
 PAGE = Path(__file__).with_name("inline_review_connect.html")
 
@@ -84,12 +85,18 @@ class ReviewState:
         with self.guard:
             now = time.time()
             self.nonces = {key: expiry for key, expiry in self.nonces.items() if expiry > now}
-            self.nonces[value] = now + 1800
+            self.nonces[value] = now + NONCE_LIFETIME
         return value
 
     def valid_nonce(self, value):
         with self.guard:
             return self.nonces.get(value, 0) > time.time()
+
+    def renew_nonce(self, value):
+        with self.guard:
+            now = time.time()
+            if self.nonces.get(value, 0) > now:
+                self.nonces[value] = now + NONCE_LIFETIME
 
     def authenticated(self, cookie):
         with self.guard:
@@ -191,8 +198,9 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
+        nonce = self.headers.get("X-Review-CSRF", "")
         if (not self.allowed_host() or self.headers.get("Origin") != self.server.public_origin
-                or not self.state.valid_nonce(self.headers.get("X-Review-CSRF", ""))):
+                or not self.state.valid_nonce(nonce)):
             self.reply(403, {"error": "연결을 다시 열어 로그인한 뒤 실행하세요."})
             return
         if self.headers.get("Content-Type", "").split(";", 1)[0].strip() != "application/json":
@@ -223,8 +231,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             payload = validate_request(payload)
         except ReviewInputError:
-            self.reply(400, {"error": "검토할 묶음 집계 형식이 올바르지 않습니다."})
+            self.reply(400, {"error": "검토 요청 형식이 올바르지 않습니다."})
             return
+        if payload["version"] == 3:
+            self.state.renew_nonce(nonce)
         fingerprint = self.state.fingerprint(payload)
         try:
             saved = self.state.cached(fingerprint)

@@ -4,6 +4,7 @@ from copy import deepcopy
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
 from tempfile import TemporaryDirectory
 import threading
@@ -14,7 +15,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from report_dashboard import write_dashboard
 from test_report_codec import example_run
-from inline_review_service import make_server
+from inline_review_service import SubscriptionError, make_server
 from url_review_privacy import sanitize_sample
 
 
@@ -39,6 +40,24 @@ def review_run(*, generated="2026-12-05T12:00:00Z", groups=22):
                 for number in range(groups))
     run["extra"] = [{"title": "검토 후보", "headers": ["No", "근거", "상태", "대상 URL"],
                      "rows": rows}]
+    return run
+
+
+def url_review_run(total, *, matches=0, excluded=False):
+    run = review_run(generated=f"2026-12-05T12:{total % 60:02}:00Z", groups=0)
+    template = run["urls"][0]
+    host = "fixture-private-host.test"
+    addresses = [f"https://{host}/dashboard/{number}?token=fixture-private-token-{number}"
+                 for number in range(total)]
+    run["urls"] = [[url, host, "201" if number < matches else "200", *template[3:]]
+                   for number, url in enumerate(addresses)]
+    run["urls"].append(list(run["urls"][0]))
+    reason_rows = [[number + 1, "[High-Value]", "200", url]
+                   for number, url in enumerate(addresses[:matches])]
+    reason_rows.append([matches + 1, "[Path]", "200", addresses[-1]])
+    if excluded:
+        reason_rows.append([matches + 2, "[Warning]", "200", addresses[0]])
+    run["extra"][0]["rows"] = reason_rows
     return run
 
 
@@ -82,7 +101,7 @@ class InlineAiBrowserTests(unittest.TestCase):
             });""")
         return context
 
-    def open_menu(self, page):
+    def open_menu(self, page, *, legacy=True):
         page.locator("#openMenu").click()
         navigation = page.locator("#navigation")
         direct = navigation.get_by_role("button", name="AI 검토", exact=True)
@@ -92,7 +111,13 @@ class InlineAiBrowserTests(unittest.TestCase):
             navigation.get_by_role("button", name="검토함", exact=True).click()
             page.locator('#sectionNavigation [data-view="aiReview"]').click()
         expect(page.locator("html")).to_have_attribute("data-screen", "aiReview")
-        expect(page.locator("#inlineAiStatus")).to_be_visible()
+        if legacy:
+            toggle = page.locator("#inlineAiLegacy")
+            if page.locator("#inlineAiStatus").is_hidden():
+                toggle.click()
+            expect(page.locator("#inlineAiStatus")).to_be_visible()
+        else:
+            expect(page.locator("#inlineAiV3Status")).to_be_visible()
 
     def start(self, page):
         page.locator("#inlineAiService").fill(ORIGIN)
@@ -230,6 +255,7 @@ class InlineAiBrowserTests(unittest.TestCase):
                 self.assertEqual(page.evaluate("window.__fixtureOpenCalls"), [])
                 popup, request = self.start(page)
                 page.evaluate("chooseRun(1, 'aiReview')")
+                page.locator("#inlineAiLegacy").click()
                 self.reply(popup, self.response(request))
                 expect(page.locator("#inlineAiResults")).not_to_contain_text("gpt-6.2-sol")
                 page.evaluate("chooseRun(0, 'aiReview')")
@@ -437,3 +463,90 @@ class InlineAiBrowserTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             thread.join(timeout=5)
+
+    def test_all_and_keyword_threshold_batches_and_partial_restore(self):
+        write_dashboard(self.report, [url_review_run(999), url_review_run(1000, matches=62, excluded=True)])
+        password = "private bridge threshold fixture password"
+        server = make_server("127.0.0.1", 0, password, self.report.parent / "private-threshold-store")
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 5)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        origin = server.public_origin
+        captured = []
+        failed = False
+
+        def model_response(payload):
+            nonlocal failed
+            self.assertEqual(payload["version"], 3)
+            self.assertNotIn("fixture-private", json.dumps(payload))
+            records = payload["records"]
+            captured.append(records)
+            if len(records) == 1 and not failed:
+                failed = True
+                raise SubscriptionError("fixture temporary model failure")
+            return {"version": 3, "model": "gpt-6.2-sol", "effort": "high",
+                    "reviews": {record["id"]: "check_context" for record in records}}
+
+        with patch("inline_review_service.review_request", side_effect=model_response) as model:
+            with sync_playwright() as playwright:
+                browser = self.launch(playwright)
+                context = browser.new_context()
+
+                def route(request):
+                    if request.request.url.startswith((origin + "/", "file://")):
+                        request.continue_()
+                    else:
+                        request.abort()
+
+                context.route("**/*", route)
+                page = context.new_page()
+                page.goto(self.report.as_uri())
+                self.open_menu(page, legacy=False)
+
+                def connect(button="Run"):
+                    page.locator("#inlineAiV3Service").fill(origin)
+                    page.locator("#inlineAiV3Consent").check()
+                    with page.expect_popup() as opened:
+                        page.locator(f"#inlineAiV3{button}").click()
+                    return opened.value
+
+                popup = connect()
+                popup.locator("#password").fill(password)
+                popup.locator("#submit").click()
+                expect(popup.locator("#summary")).to_contain_text(re.compile(r"999개.*17배치"))
+                model.assert_not_called()
+                popup.locator("#approve").click()
+                expect(popup.locator("#status")).to_contain_text("결과를 전달했습니다")
+                self.assertEqual([len(records) for records in captured], [60] * 16 + [39])
+                self.assertEqual(len({record["id"] for records in captured for record in records}), 999)
+                expect(page.locator("#inlineAiV3Completed")).to_have_text("999")
+                popup.close()
+
+                page.evaluate("chooseRun(1, 'aiReview')")
+                expect(page.locator("#inlineAiV3Total")).to_have_text(re.compile(r"1[,.\s]?000"))
+                expect(page.locator("#inlineAiV3Excluded")).to_have_text("1")
+                popup = connect()
+                expect(popup.locator("#summary")).to_contain_text(re.compile(r"61개.*2배치"))
+                popup.locator("#approve").click()
+                expect(popup.locator("#status")).to_contain_text("ChatGPT 검토를 완료하지 못했습니다")
+                self.assertEqual([len(records) for records in captured[17:]], [60, 1])
+                self.assertEqual({record["status"] for records in captured[17:] for record in records}, {"201"})
+                self.assertEqual(model.call_count, 19)
+                popup.close()
+
+                popup = connect("Restore")
+                popup.locator("#approve").click()
+                expect(popup.locator("#status")).to_contain_text("결과가 없는 배치 1개")
+                expect(page.locator("#inlineAiV3Completed")).to_have_text("60")
+                self.assertEqual(model.call_count, 19)
+                popup.close()
+
+                popup = connect()
+                popup.locator("#approve").click()
+                expect(popup.locator("#status")).to_contain_text("결과를 전달했습니다")
+                self.assertEqual([len(records) for records in captured[17:]], [60, 1, 1])
+                expect(page.locator("#inlineAiV3Completed")).to_have_text("61")
+                context.close()
+                browser.close()

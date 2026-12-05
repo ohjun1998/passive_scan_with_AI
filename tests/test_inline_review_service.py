@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 import threading
+import time
 import unittest
 from unittest.mock import patch
 
@@ -130,6 +131,27 @@ class InlineReviewServiceTests(unittest.TestCase):
         self.assertNotIn("never-send", body)
         status, _, _ = self.request("POST", "/api/result", request_data())
         self.assertEqual(status, 404)
+
+    @patch("inline_review_service.review_request")
+    def test_only_an_authenticated_valid_url_batch_renews_live_connection(self, model):
+        state = self.server.review_state
+        expiry = time.time() + 45
+        state.nonces[self.csrf] = expiry
+        payload = {"version": 3, "reportId": "a" * 64, "records": [
+            {"id": "U1", "path": "/api", "parameters": [], "status": "200"},
+        ]}
+        self.assertEqual(self.request("POST", "/api/result", payload)[0], 401)
+        self.assertEqual(state.nonces[self.csrf], expiry)
+        self.login()
+        self.assertEqual(self.request("POST", "/api/result", {**payload, "records": []})[0], 400)
+        self.assertEqual(state.nonces[self.csrf], expiry)
+        self.assertEqual(self.request("POST", "/api/result", payload)[0], 404)
+        self.assertGreater(state.nonces[self.csrf], expiry)
+        expired = time.time() - 1
+        state.nonces[self.csrf] = expired
+        self.assertEqual(self.request("POST", "/api/result", payload)[0], 403)
+        self.assertEqual(state.nonces[self.csrf], expired)
+        model.assert_not_called()
 
     @patch("inline_review_service.review_request", side_effect=reviewed)
     def test_saved_result_survives_service_restart_without_another_model_call(self, model):
