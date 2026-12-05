@@ -1,4 +1,4 @@
-"""Choose one reviewed QA journey using a ChatGPT-authenticated Codex CLI."""
+"""Request bounded structured output from a ChatGPT-authenticated Codex CLI."""
 import json
 import os
 from pathlib import Path
@@ -14,7 +14,9 @@ class SubscriptionError(ValueError):
     """Failure to obtain a decision using the selected subscription model."""
 
 
-def infer(prompt, facts, schema):
+def infer(prompt, facts, schema, *, reasoning_effort=EFFORT):
+    if reasoning_effort not in (EFFORT, "high"):
+        raise SubscriptionError("지원하지 않는 구독 모델 추론 강도입니다.")
     executable = shutil.which("codex.exe") or shutil.which("codex")
     if not executable:
         raise SubscriptionError("Codex CLI를 설치하고 codex login으로 ChatGPT에 로그인하세요.")
@@ -32,10 +34,13 @@ def infer(prompt, facts, schema):
     with TemporaryDirectory(prefix="passive-qa-model-") as temp:
         directory = Path(temp)
         (directory / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+        review_args = (["--disable", "hooks", "--disable", "multi_agent", "--disable", "multi_agent_v2",
+                        "-c", 'approval_policy="never"'] if reasoning_effort == "high" else [])
         args = [executable, "exec", "--ignore-user-config", "--ephemeral", "--skip-git-repo-check",
                 "--sandbox", "read-only", "--disable", "shell_tool", "--disable", "apps",
+                *review_args,
                 "-c", 'forced_login_method="chatgpt"', "-c", 'web_search="disabled"',
-                "-c", f'model_reasoning_effort="{EFFORT}"', "--model", MODEL,
+                "-c", f'model_reasoning_effort="{reasoning_effort}"', "--model", MODEL,
                 "--output-schema", "schema.json", "--output-last-message", "choice.json", "-"]
         try:
             result = subprocess.run(args, input=prompt+"\n"+json.dumps(facts, ensure_ascii=False),

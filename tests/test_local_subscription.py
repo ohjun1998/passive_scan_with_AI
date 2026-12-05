@@ -5,7 +5,7 @@ import subprocess
 from unittest import TestCase
 from unittest.mock import patch
 
-from chatgpt_qa import choose, SubscriptionError
+from chatgpt_qa import choose, infer, SubscriptionError
 
 
 class SubscriptionTests(TestCase):
@@ -31,6 +31,31 @@ class SubscriptionTests(TestCase):
         run.side_effect = reply
         with patch.dict(os.environ, {"OPENAI_API_KEY":"unused"}):
             self.assertEqual(choose("choose", self.features, 0), "home")
+
+    @patch("chatgpt_qa.shutil.which", return_value="/bin/codex")
+    @patch("chatgpt_qa.subprocess.run")
+    def test_manual_review_uses_high_and_disables_tools(self, run, _):
+        def reply(args, **kwargs):
+            self.assertNotIn("OPENAI_API_KEY", kwargs["env"])
+            self.assertNotIn("CODEX_API_KEY", kwargs["env"])
+            if args[1:3] == ["login", "status"]:
+                return subprocess.CompletedProcess(args, 0, "Logged in using ChatGPT", "")
+            self.assertEqual(args[args.index("--model")+1], "gpt-6.2-sol")
+            self.assertIn('model_reasoning_effort="high"', args)
+            self.assertIn('forced_login_method="chatgpt"', args)
+            self.assertIn('web_search="disabled"', args)
+            self.assertIn('approval_policy="never"', args)
+            self.assertEqual(args[args.index("--sandbox")+1], "read-only")
+            self.assertTrue({"shell_tool", "apps", "hooks", "multi_agent", "multi_agent_v2"}
+                            .issubset({args[i+1] for i, arg in enumerate(args) if arg == "--disable"}))
+            prompt, data = kwargs["input"].split("\n", 1)
+            self.assertEqual((prompt, json.loads(data)), ("review", {"groups": 1}))
+            (Path(kwargs["cwd"])/"choice.json").write_text('{"groups":[]}')
+            return subprocess.CompletedProcess(args, 0, "", "")
+        run.side_effect = reply
+        with patch.dict(os.environ, {"OPENAI_API_KEY":"unused", "CODEX_API_KEY":"unused"}):
+            self.assertEqual(infer("review", {"groups": 1}, {}, reasoning_effort="high"), {"groups": []})
+        self.assertEqual(run.call_count, 2)
 
     @patch("chatgpt_qa.shutil.which", return_value="/bin/codex")
     @patch("chatgpt_qa.subprocess.run")
