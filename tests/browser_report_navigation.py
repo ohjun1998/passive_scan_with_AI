@@ -42,6 +42,72 @@ def choose_report_page(page, label):
 
 
 class ReportNavigationTests(unittest.TestCase):
+    def test_url_file_groups_and_extensions_compose_with_other_filters(self):
+        run = example_run()
+        sample = run["urls"][0]
+        auth, file_handling = "🔑 인증(Auth)", "📁 파일 처리(File)"
+        stylesheet = "https://docs.example/theme.CSS?fallback=sample.pdf#logo.png"
+        png = "https://docs.example/image.PNG?size=small"
+        jpg = "https://docs.example/cover.jpg"
+        manual = "https://docs.example/manual.PDF?download=1"
+        protected = "https://docs.example/private.pdf"
+        bundle = "https://docs.example/backup.tar.gz"
+        compressed = "https://docs.example/notes.gz"
+        dynamic = "https://docs.example/download?file=photo.PNG#theme.css"
+        dotted_host = "https://content.example/"
+        script = "https://docs.example/script-bundle"
+        cases = [
+            (stylesheet, "200", ""), (png, "200", ""), (jpg, "200", ""),
+            (manual, "200", file_handling), (protected, "403", auth),
+            (bundle, "200", file_handling), (compressed, "200", ""),
+            (dynamic, "200", file_handling), (dotted_host, "200", ""),
+            (script, "200", ""),
+        ]
+        run["urls"] = [[url, sample[1], status, function, *sample[4:]] for url, status, function in cases]
+        run["scripts"] = [script]
+
+        with TemporaryDirectory() as directory, sync_playwright() as playwright:
+            report = Path(directory) / "report.html"
+            write_dashboard(report, [run])
+            browser = playwright.chromium.launch(
+                executable_path=shutil.which("google-chrome") or shutil.which("chromium")
+            )
+            try:
+                page = browser.new_page(viewport={"width": 390, "height": 800}, offline=True)
+                page.goto(report.as_uri())
+                choose_report_page(page, "URL 목록")
+                types = page.locator("#assetType")
+                rows = page.locator("#rows tr[data-row]")
+                for value, expected in [
+                    ("css", (stylesheet,)), ("image", (png, jpg)), ("ext:png", (png,)),
+                    ("document", (manual, protected)), ("ext:pdf", (manual, protected)),
+                    ("archive", (bundle, compressed)), ("ext:tar.gz", (bundle,)),
+                    ("javascript", (script,)),
+                ]:
+                    with self.subTest(value=value):
+                        types.select_option(value)
+                        expect(rows).to_have_count(len(expected))
+                        for url in expected:
+                            expect(rows.get_by_role("link", name=url, exact=True)).to_be_visible()
+
+                types.select_option("extensionless")
+                for url in (dynamic, dotted_host):
+                    expect(rows.get_by_role("link", name=url, exact=True)).to_be_visible()
+                types.select_option("files")
+                expect(rows.get_by_role("link", name=bundle, exact=True)).to_be_visible()
+                expect(rows.get_by_role("link", name=dynamic, exact=True)).to_have_count(0)
+
+                types.select_option("ext:pdf")
+                page.locator("#filter").select_option("403")
+                expect(rows.get_by_role("link", name=protected, exact=True)).to_be_visible()
+                page.locator("#urlFunction").select_option(file_handling)
+                expect(rows).to_have_count(0)
+                page.locator("#filter").select_option("")
+                expect(rows).to_have_count(1)
+                expect(rows.get_by_role("link", name=manual, exact=True)).to_be_visible()
+            finally:
+                browser.close()
+
     def test_mobile_url_function_badges_and_combined_filter(self):
         run, earlier_run = example_run(), example_run()
         earlier_run["generated"] = "2024-12-31T00:00:00Z"
