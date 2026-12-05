@@ -16,10 +16,15 @@ from test_inline_review_protocol import request_data
 
 def reviewed(payload):
     indices = [str(int(group["id"][1:]) - 1) for group in payload["groups"]]
-    return {"version": 1, "model": "gpt-6.2-sol", "effort": "high",
+    result = {"version": payload["version"], "model": "gpt-6.2-sol", "effort": "high",
             "notes": {index: ["verify_rule"] for index in indices},
             "priorities": {index: "needs_evidence" for index in indices},
             "totalGroups": len(indices)}
+    if payload["version"] == 2:
+        result["candidates"] = {str(int(group["id"][1:]) - 1): [sample["id"] for sample in group["samples"]]
+                                for group in payload["groups"]}
+        result["basis"] = {index: ["route_name"] for index in indices}
+    return result
 
 
 class InlineReviewServiceTests(unittest.TestCase):
@@ -140,6 +145,33 @@ class InlineReviewServiceTests(unittest.TestCase):
         self.assertEqual(status, 200, body)
         self.assertEqual(json.loads(body)["result"], reviewed(payload))
         model.assert_called_once()
+
+    @patch("inline_review_service.review_request", side_effect=reviewed)
+    def test_url_review_cache_is_separate_from_aggregate_review_and_changed_samples(self, model):
+        from copy import deepcopy
+        from test_url_inline_review import url_request
+
+        self.login()
+        aggregate = request_data(group_id="G7")
+        status, _, body = self.request("POST", "/api/review", aggregate)
+        self.assertEqual(status, 200, body)
+        payload = url_request()
+        status, _, body = self.request("POST", "/api/result", payload)
+        self.assertEqual(status, 404, body)
+        model.assert_called_once()
+        status, _, body = self.request("POST", "/api/review", payload)
+        self.assertEqual(status, 200, body)
+        self.assertEqual(json.loads(body)["result"], reviewed(payload))
+        self.assertEqual(model.call_count, 2)
+        status, _, body = self.request("POST", "/api/review", payload)
+        self.assertEqual(status, 200, body)
+        self.assertEqual(model.call_count, 2)
+
+        changed = deepcopy(payload)
+        changed["groups"][0]["samples"][0]["path"] = "/api/files/{value}"
+        status, _, body = self.request("POST", "/api/result", changed)
+        self.assertEqual(status, 404, body)
+        self.assertEqual(model.call_count, 2)
 
     def test_concurrent_review_cannot_start_a_second_subscription_call(self):
         self.login()
