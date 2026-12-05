@@ -17,7 +17,7 @@ on:
         type: boolean
         default: false
       ai_report_review:
-        description: 'AI 검토 포함 · 수집 결과의 집계 품질을 확인해 HTML에 표시'
+        description: 'AI 검토 포함 · 저장된 URL 기록의 배치별 품질을 HTML에 표시'
         type: boolean
         default: false
       external_verification:

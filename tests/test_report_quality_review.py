@@ -1,4 +1,4 @@
-"""Verify the aggregate-only review request and saved HTML result."""
+"""Verify aggregate-only review batches and saved HTML results."""
 
 from io import BytesIO, StringIO
 import json
@@ -16,6 +16,10 @@ ORIGIN = "https://review.example"
 TOKEN = "quality-review-test-token-" + "a" * 16
 METRICS = {"totalUrls": 4, "observedUrls": 3, "missingStatus": 1,
            "duplicateUrls": 1, "clientErrors": 1, "serverErrors": 1}
+BATCH_METRICS = {"totalUrls": 3, "observedUrls": 2, "missingStatus": 1,
+                 "duplicateUrls": 0, "clientErrors": 1, "serverErrors": 1}
+SCOPE = {"mode": "all", "totalUrls": 3, "excludedUrls": 0, "selectedUrls": 3,
+         "batchCount": 1, "completedBatches": 0, "completedUrls": 0}
 
 
 def reply(status, data):
@@ -58,11 +62,13 @@ class ReportQualityReviewTests(unittest.TestCase):
             self.assertEqual(request.full_url, ORIGIN + "/api/report-quality")
             self.assertEqual(request.get_method(), "POST")
             self.assertEqual(request.get_header("Authorization"), "Bearer " + TOKEN)
-            self.assertEqual(json.loads(request.data), {"metrics": METRICS})
+            self.assertEqual(json.loads(request.data), {"metrics": BATCH_METRICS})
             self.assertNotIn(b"docs.example", request.data)
         current, previous = read_dashboard(self.report)
         self.assertEqual(current.pop("reportQualityReview"), {
             "state": "completed", "checks": ["missing_status", "http_errors"], "metrics": METRICS,
+            "scope": {**SCOPE, "completedBatches": 1, "completedUrls": 3},
+            "batches": [{"number": 1, "metrics": BATCH_METRICS, "checks": ["missing_status", "http_errors"]}],
         })
         self.assertEqual(current, self.before[0])
         self.assertEqual(previous, self.before[1])
@@ -78,7 +84,7 @@ class ReportQualityReviewTests(unittest.TestCase):
             self.assertEqual(embed_report_quality_review(self.report, ORIGIN, TOKEN), "unavailable")
         current, previous = read_dashboard(self.report)
         self.assertEqual(current.pop("reportQualityReview"), {
-            "state": "unavailable", "checks": [], "metrics": METRICS,
+            "state": "unavailable", "checks": [], "metrics": METRICS, "scope": SCOPE, "batches": [],
         })
         self.assertEqual(current, self.before[0])
         self.assertEqual(previous, self.before[1])
@@ -105,8 +111,60 @@ class ReportQualityReviewTests(unittest.TestCase):
         build.assert_not_called()
         current, _ = read_dashboard(self.report)
         self.assertEqual(current["reportQualityReview"], {
-            "state": "unavailable", "checks": [], "metrics": METRICS,
+            "state": "unavailable", "checks": [], "metrics": METRICS, "scope": SCOPE, "batches": [],
         })
+
+    def test_keeps_completed_batch_when_the_last_record_times_out(self):
+        current, previous = read_dashboard(self.report)
+        sample = current["urls"][0]
+        current["urls"] = [
+            [f"https://docs.example/quality-fixture/{index}", sample[1], "200", *sample[3:]]
+            for index in range(61)
+        ]
+        previous["suggestions"] = {previous["urls"][0][0]: ["fixture note"]}
+        write_dashboard(self.report, [current, previous])
+        before = read_dashboard(self.report)
+
+        def review(origin, token, metrics, *, deadline):
+            if metrics["totalUrls"] == 1:
+                raise TimeoutError("fixture batch times out")
+            return ["consistent"]
+
+        with (patch("report_quality_review.request_quality_review", side_effect=review) as request,
+              patch("sys.stdout", new_callable=StringIO)):
+            self.assertEqual(embed_report_quality_review(self.report, ORIGIN, TOKEN), "partial")
+
+        self.assertEqual(sorted(call.args[2]["totalUrls"] for call in request.call_args_list), [1, 60])
+        current, previous = read_dashboard(self.report)
+        result = current.pop("reportQualityReview")
+        self.assertEqual(result["scope"], {"mode": "all", "totalUrls": 61, "excludedUrls": 0,
+                                          "selectedUrls": 61, "batchCount": 2,
+                                          "completedBatches": 1, "completedUrls": 60})
+        self.assertEqual(result["checks"], ["consistent"])
+        self.assertEqual(len(result["batches"]), 1)
+        self.assertEqual(result["batches"][0]["number"], 1)
+        self.assertEqual(result["batches"][0]["metrics"]["totalUrls"], 60)
+        self.assertEqual([current, previous], before)
+
+    def test_no_keyword_match_skips_all_requests(self):
+        current, previous = read_dashboard(self.report)
+        sample = current["urls"][0]
+        current["urls"] = [
+            [f"https://docs.example/quality-fixture/{index}", *sample[1:]] for index in range(1000)
+        ]
+        write_dashboard(self.report, [current, previous])
+
+        with patch("report_quality_review.build_opener") as build:
+            self.assertEqual(embed_report_quality_review(self.report, ORIGIN, TOKEN), "empty")
+
+        build.assert_not_called()
+        current, _ = read_dashboard(self.report)
+        result = current["reportQualityReview"]
+        self.assertEqual(result["scope"], {"mode": "keyword", "totalUrls": 1000, "excludedUrls": 0,
+                                          "selectedUrls": 0, "batchCount": 0,
+                                          "completedBatches": 0, "completedUrls": 0})
+        self.assertEqual(result["metrics"]["totalUrls"], 1000)
+        self.assertEqual(result["batches"], [])
 
 
 if __name__ == "__main__":
