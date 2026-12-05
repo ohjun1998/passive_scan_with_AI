@@ -703,16 +703,12 @@ html[data-screen=dashboard] .kpis>.kpi{min-height:118px;padding:15px}html[data-s
 .gallery-pickers{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.gallery-picker{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel-solid);color:var(--text);font-size:13px;cursor:pointer;overflow:hidden}
 .gallery-picker input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.gallery-picker:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .gallery-page-top{padding:10px 16px;border-bottom:1px solid var(--line);color:var(--muted);font-size:12px}.capture-search{margin:14px 0}.capture-search input{width:100%;min-width:0}
-.inline-ai-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.72fr);gap:16px;align-items:start}
-.inline-ai-panel{padding:clamp(16px,2vw,24px);min-width:0}.inline-ai-panel h2,.inline-ai-panel h3{margin:0 0 10px}.inline-ai-panel p{color:var(--muted);font-size:13px;line-height:1.65}
-.inline-ai-service{display:grid;gap:7px;margin:16px 0;font-size:13px;font-weight:650}.inline-ai-service input{box-sizing:border-box;width:100%;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--text);background:var(--bg);font:400 13px var(--mono)}
-.inline-ai-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.inline-ai-actions button{min-height:44px}.inline-ai-actions .primary{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:700}.inline-ai-actions button:disabled{opacity:.5;cursor:default}
-.inline-ai-status{border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.65;overflow-wrap:anywhere}.inline-ai-model{display:inline-flex;gap:6px;align-items:center;margin:0 0 12px;color:var(--accent);font-size:12px;font-weight:650}.inline-ai-count{color:var(--muted);font-size:13px}.inline-ai-groups{list-style:none;padding:0;margin:14px 0;display:grid;gap:8px;max-height:420px;overflow:auto;overscroll-behavior:contain}.inline-ai-groups li{border:1px solid var(--line);border-radius:12px;background:var(--bg)}.inline-ai-groups label{display:flex;gap:10px;padding:12px;align-items:start;cursor:pointer}.inline-ai-groups input{margin-top:5px;accent-color:var(--accent);width:17px;height:17px;flex:none}.inline-ai-groups strong,.inline-ai-groups small{display:block;overflow-wrap:anywhere}.inline-ai-groups small{margin-top:3px;color:var(--muted);font-size:12px}.inline-ai-selection{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.inline-ai-selection .link-btn{font-size:12px;min-height:36px}
-.inline-ai-results{margin-top:16px}.inline-ai-result{padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--panel-solid);margin-top:10px}.inline-ai-result-head{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}.inline-ai-result h3{font-size:15px;margin:8px 0 3px;overflow-wrap:anywhere}.inline-ai-result p,.inline-ai-result li{font-size:13px;color:var(--muted);line-height:1.65}.inline-ai-result ul{margin:10px 0 0;padding-left:20px}.inline-ai-priority{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:4px 9px;font-size:12px;color:var(--accent);background:var(--accent-bg)}.inline-ai-privacy{margin:0;padding-left:18px;color:var(--muted);font-size:13px;line-height:1.8}.inline-ai-panel details summary{cursor:pointer;font-size:13px;font-weight:650}.inline-ai-panel code{overflow-wrap:anywhere}.inline-ai-none{border:1px dashed var(--line);border-radius:15px;padding:24px;text-align:center;color:var(--muted)}
-.inline-ai-payload{max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font:12px/1.6 var(--mono)}.inline-ai-consent{display:flex;align-items:start;gap:9px;font-size:13px;line-height:1.65;margin:14px 0}.inline-ai-consent input{margin-top:4px;flex:none;accent-color:var(--accent);width:17px;height:17px}.inline-ai-candidates code{display:block;font-size:12px;color:var(--muted);overflow-wrap:anywhere}.inline-ai-candidates .link-btn{text-align:left;overflow-wrap:anywhere}
-.inline-ai-scope{display:flex;flex-wrap:wrap;gap:8px 20px;margin:12px 0;font-size:13px}.inline-ai-scope div{display:flex;gap:7px;align-items:baseline}.inline-ai-scope dt{color:var(--muted)}.inline-ai-scope dd{margin:0;font-weight:680}.inline-ai-batch-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0}.inline-ai-batch-controls button:disabled{opacity:.5}.inline-ai-review-rows{list-style:none;padding:0;margin:12px 0}.inline-ai-review-rows li{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.inline-ai-review-rows .link-btn{text-align:left}.inline-ai-review-rows p{margin:4px 0}.inline-ai-mode{margin:0 0 10px}
-.report-quality-result{margin-bottom:16px}
-@media(max-width:760px){.inline-ai-layout{grid-template-columns:minmax(0,1fr)}.inline-ai-groups{max-height:320px}.inline-ai-result{padding:15px}.inline-ai-actions button{flex:1 1 145px}}
+.report-quality-model{display:inline-flex;gap:6px;align-items:center;margin:0 0 12px;color:var(--accent);font-size:12px;font-weight:650}
+.report-quality-result p{color:var(--muted)}
+.report-quality-counts{display:flex;flex-wrap:wrap;gap:8px 20px;margin:12px 0;font-size:13px}
+.report-quality-counts div{display:flex;gap:7px;align-items:baseline}.report-quality-counts dt{color:var(--muted)}.report-quality-counts dd{margin:0;font-weight:680}
+.report-quality-batch{margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.report-quality-batch summary{cursor:pointer;font-weight:650}.report-quality-checks{padding-left:20px;margin:10px 0;color:var(--muted)}
 </style></head>
 <body>
 <div class="shell">
@@ -2098,7 +2094,7 @@ function render() {
   table=view==='changes'&&run.historyComparison?.state!=='compared'?null:makeTable();
   let body;
   if (view==='dashboard') body=overview();
-  else if (view==='aiReview') body=inlineAiOverview();
+  else if (view==='aiReview') body=reportQualityMarkup(run.reportQualityReview);
   else if (view==='featureDiscovery') body=featureDiscoveryOverview();
   else if (view==='features') body=featureOverview();
   else if (view==='gallery') body=intro(title)+gallery();
@@ -2165,7 +2161,6 @@ function go(key, patch=null, remember=true) {
 }
 function chooseRun(i, destination=view) {
   if(!Number.isInteger(i)||!reports[i]) return;
-  if(inlineAiPending) finishInlineAi('보고서가 변경되어 화면 연결을 종료했습니다. 완료된 검토는 저장 결과에서 확인할 수 있습니다.',inlineAiPending.kind==='url');
   current=i;selected.clear();extraIndex=0;viewState.clear();
   reviewScope='active';assetType='';assetExtension='';assetHost='';urlEvidenceFilter='';urlFunction='';
   indexRun();go(destination,null,false);
@@ -2255,607 +2250,71 @@ const candidateAiNoteLabels=Object.freeze({
   verify_rule:'이름이나 확장자 등 기록된 정보에 규칙이 일치했습니다. 이 정보만으로 실제 동작을 알 수 없습니다.',
   check_context:'일치한 키워드가 기록에 표시된 기능 및 수집 출처와 어떤 관계인지 확인하세요.'
 });
-const inlineAiStates=new WeakMap();
-const inlineAiPriorityLabels=Object.freeze({review_first:'먼저 검토',needs_evidence:'추가 근거 필요',later:'후순위 검토'});
-const inlineAiBasisLabels=Object.freeze({route_name:'마스킹된 경로의 기능 단어',parameter_names:'파라미터 이름의 맥락',status_context:'기록된 HTTP 상태의 맥락',missing_response:'기존 응답 근거 보완 필요'});
-const inlineAiRuleKinds=Object.freeze({
-  '경로 패턴 일치 · 인프라/버전관리':'path_pattern',
-  '경로 패턴 일치 · 관리자/디버그':'path_pattern',
-  '경로 확장자 일치 · 설정/백업 파일':'file_pattern',
-  '인증 관련 쿼리 패턴 일치':'query_pattern'
-});
-const inlineAiUrlThreshold=1000,inlineAiBatchSize=60;
-const inlineAiUrlNotes=Object.freeze({
-  compare_responses:candidateAiNoteLabels.compare_responses,
-  obtain_evidence:candidateAiNoteLabels.obtain_evidence,
-  verify_rule:'기존 기록에서 경로와 파라미터 이름이 어떤 기능을 가리키는지 확인하세요.',
-  check_context:'기존 기록에서 URL의 기능과 수집 맥락을 확인하세요.'
-});
-let inlineAiPending=null;
-function inlineAiExcludedEvidence(value){
-  return /^검사 제외 규칙 일치(?:$|[ ·/])|^\[Warning\]/.test(value);
+const reportQualityMetricLabels={
+  totalUrls:'보고서 URL',observedUrls:'HTTP 상태 확인',missingStatus:'상태 미기록',
+  duplicateUrls:'중복 URL',clientErrors:'HTTP 4xx',serverErrors:'HTTP 5xx'
+};
+const reportQualityCheckLabels={
+  coverage:'URL 기록 없음',http_errors:'HTTP 오류 응답 분포',duplicates:'중복 URL 집계',
+  missing_status:'HTTP 상태 미기록 건수',consistent:'집계에서 추가 확인할 항목 없음'
+};
+function reportQualityCounts(values,labels){
+  const fields=Object.entries(labels).filter(([key])=>Number.isSafeInteger(values?.[key])&&values[key]>=0);
+  return fields.length?'<dl class="report-quality-counts">'+fields.map(([key,label])=>
+    '<div><dt>'+label+'</dt><dd>'+values[key].toLocaleString()+'</dd></div>').join('')+'</dl>':'';
 }
-function inlineAiEligible(report=run){
-  return (report.riskGroups||[]).flatMap((group,id)=>inlineAiExcludedEvidence(group.evidence)?[]:[id]);
+function reportQualityChecks(checks){
+  const labels=Array.isArray(checks)?checks.filter(key=>Object.hasOwn(reportQualityCheckLabels,key)).map(key=>reportQualityCheckLabels[key]):[];
+  return labels.length?'<ul class="report-quality-checks">'+labels.map(label=>'<li>'+label+'</li>').join('')+'</ul>':'';
 }
-function inlineAiState(report=run){
-  if(!inlineAiStates.has(report)){
-    let service='';
-    try{service=localStorage.getItem('passive-ai-service')||'';}catch{}
-    inlineAiStates.set(report,{selected:new Set(inlineAiEligible(report).slice(0,20)),service,status:'전송할 경로 예시를 확인하고 동의한 뒤 실행하세요.',reportId:'',result:null,resultIds:[],storage:false,hashStarted:false,consent:false,legacy:false,
-      urlReview:{scope:null,reportId:'',hashStarted:false,consent:false,status:'전송할 내용을 확인하고 동의한 뒤 실행하세요.',previewIndex:0,resultIndex:0,provider:null,resultSource:null,results:new Map(),completed:0}});
-  }
-  return inlineAiStates.get(report);
-}
-const inlineAiUrlPolicy=Object.fromEntries(Object.entries({"ROUTE_WORDS":"7z about access account accounts accountservice acl action activate activities activity add admin administration administrator all amount amounts api apiadmin apis apiservice app application apps archive archives article articles asp aspx asset assets attachment attachments audio audit audits auth authenticate authentication authorization authorize authz avatar avatars backend backup backups bak balance balances bank banks basket baskets batch bill billing bills blob blobs board boards book books build bulk bz2 callback callbacks cancel captcha cart carts catalog catalogue categories category cer certificate certificates challenge change check checkout cjs client comment comments component components composer conf config configuration confirm confirmation console contact contacts content copy count counts coupon coupons create credit credits crt csrf css csv currencies currency current customer customers dashboard data db deactivate debit debug default delete detail details dev develop development directories directory disable discount discounts dist do doc docs document documentation documents docx dotenv download downloads dump dumps edit employee employees enable endpoint endpoints entries env eot event events exists export external fetch file files fileservice filter filters finance financial find folder folders forgot frontend fund funds get gif git graphql graphqlservice group groups gz head health healthcheck help hg histories history home hooks htm html ico id image images import in inbox include includes index info ini internal invitation invitations invite invoice invoices item items jpeg jpg js json jsp jwt key keys known latest lib libs license link links list listing local lock log login logout logs lookup main manage management manager manifest map markdown md me media member members message messages metadata metrics mfa mjs module modules money new notification notifications oauth oauth2 object objects odt old openapi order orders organization organizations otp out outbox p12 package packages packed page pages passwd password passwords pay payment payments paymentservice pdf pem people permission permissions person pfx photo photos php plan plans plugin plugins png policies policy post posts ppt pptx preference preferences preview print private prod product production products profile profiles properties pub public purchase purchases pwd query rar raw read readme receipt receipts recent record records recover recovery redirect redirects refresh refs refund refunds register registration release releases remove request requesthandler requests requirements reset resource resources response responses rest restservice result results return robots role roles rpc rtf saml save search secret secrets security self server service services session sessions setting settings share show sign signin signout signup sitemap sort source sourcecode sources sql sqlite sqlite3 sso stage staging static status stream subscription subscriptions svg svn swagger system systems tar team teams temp template templates tenant tenants test text tgz theme themes tmp token tokens transaction transactions transfer transfers tsv ttf txt up update upload uploads url urls user users userservice v1 v10 v2 v3 v4 v5 v6 v7 v8 v9 validate validation vendor vendors verification verify version versions video videos view wallet wallets wasm web webmanifest webp well woff woff2 wp wpadmin wpcontent wpincludes wpjson www xls xlsx xml xsrf xz yaml yml zip","PARAM_WORDS":"a access accesstoken account accountid action active address after all amount api apikey article asc attachment attachmentid auth authentication authorization available avatar b balance bank basket before bill billing board body book c callback cart category categoryid challenge charset checkout child client clientid code comment config configuration contact content contenttype count coupon created credit csrf currency current cursor customer d data date day debit deleted desc destination detail direction directory discount document documentid domain download downloadname e email employee enabled encoding end endpoint exclude excluded expand export extension f feature field fields file filename filepath filter filters finance first flag folder format from function fund group host i id identifier identifiers ids image import include includes index indexno input inputfile invoice item json jwt k key keys keyword keywords lang language last length limit list locale location me media member method mime mobile mode money month n name names next no nonce num number oauth oauth2 object objectid offset operation option options order orderby orderid organization origin output outputfile owner p page pagination paging parameter parameters params parent passwd password path pay payload payment paymentid permission permissions person phone plan port post price private product profile protocol public purchase pwd q quantity query range receipt record recordid redirect redirecturi ref reference refresh refreshtoken refund request resource response result return returnurl role roles route s scheme scope scopes search secret select selection self seq sequence session sessionid setting settings since size sort sortby source start state status subscription t target team telephone template tenant term terms text time timestamp to token tokens total transaction transfer type types until updated upload uri url user useragent userid username v value values verified version view wallet x xapi xml xsrf year zipcode","SENSITIVE_PARENTS":"access-token api-key apikey auth authenticate authorization callback challenge confirmation invitation invitations invite jwt key keys otp passwd password passwords pwd refresh-token reset reset-password secret secrets session sessions token tokens verification verify","SENSITIVE_PARENT_WORDS":"auth authenticate authentication authorization authorize callback challenge confirmation credential credentials invitation invitations invite invites jwt key keys login otp passwd password passwords pwd recover recovery reset secret secrets session sessions signin token tokens verification verify","COLLECTION_PARENTS":"account accounts article articles attachment attachments book books comment comments contact contacts customer customers document documents employee employees file files invoice invoices member members object objects order orders payment payments people person post posts product products receipt receipts record records tenant tenants user users","COLLECTION_ACTIONS":"add all available check count create current delete detail download edit export fetch filter find get history import latest list me new page permissions preferences preview profile query recent remove roles save search self settings show sort status update upload view"}).map(([key,words])=>[key,new Set(words.split(" "))]));
-const inlineAiSensitiveParentKeys=new Set([...inlineAiUrlPolicy.SENSITIVE_PARENTS].map(word=>word.replace(/[-_.]/g,'')));
-function inlineAiUrlDecode(value,query=false){
-  try{
-    for(let i=0;i<2;i++){
-      if(/%(?![0-9a-fA-F]{2})/.test(value))return null;
-      const decoded=decodeURIComponent(query?value.replace(/\+/g,' '):value);
-      if(decoded===value)break;
-      value=decoded;
-    }
-    return value.includes('%')?null:value;
-  }catch{return null;}
-}
-function inlineAiUrlTokens(value){
-  return value.replace(/([A-Z]+)([A-Z][a-z])/g,'$1 $2').replace(/([a-z0-9])([A-Z])/g,'$1 $2').split(/[-_.\[\]\s]+/).filter(Boolean).map(word=>word.toLowerCase());
-}
-function inlineAiParameterName(value){
-  if(typeof value!=='string')return '{param}';
-  if(value==='{param}')return value;
-  const decoded=inlineAiUrlDecode(value,true);
-  if(decoded===null||! /^[A-Za-z][A-Za-z0-9_.\[\]-]{0,31}$/.test(decoded))return '{param}';
-  const words=inlineAiUrlTokens(decoded);
-  return words.length&&words.every(word=>inlineAiUrlPolicy.PARAM_WORDS.has(word))?decoded:'{param}';
-}
-function inlineAiMaskedPath(value){
-  if(typeof value!=='string'||!value.startsWith('/'))return null;
-  const parts=value.split('/').filter(Boolean),visible=[];
-  let previous='',previousSensitive=false;
-  for(const part of parts.slice(0,12)){
-    const decoded=inlineAiUrlDecode(part),allowed=decoded!==null&&decoded.length>0&&decoded.length<=64;
-    let shown='{value}';
-    if(allowed&&decoded==='{value}')shown=decoded;
-    else if(allowed&&!/[\/\\;?#{=}:@]/.test(decoded)&&! /[^\x21-\x7e]/.test(decoded)){
-      const words=inlineAiUrlTokens(decoded),known=words.length&&words.every(word=>inlineAiUrlPolicy.ROUTE_WORDS.has(word));
-      const publicName=!previousSensitive&&known&&
-        (!inlineAiUrlPolicy.COLLECTION_PARENTS.has(previous)||inlineAiUrlPolicy.COLLECTION_ACTIONS.has(decoded.toLowerCase()));
-      if(publicName)shown=decoded;
-    }
-    visible.push(shown);previous=decoded===null?'':decoded.toLowerCase().replace(/[-_.]/g,'');
-    previousSensitive=inlineAiSensitiveParentKeys.has(previous)||inlineAiUrlTokens(decoded||'').some(word=>inlineAiUrlPolicy.SENSITIVE_PARENT_WORDS.has(word))||previous==='signin';
-  }
-  if(parts.length>12)visible[visible.length-1]='{value}';
-  while(('/'+visible.join('/')).length>192){
-    visible.pop();if(visible.length&&visible[visible.length-1]!=='{value}')visible[visible.length-1]='{value}';
-  }
-  return '/'+visible.join('/');
-}
-function inlineAiSanitizeSample(value,sampleId,status){
-  if(typeof sampleId!=='string'||! /^U[1-9][0-9]{0,8}$/.test(sampleId)||typeof value!=='string'||value.length>8192||/[\\\s\x00-\x1f\x85]/.test(value))return null;
-  try{
-    const parsed=new URL(value);
-    if(!['http:','https:'].includes(parsed.protocol)||!parsed.hostname)return null;
-    const raw=value.match(/^https?:\/\/[^/?#]+([^?#]*)(?:\?([^#]*))?(?:#.*)?$/i);
-    if(!raw)return null;
-    const path=inlineAiMaskedPath(raw[1]||'/');
-    if(path===null)return null;
-    const names=(raw[2]||'').split('&').filter(Boolean).map(pair=>inlineAiParameterName(pair.split('=',1)[0]));
-    return {id:sampleId,path,parameters:[...new Set(names)].sort().slice(0,8),status:/^[1-5][0-9]{2}$/.test(String(status))?String(status):'unrecorded'};
-  }catch{return null;}
-}
-function inlineAiFacts(id,report=run){
-  const group=report.riskGroups[id],statuses={};
-  for(const [status,count] of Object.entries(group.statuses||{})){
-    if(!Number.isSafeInteger(count)||count<=0||count>group.rows.length)continue;
-    const key=/^[1-5][0-9]{2}$/.test(status)?status:'unrecorded';
-    statuses[key]=(statuses[key]||0)+count;
-  }
-  const source=report.extra?.[report.riskSourceIndex]?.rows||[],samples=[],seen=new Set();
-  for(const rowIndex of group.rows.slice(0,200)){
-    const row=source[rowIndex];
-    if(!Array.isArray(row))continue;
-    const sample=inlineAiSanitizeSample(row[3],'U'+(rowIndex+1),String(row[2]||'unrecorded'));
-    if(!sample)continue;
-    const key=JSON.stringify([sample.path,sample.parameters,sample.status]);
-    if(seen.has(key))continue;
-    seen.add(key);samples.push(sample);
-    if(samples.length===3)break;
-  }
-  return {id:'G'+(id+1),rule:inlineAiRuleKinds[group.evidence]||(/키워드/.test(group.evidence)?'keyword_match':'other'),records:group.rows.length,statuses,samples};
-}
-function inlineAiPayload(report=run,ids=[...inlineAiState(report).selected].sort((a,b)=>a-b)){
-  return {version:2,reportId:inlineAiState(report).reportId,groups:ids.map(id=>inlineAiFacts(id,report))};
-}
-function inlineAiService(value){
-  let url;
-  try{url=new URL(String(value).trim());}catch{throw new Error('연결할 비공개 서비스의 HTTPS 주소를 입력하세요.');}
-  const local=url.protocol==='http:'&&['127.0.0.1','localhost'].includes(url.hostname);
-  if((url.protocol!=='https:'&&!local)||url.username||url.password||url.search||url.hash||url.pathname!=='/')
-    throw new Error('HTTPS 서비스 주소만 사용하세요. 로컬 연결은 http://127.0.0.1:포트 또는 http://localhost:포트를 사용할 수 있습니다.');
-  return url.origin;
-}
-function inlineAiValidateResult(value,ids,report=run,groups=ids.map(id=>inlineAiFacts(id,report))){
-  const object=item=>item&&typeof item==='object'&&!Array.isArray(item);
-  const keys=item=>Object.keys(item).sort().join(',');
-  if(!object(value)||keys(value)!=='basis,candidates,effort,model,notes,priorities,totalGroups,version'||value.version!==2||
-    value.model!=='gpt-6.2-sol'||value.effort!=='high'||value.totalGroups!==ids.length||!ids.length||ids.length>20||
-    !object(value.notes)||!object(value.priorities)||!object(value.candidates)||!object(value.basis))return null;
-  const allowed=ids.map(String).sort().join(',');
-  if(keys(value.notes)!==allowed||keys(value.priorities)!==allowed||keys(value.candidates)!==allowed||keys(value.basis)!==allowed)return null;
-  for(const id of ids){
-    const notes=value.notes[id];
-    if(!Array.isArray(notes)||notes.length<1||notes.length>2||new Set(notes).size!==notes.length||
-      !notes.every(code=>typeof code==='string'&&Object.hasOwn(candidateAiNoteLabels,code))||
-      !Object.hasOwn(inlineAiPriorityLabels,value.priorities[id]))return null;
-    const candidates=value.candidates[id],basis=value.basis[id];
-    const sampleIds=new Set(groups.find(group=>group.id==='G'+(id+1))?.samples.map(sample=>sample.id)||[]);
-    if(!Array.isArray(candidates)||candidates.length>3||new Set(candidates).size!==candidates.length||
-      !candidates.every(sampleId=>typeof sampleId==='string'&&sampleIds.has(sampleId))||
-      !Array.isArray(basis)||basis.length<1||basis.length>2||new Set(basis).size!==basis.length||
-      !basis.every(code=>typeof code==='string'&&Object.hasOwn(inlineAiBasisLabels,code)))return null;
-  }
-  return {version:2,model:value.model,effort:value.effort,totalGroups:value.totalGroups,
-    notes:Object.fromEntries(ids.map(id=>[String(id),[...value.notes[id]]])),
-    priorities:Object.fromEntries(ids.map(id=>[String(id),value.priorities[id]])),
-    candidates:Object.fromEntries(ids.map(id=>[String(id),[...value.candidates[id]]])),
-    basis:Object.fromEntries(ids.map(id=>[String(id),[...value.basis[id]]]))};
-}
-function inlineAiSha256(bytes){
-  // The offline file viewer may not expose crypto.subtle (for example content: URLs).
-  // This computes the same SHA-256 locally without a network or weaker hash fallback.
-  const constants=new Uint32Array([
-    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
-    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
-    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
-    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
-    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
-    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
-    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
-    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
-  const state=new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
-  const chunk=new Uint8Array(64),data=new DataView(chunk.buffer),words=new Uint32Array(64);
-  const padded=Math.ceil((bytes.length+9)/64)*64,rotate=(n,bits)=>(n>>>bits)|(n<<(32-bits));
-  for(let offset=0;offset<padded;offset+=64){
-    chunk.fill(0);chunk.set(bytes.subarray(offset,offset+64));
-    if(offset<=bytes.length&&bytes.length<offset+64)chunk[bytes.length-offset]=0x80;
-    if(offset===padded-64){data.setUint32(56,Math.floor(bytes.length/0x20000000));data.setUint32(60,bytes.length*8);}
-    for(let i=0;i<16;i++)words[i]=data.getUint32(i*4);
-    for(let i=16;i<64;i++){
-      const a=words[i-15],b=words[i-2];
-      words[i]=words[i-16]+(rotate(a,7)^rotate(a,18)^(a>>>3))+words[i-7]+(rotate(b,17)^rotate(b,19)^(b>>>10));
-    }
-    let [a,b,c,d,e,f,g,h]=state;
-    for(let i=0;i<64;i++){
-      const first=(h+(rotate(e,6)^rotate(e,11)^rotate(e,25))+((e&f)^(~e&g))+constants[i]+words[i])>>>0;
-      const second=((rotate(a,2)^rotate(a,13)^rotate(a,22))+((a&b)^(a&c)^(b&c)))>>>0;
-      h=g;g=f;f=e;e=(d+first)>>>0;d=c;c=b;b=a;a=(first+second)>>>0;
-    }
-    for(const [index,value] of [a,b,c,d,e,f,g,h].entries())state[index]=(state[index]+value)>>>0;
-  }
-  return Array.from(state,value=>value.toString(16).padStart(8,'0')).join('');
-}
-async function inlineAiDigest(bytes){
-  if(globalThis.crypto?.subtle){
-    try{return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),value=>value.toString(16).padStart(2,'0')).join('');}catch{}
-  }
-  return inlineAiSha256(bytes);
-}
-function prepareInlineAi(report=run){
-  const state=inlineAiState(report);
-  if(state.hashStarted)return;
-  state.hashStarted=true;
-  if(!globalThis.crypto?.getRandomValues){state.status='이 브라우저에서는 안전한 연결 번호를 만들 수 없습니다. 최신 Chrome 등 보안 기능을 지원하는 브라우저로 보고서를 열어 주세요.';return;}
-  const bytes=new TextEncoder().encode(JSON.stringify({version:2,generated:report.generated,scope:report.scope,riskGroups:report.riskGroups||[],groups:inlineAiEligible(report).map(id=>inlineAiFacts(id,report))}));
-  inlineAiDigest(bytes).then(hash=>{
-    state.reportId=hash;
-    try{
-      const raw=localStorage.getItem('passive-ai-url-result-v2-'+state.reportId);
-      if(raw&&raw.length<65536){
-        const cached=JSON.parse(raw),eligible=new Set(inlineAiEligible(report));
-        if(Array.isArray(cached.ids)&&cached.ids.every(id=>Number.isSafeInteger(id)&&eligible.has(id))&&new Set(cached.ids).size===cached.ids.length){
-          const result=inlineAiValidateResult(cached.result,cached.ids,report);
-          if(result){state.result=result;state.resultIds=cached.ids;state.selected=new Set(cached.ids);state.storage=true;state.status='이 브라우저에 저장된 검토 결과를 불러왔습니다.';}
-        }
-      }
-    }catch{}
-    if(run===report&&view==='aiReview')render();
-  }).catch(()=>{state.status='보고서 식별자를 만들지 못했습니다. 브라우저를 새로 열어 다시 확인하세요.';if(run===report&&view==='aiReview')render();});
-}
-function inlineAiResultMarkup(state){
-  const result=state.result;
-  if(!result)return '<div class="inline-ai-none">아직 AI 검토 결과가 없습니다.<br>항목을 선택하고 검토를 실행하면 여기에 표시됩니다.</div>';
-  const order={review_first:0,needs_evidence:1,later:2};
-  const ids=[...state.resultIds].sort((a,b)=>order[result.priorities[a]]-order[result.priorities[b]]||a-b);
-  const candidateCount=ids.reduce((count,id)=>count+result.candidates[id].length,0);
-  return '<p class="inline-ai-count">'+ids.length.toLocaleString()+'묶음 · 검토 후보 예시 '+candidateCount.toLocaleString()+'개 · gpt-6.2-sol · high · '+
-    (state.storage?'이 브라우저에도 저장됨':'현재 화면에 표시 중')+'</p>'+ids.map(id=>{
-      const group=run.riskGroups[id],facts=inlineAiFacts(id),candidateRows=result.candidates[id].map(sampleId=>facts.samples.find(sample=>sample.id===sampleId)).filter(Boolean);
-      const candidates=candidateRows.length?'<ul class="inline-ai-candidates">'+candidateRows.map(sample=>{
-        const row=run.extra?.[run.riskSourceIndex]?.rows?.[Number(sample.id.slice(1))-1];
-        return '<li><button type="button" class="link-btn" data-inline-ai-url="'+escape(sample.id)+'" data-inline-ai-group-id="'+id+'">'+escape(sample.path)+' · 원본 URL 보기 ›</button><code>파라미터 이름: '+escape(sample.parameters.join(', ')||'없음')+' · HTTP '+escape(sample.status)+'</code>'+
-          (row?'<small>'+urlLink(row[3])+'</small>':'')+'</li>';
-      }).join('')+'</ul>':'<p>제공한 경로 예시 중 우선 검토 후보로 선택한 항목이 없습니다. 안전 또는 오탐 판정을 의미하지 않습니다.</p>';
-      return '<article class="inline-ai-result"><div class="inline-ai-result-head"><span class="inline-ai-priority">'+escape(inlineAiPriorityLabels[result.priorities[id]])+
-        '</span><button type="button" class="link-btn" data-inline-ai-detail="'+id+'">묶음 '+(id+1)+' 근거 보기 ›</button></div><h3>'+escape(group.host||'호스트 미기록')+
-        '</h3><p>'+escape(group.evidence)+' · '+group.rows.length.toLocaleString()+'건</p><p>선별 근거: '+result.basis[id].map(code=>escape(inlineAiBasisLabels[code])).join(' · ')+'</p>'+candidates+
-        '<ul>'+result.notes[id].map(code=>'<li>'+escape(candidateAiNoteLabels[code])+'</li>').join('')+'</ul></article>';
-    }).join('');
-}
-function inlineAiLegacyOverview(){
-  const state=inlineAiState(),ids=inlineAiEligible(),busy=inlineAiPending?.report===run;
-  prepareInlineAi();
-  const payload=inlineAiPayload(),sampleCount=payload.groups.reduce((count,group)=>count+group.samples.length,0);
-  return intro('AI 검토','마스킹된 URL 경로와 파라미터 이름을 바탕으로 검토 후보와 순서를 제안합니다.')+
-    '<div class="inline-ai-layout"><article class="panel inline-ai-panel"><span class="inline-ai-model">'+icon('ai')+' ChatGPT 구독 · gpt-6.2-sol · high</span><h2>검토할 묶음</h2>'+
-    '<div class="inline-ai-selection"><span class="inline-ai-count" id="inlineAiCount">'+state.selected.size+' / '+ids.length.toLocaleString()+'묶음 선택 · 한 번에 최대 20묶음</span>'+
-    '<button type="button" class="link-btn" id="inlineAiFirst"'+(busy?' disabled':'')+'>처음 20묶음</button><button type="button" class="link-btn" id="inlineAiClear"'+(busy?' disabled':'')+'>선택 해제</button></div>'+
-    (ids.length?'<ul class="inline-ai-groups">'+ids.map(id=>{
-      const group=run.riskGroups[id];
-      return '<li><label><input type="checkbox" data-inline-ai-group="'+id+'"'+(state.selected.has(id)?' checked':'')+(busy?' disabled':'')+'><span><strong>묶음 '+(id+1)+' · '+escape(group.host||'호스트 미기록')+
-        '</strong><small>'+escape(group.evidence)+'</small><small>'+group.rows.length.toLocaleString()+'건 · '+escape(statusDistribution(group.statuses))+'</small></span></label></li>';
-    }).join('')+'</ul>':'<p class="inline-ai-none">이 보고서에는 정리할 규칙 일치 묶음이 없습니다. 검사 제외 기록은 AI에 보내지 않습니다.</p>')+
-    '<details open><summary>실제로 전송할 정보 확인 · 경로 예시 '+sampleCount+'개</summary><ul class="inline-ai-privacy"><li>익명 묶음 번호·규칙 유형·기록 수·HTTP 상태와 마스킹된 경로·파라미터 이름을 전송합니다.</li><li>각 묶음의 처음 200개 기록에서 최대 3개의 서로 다른 경로 형태를 제공합니다. AI는 제공된 예시 안에서 후보를 선택하며 전체 URL을 모두 검토하지 않습니다.</li><li>호스트·쿼리 값·프래그먼트·응답 원문·인증 정보·스크린샷은 전송하지 않습니다.</li><li>익숙하지 않은 경로 단어와 식별자도 가립니다. 경로 이름과 상태 코드만으로 취약점을 확정하지 않습니다.</li></ul><pre class="inline-ai-payload" id="inlineAiPayloadPreview">'+escape(JSON.stringify(payload,null,2))+'</pre></details></article>'+
-    '<article class="panel inline-ai-panel"><h2>비공개 AI 연결</h2><p>구독 로그인과 모델 호출은 연결한 비공개 실행부가 담당합니다. 새 창에서 서비스 로그인 후 검토를 승인하세요.</p>'+
-    '<label class="inline-ai-service" for="inlineAiService">서비스 주소<input id="inlineAiService" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://비공개-서비스-주소" value="'+escape(state.service)+'"'+(busy?' disabled':'')+'></label>'+
-    '<label class="inline-ai-consent"><input id="inlineAiUrlConsent" type="checkbox"'+(state.consent?' checked':'')+(busy?' disabled':'')+'><span>위의 마스킹된 경로와 파라미터 이름을 비공개 실행부와 ChatGPT 구독 모델에 전달하는 데 동의합니다.</span></label>'+
-    '<div class="inline-ai-actions"><button type="button" class="select primary" id="inlineAiRun"'+(busy||!state.reportId||!state.selected.size||!state.consent?' disabled':'')+'>AI 검토 실행</button><button type="button" class="select" id="inlineAiRestore"'+(busy||!state.reportId||!state.selected.size||!state.consent?' disabled':'')+'>저장 결과 불러오기</button>'+
-    (busy?'<button type="button" class="select" id="inlineAiCancel">화면 연결 닫기</button>':'')+'</div><div class="inline-ai-status" id="inlineAiStatus" role="status">'+escape(state.status)+'</div>'+
-    '<p>실행 버튼을 누르기 전에는 자료를 보내거나 모델을 호출하지 않습니다. 결과는 아래에 표시되며 원본 HTML 파일을 덮어쓰지 않습니다.</p></article></div>'+
-    '<section class="inline-ai-results" id="inlineAiResults" aria-label="AI 검토 결과"><div class="panel-head"><h2>검토 결과</h2></div>'+inlineAiResultMarkup(state)+'</section>';
-}
-function inlineAiV3Scope(report=run){
-  const state=inlineAiState(report).urlReview;
-  if(state.scope)return state.scope;
-  const unique=new Map();
-  for(const row of report.urls||[]){
-    if(Array.isArray(row)&&typeof row[0]==='string'&&/^https?:\/\//i.test(row[0]))unique.set(row[0],row);
-  }
-  const keywordMode=unique.size>=inlineAiUrlThreshold,keywords=new Set(),excluded=new Set();
-  for(const row of report.extra?.[report.riskSourceIndex]?.rows||[]){
-    const url=row[3],reason=String(row[1]||'');
-    if(!unique.has(url))continue;
-    if(inlineAiExcludedEvidence(reason))excluded.add(url);
-    else if(keywordMode&&/\[High-Value\]|^(?:호스트명|경로|쿼리|프래그먼트|응답 서버 정보|관측된 기술 정보) 키워드 \(|^키워드 일치 위치 미기록$/.test(reason))keywords.add(url);
-  }
-  const rows=[];
-  for(const [url,row] of unique){
-    if(!excluded.has(url)&&(!keywordMode||keywords.has(url)))rows.push(row);
-  }
-  state.scope={total:unique.size,excluded:excluded.size,keywordMode,rows,batchCount:Math.ceil(rows.length/inlineAiBatchSize)};
-  return state.scope;
-}
-function inlineAiV3Batch(index,scope=inlineAiV3Scope()){
-  const start=index*inlineAiBatchSize;
-  return scope.rows.slice(start,start+inlineAiBatchSize).map((row,offset)=>{
-    const id='U'+(start+offset+1),status=String(row[2]||'');
-    return inlineAiSanitizeSample(row[0],id,status)||{id,path:'/{value}',parameters:[],status:/^[1-5][0-9]{2}$/.test(status)?status:'unrecorded'};
-  });
-}
-function prepareInlineAiV3(report=run){
-  const state=inlineAiState(report).urlReview;
-  if(state.hashStarted)return;
-  state.hashStarted=true;
-  const scope=inlineAiV3Scope(report);
-  if(!scope.rows.length)return;
-  if(!globalThis.crypto?.getRandomValues){state.status='안전한 연결 번호를 만들 수 있는 브라우저에서 보고서를 열어 주세요.';return;}
-  const bytes=new TextEncoder().encode(JSON.stringify({version:3,generated:report.generated,scope:report.scope,
-    total:scope.total,rows:scope.rows.map(row=>[row[0],row[2]])}));
-  inlineAiDigest(bytes).then(hash=>{state.reportId=hash;}).catch(()=>{
-    state.status='보고서 식별자를 만들지 못했습니다. 브라우저를 새로 열어 다시 확인하세요.';
-  }).finally(()=>{if(run===report&&view==='aiReview'&&!inlineAiState(report).legacy)render();});
-}
-function inlineAiV3BatchControls(kind,index,batchCount){
-  if(batchCount<2)return '';
-  return '<div class="inline-ai-batch-controls"><button type="button" class="link-btn" data-inline-ai-v3-'+kind+'="'+(index-1)+'"'+(index===0?' disabled':'')+'>이전</button>'+
-    '<span class="inline-ai-count">'+(index+1).toLocaleString()+' / '+batchCount.toLocaleString()+' 배치</span>'+
-    '<button type="button" class="link-btn" data-inline-ai-v3-'+kind+'="'+(index+1)+'"'+(index+1===batchCount?' disabled':'')+'>다음</button></div>';
-}
-function inlineAiV3PreviewMarkup(state,scope){
-  return inlineAiV3BatchControls('preview',state.previewIndex,scope.batchCount)+
-    '<pre class="inline-ai-payload" id="inlineAiV3Preview">'+escape(JSON.stringify(inlineAiV3Batch(state.previewIndex,scope),null,2))+'</pre>';
-}
-function inlineAiV3ProviderLabel(provider){
-  if(provider==='codex-cloud')return 'Codex Cloud';
-  if(provider==='codex-cli')return 'ChatGPT 구독 · gpt-6.2-sol · high';
-  return 'ChatGPT 구독';
-}
-function inlineAiV3ResultsMarkup(state,scope){
-  if(!state.completed)return '<div class="inline-ai-none">AI 검토를 완료한 URL이 여기에 표시됩니다.</div>';
-  const index=state.resultIndex,batch=state.results.get(index);
-  return '<p class="inline-ai-count" id="inlineAiV3ResultProvider">'+inlineAiV3ProviderLabel(state.provider)+'</p>'+inlineAiV3BatchControls('result',index,scope.batchCount)+
-    (batch?'<ul class="inline-ai-review-rows">'+inlineAiV3Batch(index,scope).map(({id,path,status,parameters})=>
-      '<li><button type="button" class="link-btn" data-inline-ai-v3-url="'+id+'">'+escape(path)+' · 저장 기록 보기 ›</button>'+
-      '<p class="inline-ai-count">'+id+' · HTTP '+escape(status==='unrecorded'?'미기록':status)+' · 파라미터 이름 '+escape(parameters.join(', ')||'없음')+'</p>'+
-      '<p>'+escape(inlineAiUrlNotes[batch[id]])+'</p></li>').join('')+'</ul>':'<p class="inline-ai-none">이 배치는 검토 대기 중입니다.</p>');
-}
-function inlineAiV3Overview(){
-  const state=inlineAiState().urlReview,scope=inlineAiV3Scope(),busy=inlineAiPending?.report===run;
-  prepareInlineAiV3();
-  const disabled=busy||!state.reportId||!scope.rows.length||!state.consent?' disabled':'';
-  const provider=busy&&inlineAiPending.provider?inlineAiPending.provider:state.provider;
-  return intro('AI 검토','기존 보고서에 수집된 URL 기록을 최대 60개씩 검토합니다.')+
-    '<div class="inline-ai-layout"><article class="panel inline-ai-panel"><span class="inline-ai-model">'+icon('ai')+' <span id="inlineAiV3Provider">'+inlineAiV3ProviderLabel(provider)+'</span></span><h2>검토 범위</h2>'+
-    '<p id="inlineAiV3ScopeMode">'+(scope.keywordMode?'수집 URL이 1,000개 이상이므로 주요 키워드가 일치한 기록을 검토합니다.':'수집 URL이 1,000개 미만이므로 검토 가능한 전체 기록을 검토합니다.')+'</p>'+
-    '<dl class="inline-ai-scope"><div><dt>고유 URL</dt><dd id="inlineAiV3Total">'+scope.total.toLocaleString()+'</dd></div>'+
-    (scope.excluded?'<div><dt>검토 제외</dt><dd id="inlineAiV3Excluded">'+scope.excluded.toLocaleString()+'</dd></div>':'')+
-    '<div><dt>AI 검토 대상</dt><dd id="inlineAiV3Eligible">'+scope.rows.length.toLocaleString()+'</dd></div><div><dt>검토 배치</dt><dd id="inlineAiV3BatchCount">'+scope.batchCount.toLocaleString()+'</dd></div>'+
-    '<div><dt>검토 완료</dt><dd id="inlineAiV3Completed">'+state.completed.toLocaleString()+'</dd></div></dl>'+
-    (scope.rows.length?'<details id="inlineAiV3Disclosure"><summary>전송할 기록 보기</summary><p>마스킹한 경로, 파라미터 이름과 저장된 HTTP 상태를 보냅니다. 경로를 표시할 수 없는 항목은 마스킹 표시와 상태가 포함됩니다.</p>'+
-      '<div id="inlineAiV3PreviewContent">'+inlineAiV3PreviewMarkup(state,scope)+'</div></details>':
-      '<p class="inline-ai-none">'+(scope.keywordMode?'보고서에 주요 키워드 일치 기록이 없습니다.':'AI 검토에 보낼 URL 기록이 없습니다.')+'</p>')+'</article>'+
-    '<article class="panel inline-ai-panel"><h2>비공개 AI 연결</h2><p>연결 창에서 검토 방식을 확인하고 승인하세요. Codex Cloud 실행부는 저장된 기록을 최대 60개씩 작업으로 제출합니다.</p>'+
-    '<label class="inline-ai-service" for="inlineAiV3Service">서비스 주소<input id="inlineAiV3Service" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://비공개-서비스-주소" value="'+escape(inlineAiState().service)+'"'+(busy?' disabled':'')+'></label>'+
-    '<label class="inline-ai-consent"><input id="inlineAiV3Consent" type="checkbox"'+(state.consent?' checked':'')+(busy?' disabled':'')+'><span>마스킹된 기록을 비공개 실행부와 ChatGPT 구독 모델에 전달하는 데 동의합니다.</span></label>'+
-    '<div class="inline-ai-actions"><button type="button" class="select primary" id="inlineAiV3Run"'+disabled+'>AI 검토 실행</button><button type="button" class="select" id="inlineAiV3Restore"'+disabled+'>저장 결과 불러오기</button>'+
-    (busy?'<button type="button" class="select" id="inlineAiV3Cancel">화면 연결 닫기</button>':'')+'</div><div class="inline-ai-status" id="inlineAiV3Status" role="status">'+escape(state.status)+'</div></article></div>'+
-    '<section class="inline-ai-results" id="inlineAiV3Results" aria-label="AI 검토 결과"><div class="panel-head"><h2>검토 결과</h2></div><div id="inlineAiV3ResultContent">'+inlineAiV3ResultsMarkup(state,scope)+'</div></section>';
+function reportQualityBatchPage(batches){
+  const last=Math.ceil(batches.length/pageSize), number=Math.min(last,Math.max(1,page));
+  return batches.slice((number-1)*pageSize,number*pageSize).map(batch=>
+    '<details class="report-quality-batch"><summary>배치 '+escape(batch.number)+' · URL '+escape(batch.metrics?.totalUrls)+'건</summary>'+
+    reportQualityCounts(batch.metrics,reportQualityMetricLabels)+reportQualityChecks(batch.checks)+'</details>').join('')+
+    (last>1?'<div class="table-footer"><span aria-live="polite">'+number+'/'+last+' 페이지</span><div class="pager">'+
+      '<button type="button" data-report-quality-page="'+(number-1)+'" '+(number===1?'disabled':'')+'>이전</button>'+
+      '<button type="button" data-report-quality-page="'+(number+1)+'" '+(number===last?'disabled':'')+'>다음</button></div></div>':'');
 }
 function reportQualityMarkup(result){
-  if(!result||!['completed','unavailable'].includes(result.state))return '';
-  const metricLabels={totalUrls:'보고서 URL',observedUrls:'HTTP 상태 확인',missingStatus:'상태 미기록',duplicateUrls:'중복 URL',clientErrors:'HTTP 4xx',serverErrors:'HTTP 5xx'};
-  const checkLabels={coverage:'URL 기록 없음',http_errors:'HTTP 오류 응답 분포',duplicates:'중복 URL 집계',missing_status:'HTTP 상태 미기록 건수',consistent:'집계에서 추가 확인할 항목 없음'};
-  const completed=result.state==='completed';
-  const metrics=Object.entries(metricLabels).filter(([key])=>Number.isSafeInteger(result.metrics?.[key])&&result.metrics[key]>=0);
-  const checks=Array.isArray(result.checks)?result.checks.filter(key=>Object.hasOwn(checkLabels,key)).map(key=>checkLabels[key]):[];
-  return '<section class="panel inline-ai-panel report-quality-result" aria-labelledby="reportQualityTitle">'+
-    '<span class="inline-ai-model">'+icon('ai')+' Codex Cloud</span><h2 id="reportQualityTitle">Actions 자동 검토 결과</h2>'+
-    '<p>'+(completed?'저장된 보고서 집계를 검토했습니다.':'자동 검토 결과를 가져오지 못했습니다.')+'</p>'+
-    (metrics.length?'<dl class="inline-ai-scope">'+metrics.map(([key,label])=>
-      '<div><dt>'+label+'</dt><dd>'+result.metrics[key].toLocaleString()+'</dd></div>').join('')+'</dl>':'')+
-    (completed&&checks.length?'<h3>확인 항목</h3><ul class="inline-ai-privacy">'+checks.map(label=>'<li>'+label+'</li>').join('')+'</ul>':'')+
+  const status={
+    completed:'저장된 보고서 집계를 검토했습니다.',
+    partial:'일부 배치의 검토를 완료했습니다.',
+    unavailable:'자동 검토 결과를 가져오지 못했습니다.',
+    empty:'검토 대상 URL이 없습니다.'
+  };
+  if(!result||!Object.hasOwn(status,result.state)){
+    return '<article class="panel panel-pad"><p class="empty">저장된 자동 검토 결과가 없습니다. GitHub Actions에서 AI 검토 포함을 선택하면 여기에 표시됩니다.</p></article>';
+  }
+  const scope=result.scope;
+  const scopeLabels={
+    all:'고유 URL이 1,000개 미만이어서 검사 제외를 적용한 전체 기록을 선택했습니다.',
+    keyword:'고유 URL이 1,000개 이상이어서 기존 주요 키워드와 일치한 기록을 선택했습니다.'
+  };
+  const batches=Array.isArray(result.batches)?result.batches:[];
+  return '<section class="panel panel-pad report-quality-result" aria-labelledby="reportQualityTitle">'+
+    '<span class="report-quality-model">'+icon('ai')+' Codex Cloud</span><h2 id="reportQualityTitle">Actions 자동 검토 결과</h2>'+
+    '<p>'+status[result.state]+'</p>'+
+    (scope&&Object.hasOwn(scopeLabels,scope.mode)?'<p>'+scopeLabels[scope.mode]+'</p>'+
+      reportQualityCounts(scope,{
+        totalUrls:'고유 URL',excludedUrls:'검사 제외',selectedUrls:'검토 대상 URL',
+        batchCount:'계획 배치',completedBatches:'완료 배치',completedUrls:'검토 완료 URL'
+      }):'')+
+    reportQualityCounts(result.metrics,reportQualityMetricLabels)+
+    (result.state==='completed'||result.state==='partial'?reportQualityChecks(result.checks):'')+
+    (batches.length?'<h3>배치별 결과</h3><div id="reportQualityBatches">'+reportQualityBatchPage(batches)+'</div>':'')+
     '</section>';
 }
-function inlineAiOverview(){
-  const state=inlineAiState(),busy=inlineAiPending?.report===run;
-  const mode='<div class="inline-ai-mode"><button type="button" class="link-btn" id="'+(state.legacy?'inlineAiAll':'inlineAiLegacy')+'"'+(busy?' disabled':'')+'>'+
-    (state.legacy?'URL 검토 범위로 돌아가기':'묶음 선택으로 검토하기')+'</button></div>';
-  return reportQualityMarkup(run.reportQualityReview)+mode+(state.legacy?inlineAiLegacyOverview():inlineAiV3Overview());
-}
-function finishInlineAi(message,closePopup=false){
-  const pending=inlineAiPending;
-  if(!pending)return;
-  clearTimeout(pending.timeout);clearInterval(pending.closedCheck);
-  inlineAiPending=null;
-  const state=inlineAiState(pending.report);
-  if(pending.kind==='url')state.urlReview.status=message;
-  else state.status=message;
-  if(closePopup&&!pending.popup.closed)pending.popup.close();
-  if(run===pending.report&&view==='aiReview')render();
-}
-function openInlineAi(origin){
-  const channel=Array.from(crypto.getRandomValues(new Uint8Array(24)),value=>value.toString(16).padStart(2,'0')).join('');
-  const popup=window.open(origin+'/connect#channel='+channel,'passive-ai-'+channel,'popup,width=560,height=720');
-  if(!popup)throw new Error('연결 창이 차단되었습니다. 이 보고서의 팝업을 허용한 뒤 다시 실행하세요.');
-  return {channel,popup};
-}
-function inlineAiWatch(pending){
-  clearTimeout(pending.timeout);
-  pending.timeout=setTimeout(()=>finishInlineAi('연결 대기 시간이 지났습니다. 완료된 검토는 저장 결과 불러오기로 확인하세요.',pending.kind==='url'),900000);
-}
-function beginInlineAi(pending){
-  inlineAiPending=pending;
-  inlineAiWatch(pending);
-  pending.closedCheck=setInterval(()=>{if(pending.popup.closed)finishInlineAi('연결 창을 닫았습니다. 완료된 검토는 저장 결과 불러오기로 확인할 수 있습니다.');},600);
-  render();
-}
-function startInlineAiV3(operation){
-  if(inlineAiPending)return;
-  const report=run,state=inlineAiState(),review=state.urlReview,scope=inlineAiV3Scope(report);
-  try{
-    const origin=inlineAiService($('inlineAiV3Service').value);
-    state.service=origin;
-    try{localStorage.setItem('passive-ai-service',origin);}catch{}
-    if(!review.reportId||!scope.batchCount)throw new Error('AI 검토에 보낼 URL 기록이 없습니다.');
-    if(!review.consent)throw new Error('전송할 기록을 확인하고 정보 전달에 동의해 주세요.');
-    const connection=openInlineAi(origin);
-    review.status='연결 창에서 로그인한 뒤 검토를 승인하세요.';
-    beginInlineAi({...connection,kind:'url',origin,report,scope,operation,reportId:review.reportId,sent:false,nextIndex:0,records:null});
-  }catch(error){review.status=String(error.message||'서비스를 연결하지 못했습니다.').slice(0,300);render();}
-}
-function startInlineAi(operation){
-  if(inlineAiPending)return;
-  const report=run,state=inlineAiState(),ids=[...state.selected].sort((a,b)=>a-b);
-  try{
-    const origin=inlineAiService($('inlineAiService').value);
-    state.service=origin;
-    try{localStorage.setItem('passive-ai-service',origin);}catch{}
-    if(!state.reportId||!ids.length||ids.length>20)throw new Error('검토할 묶음을 1개에서 20개까지 선택하세요.');
-    if(!state.consent)throw new Error('전송할 경로 예시를 확인하고 정보 전달에 동의해 주세요.');
-    const groups=ids.map(id=>inlineAiFacts(id,report));
-    if(new TextEncoder().encode(JSON.stringify({version:2,reportId:state.reportId,groups})).length>65536)throw new Error('전송 정보가 너무 큽니다. 선택한 묶음 수를 줄여 주세요.');
-    const connection=openInlineAi(origin);
-    state.status='연결 창에서 로그인 후 검토를 승인하세요. 검토 결과를 기다리고 있습니다.';
-    beginInlineAi({...connection,origin,report,ids,groups,operation,reportId:state.reportId,sent:false});
-  }catch(error){state.status=String(error.message||'서비스를 연결하지 못했습니다.').slice(0,300);render();}
-}
-function inlineAiV3ValidateResult(result,records,provider='codex-cli'){
-  const object=value=>value&&typeof value==='object'&&!Array.isArray(value);
-  const [model,effort]=provider==='codex-cloud'?['codex-cloud','environment']:['gpt-6.2-sol','high'];
-  if(!object(result)||Object.keys(result).sort().join(',')!=='effort,model,reviews,version'||result.version!==3||
-    result.model!==model||result.effort!==effort||!object(result.reviews)||Object.keys(result.reviews).length!==records.length)return null;
-  const reviews=result.reviews;
-  if(!records.every(({id})=>Object.hasOwn(reviews,id)&&typeof reviews[id]==='string'&&Object.hasOwn(inlineAiUrlNotes,reviews[id])))return null;
-  return Object.fromEntries(records.map(({id})=>[id,reviews[id]]));
-}
-function inlineAiV3Progress(pending,state,changedIndex){
-  if(run!==pending.report||view!=='aiReview'||inlineAiState().legacy)return;
-  $('inlineAiV3Provider').textContent=inlineAiV3ProviderLabel(pending.provider??state.provider);
-  $('inlineAiV3Status').textContent=state.status;
-  $('inlineAiV3Completed').textContent=state.completed.toLocaleString();
-  if(changedIndex===state.resultIndex)$('inlineAiV3ResultContent').innerHTML=inlineAiV3ResultsMarkup(state,pending.scope);
-}
-function inlineAiV3Message(pending,data){
-  const {scope,channel,reportId,operation}=pending,state=inlineAiState(pending.report).urlReview;
-  const reply=(type,fields)=>pending.popup.postMessage({type,channel,...fields},pending.origin);
-  if(data.type==='passive-ai-ready'){
-    if(pending.sent)return;
-    if(!Array.isArray(data.versions)||!data.versions.includes(3)){
-      finishInlineAi('URL 단위 검토를 사용하려면 비공개 실행부를 최신 버전으로 업데이트하세요.',true);return;
-    }
-    const provider=data.provider===undefined?'codex-cli':data.provider;
-    if(provider!=='codex-cli'&&provider!=='codex-cloud'){
-      finishInlineAi('연결 창에서 지원하는 검토 방식을 확인할 수 없습니다.',true);return;
-    }
-    const serviceScope=data.scope===undefined?'':data.scope;
-    if(typeof serviceScope!=='string'||(serviceScope!==''&&(provider!=='codex-cloud'||!/^[a-f0-9]{64}$/.test(serviceScope)))){
-      finishInlineAi('연결 창에서 사용하는 검토 환경을 확인할 수 없습니다.',true);return;
-    }
-    pending.provider=provider;
-    pending.resultSource=JSON.stringify([pending.origin,provider,serviceScope]);
-    pending.sent=true;
-    inlineAiWatch(pending);
-    if(provider==='codex-cloud')state.status='Codex Cloud 연결을 확인했습니다. 연결 창에서 검토를 승인하세요.';
-    inlineAiV3Progress(pending,state);
-    reply('passive-ai-url-request',{operation,reportId,provider,scope:serviceScope,total:scope.rows.length,batchCount:scope.batchCount,preview:inlineAiV3Batch(0,scope)});
-    return;
-  }
-  if(!pending.sent)return;
-  if(data.type==='passive-ai-error'){
-    finishInlineAi(typeof data.message==='string'?data.message.slice(0,300):'검토 서비스에서 오류를 반환했습니다.');return;
-  }
-  if(data.reportId!==reportId)return;
-  if(data.type==='passive-ai-url-complete'){
-    if(pending.nextIndex!==scope.batchCount||pending.records)return;
-    const phase=operation==='restore'?'저장된 결과를 확인했습니다. ':
-      pending.provider==='codex-cloud'?'Codex Cloud 검토를 완료했습니다. ':'검토를 완료했습니다. ';
-    finishInlineAi(phase+state.completed.toLocaleString()+' / '+scope.rows.length.toLocaleString()+'개');
-    return;
-  }
-  if(!Number.isSafeInteger(data.index)||data.index!==pending.nextIndex||data.index>=scope.batchCount)return;
-  if(data.type==='passive-ai-url-next'){
-    if(pending.records)return;
-    inlineAiWatch(pending);
-    pending.records=inlineAiV3Batch(data.index,scope);
-    const changedSource=state.resultSource!==pending.resultSource;
-    if(changedSource){
-      state.resultSource=pending.resultSource;
-      state.provider=pending.provider;
-      state.results.clear();
-      state.completed=0;
-      state.resultIndex=0;
-    }
-    const phase=operation==='restore'?'저장 결과 확인 중':pending.provider==='codex-cloud'?'Codex Cloud 검토 중':'AI 검토 중';
-    state.status=phase+' · 배치 '+(data.index+1).toLocaleString()+' / '+scope.batchCount.toLocaleString();
-    inlineAiV3Progress(pending,state,changedSource?state.resultIndex:undefined);
-    reply('passive-ai-url-batch',{index:data.index,payload:{version:3,reportId,records:pending.records}});
-    return;
-  }
-  if(!pending.records)return;
-  if(data.type==='passive-ai-url-progress'&&pending.provider==='codex-cloud'){
-    inlineAiWatch(pending);
-    state.status='Codex Cloud 결과 대기 중 · 배치 '+(data.index+1).toLocaleString()+' / '+scope.batchCount.toLocaleString();
-    inlineAiV3Progress(pending,state);
-    return;
-  }
-  if(data.type==='passive-ai-url-result'){
-    const result=inlineAiV3ValidateResult(data.result,pending.records,pending.provider);
-    if(!result){finishInlineAi('요청한 URL과 일치하는 검토 결과를 받지 못했습니다.',true);return;}
-    if(!state.results.size)state.resultIndex=data.index;
-    if(!state.results.has(data.index))state.completed+=pending.records.length;
-    state.results.set(data.index,result);
-    inlineAiV3Progress(pending,state,data.index);
-  }else if(data.type!=='passive-ai-url-missing'||operation!=='restore')return;
-  pending.records=null;
-  pending.nextIndex++;
-  inlineAiWatch(pending);
-}
-globalThis.addEventListener?.('message',event=>{
-  const pending=inlineAiPending,data=event.data;
-  if(!pending||event.source!==pending.popup||event.origin!==pending.origin||!data||typeof data!=='object'||Array.isArray(data)||data.channel!==pending.channel)return;
-  if(run!==pending.report)return;
-  if(pending.kind==='url'){inlineAiV3Message(pending,data);return;}
-  if(JSON.stringify([...inlineAiState(run).selected].sort((a,b)=>a-b))!==JSON.stringify(pending.ids))return;
-  if(data.type==='passive-ai-ready'){
-    if(pending.sent)return;
-    pending.sent=true;
-    pending.popup.postMessage({type:'passive-ai-request',channel:pending.channel,operation:pending.operation,
-      payload:{version:2,reportId:pending.reportId,groups:pending.groups}},pending.origin);
-    return;
-  }
-  if(!pending.sent)return;
-  if(data.type==='passive-ai-error'){
-    finishInlineAi(typeof data.message==='string'?data.message.slice(0,300):'검토 서비스에서 오류를 반환했습니다.');return;
-  }
-  if(data.type!=='passive-ai-result'||data.reportId!==pending.reportId)return;
-  const result=inlineAiValidateResult(data.result,pending.ids,pending.report,pending.groups);
-  if(!result){finishInlineAi('검토 응답의 묶음 번호 또는 형식이 올바르지 않아 적용하지 않았습니다.');return;}
-  if(JSON.stringify(pending.ids.map(id=>inlineAiFacts(id,run)))!==JSON.stringify(pending.groups)){
-    finishInlineAi('검토를 요청한 자료와 현재 보고서가 달라 결과를 적용하지 않았습니다.');return;
-  }
-  const state=inlineAiState();state.result=result;state.resultIds=pending.ids;state.storage=false;
-  try{localStorage.setItem('passive-ai-url-result-v2-'+state.reportId,JSON.stringify({ids:pending.ids,result}));state.storage=true;}catch{}
-  finishInlineAi('검토 결과를 이 화면에 표시했습니다. '+(state.storage?'이 브라우저에도 저장했습니다.':'브라우저 저장소를 사용할 수 없어 현재 화면에서만 유지됩니다.'));
-});
-document.addEventListener('change',event=>{
-  const input=event.target;
-  if(input.id==='inlineAiV3Consent'){
-    if(inlineAiPending)return;
-    inlineAiState().urlReview.consent=input.checked;render();return;
-  }
-  if(input.id==='inlineAiUrlConsent'){
-    if(inlineAiPending)return;
-    inlineAiState().consent=input.checked;render();return;
-  }
-  if(input.hasAttribute('data-inline-ai-group')){
-    const state=inlineAiState(),id=Number(input.dataset.inlineAiGroup);
-    if(inlineAiPending||!inlineAiEligible().includes(id))return;
-    if(input.checked&&state.selected.size>=20){input.checked=false;state.status='한 번에 최대 20묶음까지 선택할 수 있습니다.';}
-    else if(input.checked)state.selected.add(id);else state.selected.delete(id);
-    state.consent=false;
-    render();
-  }
-});
-document.addEventListener('input',event=>{
-  if(event.target.id==='inlineAiService'||event.target.id==='inlineAiV3Service')inlineAiState().service=event.target.value;
-});
 document.addEventListener('click',event=>{
-  const button=event.target.closest('button');if(!button||button.disabled)return;
-  const state=inlineAiState();
-  if(button.id==='inlineAiLegacy'||button.id==='inlineAiAll'){
-    if(inlineAiPending)return;
-    state.legacy=button.id==='inlineAiLegacy';render();
-  }
-  else if(button.id==='inlineAiV3Run')startInlineAiV3('review');
-  else if(button.id==='inlineAiV3Restore')startInlineAiV3('restore');
-  else if(button.id==='inlineAiV3Cancel')finishInlineAi('화면 연결을 종료했습니다. 완료된 검토는 저장 결과에서 확인할 수 있습니다.',true);
-  else if(button.dataset.inlineAiV3Preview!==undefined||button.dataset.inlineAiV3Result!==undefined){
-    const preview=button.dataset.inlineAiV3Preview!==undefined,scope=inlineAiV3Scope(),index=Number(preview?button.dataset.inlineAiV3Preview:button.dataset.inlineAiV3Result);
-    if(!Number.isInteger(index)||index<0||index>=scope.batchCount)return;
-    const review=state.urlReview;
-    if(preview){review.previewIndex=index;$('inlineAiV3PreviewContent').innerHTML=inlineAiV3PreviewMarkup(review,scope);}
-    else{review.resultIndex=index;$('inlineAiV3ResultContent').innerHTML=inlineAiV3ResultsMarkup(review,scope);}
-  }
-  else if(button.dataset.inlineAiV3Url!==undefined){
-    const id=button.dataset.inlineAiV3Url,index=Number(id.slice(1))-1,batch=Math.floor(index/inlineAiBatchSize),scope=inlineAiV3Scope();
-    const row=scope.rows[index],note=state.urlReview.results.get(batch)?.[id];
-    if(row&&Object.hasOwn(inlineAiUrlNotes,note))openUrlDetail(row[0],button,row,[['AI 검토 안내',inlineAiUrlNotes[note]]]);
-  }
-  else if(button.id==='inlineAiRun')startInlineAi('review');
-  else if(button.id==='inlineAiRestore')startInlineAi('restore');
-  else if(button.id==='inlineAiCancel')finishInlineAi('화면 연결을 종료했습니다. 이미 시작한 검토는 저장 결과에서 확인할 수 있습니다.');
-  else if(button.id==='inlineAiFirst'){state.selected=new Set(inlineAiEligible().slice(0,20));state.consent=false;render();}
-  else if(button.id==='inlineAiClear'){state.selected.clear();state.consent=false;render();}
-  else if(button.dataset.inlineAiUrl!==undefined){
-    const id=Number(button.dataset.inlineAiGroupId),sampleId=button.dataset.inlineAiUrl;
-    if(!inlineAiEligible().includes(id)||!inlineAiState().result?.candidates[id]?.includes(sampleId))return;
-    const rowIndex=Number(sampleId.slice(1))-1;
-    if(!run.riskGroups[id].rows.includes(rowIndex))return;
-    const row=run.extra?.[run.riskSourceIndex]?.rows?.[rowIndex];
-    if(row)openUrlDetail(row[3],button);
-  }
-  else if(button.dataset.inlineAiDetail!==undefined){
-    const id=Number(button.dataset.inlineAiDetail);if(!inlineAiEligible().includes(id))return;
-    go('risk',{filter:'',query:''});
-    const row=table.groupIndex.indexOf(id);
-    if(row>=0)openRow(row,document.querySelector('#sectionNavigation [data-view="risk"]')||$('pageTitle'));
-  }
+  const button=event.target.closest('button[data-report-quality-page]');
+  if(view!=='aiReview'||!button||button.disabled)return;
+  page=Number(button.dataset.reportQualityPage);
+  const container=$('reportQualityBatches');
+  container.innerHTML=reportQualityBatchPage(run.reportQualityReview.batches);
+  container.querySelector('button:not([disabled])')?.focus();
 });
 function candidateAiData(){
-  const data=inlineAiStates.get(run)?.result||run.candidateAiReview;
+  const data=run.candidateAiReview;
   return data?.model==='gpt-6.2-sol'&&data.effort==='high'&&data.notes&&typeof data.notes==='object'&&!Array.isArray(data.notes)
     ?data:null;
 }
@@ -2867,11 +2326,10 @@ function candidateAiNotes(id,data=candidateAiData()){
 }
 function candidateAiPanel(ids){
   const data=candidateAiData(), count=ids.filter(id=>candidateAiNotes(id,data).length>0).length;
-  const details=count?'<p>저장된 검토 메모 '+count.toLocaleString()+' / '+ids.length.toLocaleString()+'묶음 · gpt-6.2-sol (high)</p>':'';
-  return '<details class="panel candidate-ai-panel"><summary>ChatGPT 검토 메모'+(count?' · '+count.toLocaleString()+'묶음':'')+'</summary>'+
-    details+'<p>검토 메모는 보관된 자료에서 다시 확인할 항목을 제안합니다. 묶음을 열면 해당 근거와 메모를 함께 볼 수 있습니다.</p>'+
-    '<p>AI 검토 메뉴의 묶음 선택으로 검토하면 같은 보고서 화면에서 결과를 확인할 수 있습니다.</p>'+
-    '<button type="button" class="link-btn" data-view="aiReview">AI 검토 열기 ›</button></details>';
+  if(!count)return '';
+  return '<details class="panel candidate-ai-panel"><summary>ChatGPT 검토 메모 · '+count.toLocaleString()+'묶음</summary>'+
+    '<p>저장된 검토 메모 '+count.toLocaleString()+' / '+ids.length.toLocaleString()+'묶음 · gpt-6.2-sol (high)</p>'+
+    '<p>묶음을 열면 해당 근거와 저장된 검토 메모를 함께 볼 수 있습니다.</p></details>';
 }
 function candidateAiDetail(id){
   const notes=candidateAiNotes(id);

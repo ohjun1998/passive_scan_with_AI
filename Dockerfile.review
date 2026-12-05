@@ -11,7 +11,7 @@ RUN ln -s /usr/local/lib/node_modules/@openai/codex/bin/codex.js /usr/local/bin/
 WORKDIR /app
 COPY requirements-local.txt ./
 RUN pip install --no-cache-dir -r requirements-local.txt
-COPY *.py dashboard.html inline_review_connect.html ./
+COPY *.py ./
 USER review
 ENV CODEX_HOME=/auth PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 EXPOSE 8765
