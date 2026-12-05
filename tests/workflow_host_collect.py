@@ -86,6 +86,27 @@ class WorkflowCollectTests(unittest.TestCase):
                         expected_indices = [0, 1] if targets.startswith("# program") else [0]
                         self.assertEqual(json.loads(outputs["hosts"]), expected_indices)
 
+    def test_optional_ai_review_only_runs_between_report_generation_and_packaging(self):
+        workflow = yaml.load((ROOT / ".github/workflows/passive_recon.yml").read_text(), Loader=yaml.BaseLoader)
+        option = workflow["on"]["workflow_dispatch"]["inputs"]["ai_report_review"]
+        self.assertEqual((option["type"], option["default"]), ("boolean", "false"))
+        for job, generator in (("host-report", "host_inventory.py report"),
+                               ("excel-reporter", "txt_to_excel.py")):
+            with self.subTest(job=job):
+                steps = workflow["jobs"][job]["steps"]
+                generation = next(i for i, step in enumerate(steps) if generator in step.get("run", ""))
+                review = next(i for i, step in enumerate(steps) if "report_quality_review.py" in step.get("run", ""))
+                package = next(i for i, step in enumerate(steps)
+                               if "zip -" in step.get("run", "") and "passive_recon_report_secured.zip" in step["run"]
+                               and i > generation)
+                self.assertLess(generation, review)
+                self.assertLess(review, package)
+                self.assertEqual(steps[review]["if"], "inputs.ai_report_review")
+                self.assertEqual(steps[review]["continue-on-error"], "true")
+                for key in ("PASSIVE_REPORT_REVIEW_ORIGIN", "PASSIVE_REPORT_REVIEW_TOKEN"):
+                    self.assertEqual(steps[review]["env"][key], "${{ secrets." + key + " }}")
+                    self.assertFalse(any(key in step.get("env", {}) for i, step in enumerate(steps) if i != review))
+
     def test_scope_source_failures_encrypt_compare_and_import(self):
         jobs = yaml.safe_load((ROOT / ".github/workflows/passive_recon.yml").read_text())["jobs"]
         steps = jobs["host-archives"]["steps"]
@@ -94,6 +115,7 @@ class WorkflowCollectTests(unittest.TestCase):
         report_steps = jobs["host-report"]["steps"]
         history = next(step["run"] for step in report_steps if step.get("id") == "history")
         generate = next(step["run"] for step in report_steps if step.get("id") == "report")
+        package = next(step["run"] for step in report_steps if step.get("id") == "pack_report")
         self.assertIn("always()", jobs["host-report"]["if"])
         with TemporaryDirectory() as tmp:
             work = Path(tmp)
@@ -152,6 +174,9 @@ fi"""
                     execute(collect)
                     (work / f"{source}.gpg").replace(archive / f"{source}.gpg")
                 execute(generate)
+                outputs = dict(line.split("=", 1) for line in step_output.read_text().splitlines())
+                env["REPORT_FILE"] = outputs["file"]
+                execute(package)
                 (work / "checkpoint.gpg").replace(work / "prior.gpg")
                 for shard in (work / "inventory").glob("*.json"):
                     self.assertNotIn("secretvalue", shard.read_text())

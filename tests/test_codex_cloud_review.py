@@ -27,6 +27,10 @@ DECISIONS = [
     {"id": "U52", "check": "obtain_evidence"},
     {"id": "U51", "check": "check_context"},
 ]
+METRICS = {
+    "totalUrls": 40, "observedUrls": 30, "missingStatus": 10,
+    "duplicateUrls": 3, "clientErrors": 2, "serverErrors": 1,
+}
 
 
 def reply(stdout="", stderr="", returncode=0):
@@ -81,6 +85,36 @@ class CodexCloudReviewTests(unittest.TestCase):
             with self.subTest(records=records), self.assertRaises(CloudSubmissionRejected):
                 self.cloud.submit(records)
         run.assert_not_called()
+
+    def test_summary_sends_only_report_counts_and_fixed_check_codes(self, run, _):
+        run.side_effect = [SIGNED_IN, reply(TASK_URL)]
+        self.assertEqual(self.cloud.submit_summary(METRICS), TASK)
+        sent = run.call_args.kwargs["input"]
+        facts = json.loads(sent.split("검토 데이터(JSON):\n", 1)[1])
+        self.assertEqual(facts["metrics"], METRICS)
+        self.assertEqual(set(facts), {"metrics", "allowedChecks"})
+        self.assertIn("duplicates", facts["allowedChecks"])
+        self.assertIn("http_errors", facts["allowedChecks"])
+        self.assertNotIn("https://", sent)
+
+    def test_summary_rejects_non_numeric_or_unexpected_fields_before_cli(self, run, _):
+        for invalid in ({**METRICS, "urls": ["https://fixture.example"]},
+                        {**METRICS, "missingStatus": "10"}, {**METRICS, "serverErrors": True}):
+            with self.subTest(invalid=invalid), self.assertRaises(CloudSubmissionRejected):
+                self.cloud.submit_summary(invalid)
+        run.assert_not_called()
+
+    def test_summary_collects_only_applicable_check_codes(self, run, _):
+        run.return_value = reply("[PENDING] report QA\n", returncode=1)
+        self.assertIsNone(self.cloud.collect_summary(TASK, METRICS))
+        approved = {"checks": ["missing_status", "http_errors"]}
+        run.side_effect = [reply("[READY] report QA\n"), reply(result_diff(json.dumps(approved)))]
+        self.assertEqual(self.cloud.collect_summary(TASK, METRICS), approved)
+        for result in (None, {**approved, "note": "unexpected"},
+                       {"checks": ["duplicates", "duplicates"]}, {"checks": ["consistent"]}):
+            run.side_effect = [reply("[READY] report QA\n"), reply(result_diff(json.dumps(result)))]
+            with self.subTest(result=result), self.assertRaises(CloudReviewError):
+                self.cloud.collect_summary(TASK, METRICS)
 
     def test_unauthenticated_or_missing_environment_is_definitively_rejected(self, run, _):
         run.return_value = reply(stderr="Logged in using an API key\n")

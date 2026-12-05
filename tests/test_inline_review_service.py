@@ -10,6 +10,7 @@ import threading
 import time
 import unittest
 from unittest.mock import Mock, patch
+from urllib.parse import urlsplit
 
 import inline_review_service as service
 from test_inline_review_protocol import request_data
@@ -36,8 +37,9 @@ class InlineReviewServiceTests(unittest.TestCase):
         self.password = "test-only secret passphrase"
         self.start_server()
 
-    def start_server(self, cloud_review=None):
-        self.server = service.make_server("127.0.0.1", 0, self.password, self.data_dir, cloud_review=cloud_review)
+    def start_server(self, cloud_review=None, *, public_origin=None, report_review_token=None):
+        self.server = service.make_server("127.0.0.1", 0, self.password, self.data_dir, public_origin,
+                                          cloud_review=cloud_review, report_review_token=report_review_token)
         thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         thread.start()
         self.addCleanup(self.server.server_close)
@@ -53,7 +55,7 @@ class InlineReviewServiceTests(unittest.TestCase):
     def request(self, method, path, data=None, headers=None):
         host, port = self.server.server_address[:2]
         connection = http.client.HTTPConnection(host, port, timeout=5)
-        defaults = {}
+        defaults = {"Host": urlsplit(self.origin).netloc}
         if method == "POST":
             defaults.update({"Origin": self.origin, "Content-Type": "application/json",
                              "X-Review-CSRF": getattr(self, "csrf", "")})
@@ -293,3 +295,66 @@ class InlineReviewServiceTests(unittest.TestCase):
         self.assertEqual(self.request("POST", "/api/review", payload)[0], 202)
         self.assertEqual(cloud.submit.call_count, 3)
         self.assertEqual(cloud.collect.call_count, 2)
+
+    @staticmethod
+    def report_quality_data():
+        return {"metrics": {"totalUrls": 3, "observedUrls": 2, "missingStatus": 1,
+                            "duplicateUrls": 0, "clientErrors": 0, "serverErrors": 0}}
+
+    def restart_for_report_quality(self, cloud, token):
+        self.server.shutdown()
+        self.server.server_close()
+        # The loopback HTTP server represents the handler behind the HTTPS proxy.
+        self.start_server(cloud, public_origin="https://review.example.test", report_review_token=token)
+
+    def test_report_quality_requires_its_own_https_service_credentials(self):
+        path = "/api/report-quality"
+        payload = self.report_quality_data()
+        token = "fixture-report-quality-token-0123456789"
+        self.assertEqual(self.request("POST", path, payload)[0], 404)
+        cloud = Mock(cache_scope="cloud-report-quality")
+        with self.assertRaises(service.ServiceError):
+            service.make_server("127.0.0.1", 0, self.password, self.data_dir,
+                                cloud_review=cloud, report_review_token=token)
+        with self.assertRaises(service.ServiceError):
+            service.make_server("127.0.0.1", 0, self.password, self.data_dir, "https://review.example.test",
+                                cloud_review=cloud, report_review_token="짧은 토큰")
+        self.restart_for_report_quality(cloud, token)
+        self.login()
+        self.assertEqual(self.request("POST", path, payload)[0], 401)
+        self.cookie = None
+        headers = {"Authorization": f"Bearer {token}"}
+        self.assertEqual(self.request("POST", "/api/review", self.cloud_batch(), headers)[0], 401)
+        self.assertEqual(self.request("POST", path, payload, {**headers, "Host": "elsewhere.example"})[0], 403)
+        status, _, body = self.request("POST", path, payload, {"Authorization": "Bearer invalid-ü"})
+        self.assertEqual(status, 401)
+        self.assertNotIn("invalid-ü", body)
+        for unsupported in ({**payload, "url": "https://private.example"},
+                            {"metrics": {**payload["metrics"], "totalUrls": "3"}}):
+            self.assertEqual(self.request("POST", path, unsupported, headers)[0], 400)
+        self.assertEqual(self.request("POST", path, {"metrics": "a" * 2048}, headers)[0], 413)
+        cloud.submit_summary.assert_not_called()
+        cloud.submit.assert_not_called()
+
+    def test_report_quality_accepts_only_aggregate_metrics_and_reuses_cloud_work(self):
+        token = "fixture-report-quality-token-0123456789"
+        cloud = Mock(cache_scope="cloud-report-quality")
+        cloud.submit_summary.return_value = "task_e_summary"
+        expected = {"checks": ["missing_status"]}
+        cloud.collect_summary.side_effect = [None, expected]
+        self.restart_for_report_quality(cloud, token)
+        path = "/api/report-quality"
+        headers = {"Authorization": f"Bearer {token}", "Origin": "", "X-Review-CSRF": ""}
+        payload = self.report_quality_data()
+        for _ in range(2):
+            status, _, body = self.request("POST", path, payload, headers)
+            self.assertEqual((status, json.loads(body)), (202, {"pending": True}))
+        self.restart_for_report_quality(cloud, token)
+        for _ in range(2):
+            status, _, body = self.request("POST", path, payload, headers)
+            self.assertEqual((status, json.loads(body)), (200, {"result": expected}))
+            self.assertNotIn(token, body)
+        cloud.submit_summary.assert_called_once_with(payload["metrics"])
+        self.assertEqual(cloud.collect_summary.call_count, 2)
+        cloud.collect_summary.assert_called_with("task_e_summary", payload["metrics"])
+        cloud.submit.assert_not_called()

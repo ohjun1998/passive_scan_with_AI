@@ -1,4 +1,4 @@
-"""Submit masked report records to Codex Cloud and read its result as data."""
+"""Submit report review tasks to Codex Cloud and read their results as data."""
 
 import hashlib
 import json
@@ -9,6 +9,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from inline_review_protocol import MAX_RECORDS_PER_BATCH, RECORD_PROMPT, RECORD_VERSION, validate_record_decision
+from report_quality_protocol import allowed_checks, validate_checks, validate_metrics
 from url_review_privacy import validate_sample
 
 
@@ -22,12 +23,23 @@ NEW_FILE_HUNK = re.compile(r"@@ -0,0 \+1(?:,([1-9][0-9]*))? @@\Z")
 CLOUD_ENVIRONMENT_AUTH_FAILURE = (
     "GET https://chatgpt.com/backend-api/wham/environments failed: 401 Unauthorized; content-type="
 )
+_PENDING = object()
 PROMPT_RESULT = f"""
 검토할 자료는 아래 JSON뿐이다. 외부 도구나 네트워크에 접속하지 않는다. 저장소 파일은 읽거나 수정하지 않는다.
 허용되는 유일한 파일 변경은 작업 공간 루트의 새 일반 파일 {RESULT_FILE}을 만드는 일이다.
 JSON 객체에 advice 배열만 두고, 각 항목에는 입력의 id 문자열과 허용 확인 코드인 check 문자열만 둔다.
 파일을 만든 뒤 이 임시 작업 공간에서 `git add -N -- {RESULT_FILE}`로 새 파일을 Codex Cloud 변경 사항에 포함한다.
 마크다운, 기타 문장, 다른 Git 작업, 커밋, PR, 게시, 배포는 하지 않는다.
+
+검토 데이터(JSON):
+"""
+SUMMARY_PROMPT = f"""
+저장된 보고서의 수집 통계만 검토한다. 입력 JSON의 metrics는 전체 URL 기록 수, 상태 기록이 있는 URL 수,
+상태가 없는 URL 수, 중복 URL 수, HTTP 4xx와 5xx 건수를 뜻한다.
+allowedChecks에서 하나 이상의 항목을 골라 중요도 순으로 checks 배열에 넣는다. 항목은 한 번씩만 사용한다.
+결과는 checks 필드만 담은 JSON 객체로 작업 공간 루트의 새 일반 파일 {RESULT_FILE}에 저장한다.
+이 파일을 Codex Cloud 변경 사항에 포함하려면 git add -N -- {RESULT_FILE}만 실행한다.
+외부 접속, 대상 조사, 저장소의 기존 파일 읽기·수정, 커밋 및 게시는 하지 않는다.
 
 검토 데이터(JSON):
 """
@@ -141,6 +153,19 @@ class CodexCloudReview:
             records = _validate_records(records)
         except ValueError:
             raise CloudSubmissionRejected("마스킹된 검토 기록의 형식이나 개수를 확인하세요.") from None
+        facts = json.dumps({"records": records}, ensure_ascii=False, separators=(",", ":"))
+        return self._submit_prompt(RECORD_PROMPT + "\n" + PROMPT_RESULT + facts)
+
+    def submit_summary(self, metrics):
+        try:
+            metrics = validate_metrics(metrics)
+            checks = allowed_checks(metrics)
+        except ValueError:
+            raise CloudSubmissionRejected("보고서 집계 형식을 확인하세요.") from None
+        facts = json.dumps({"metrics": metrics, "allowedChecks": checks}, separators=(",", ":"))
+        return self._submit_prompt(SUMMARY_PROMPT + facts)
+
+    def _submit_prompt(self, prompt):
         executable = self._executable()
         if not executable:
             raise CloudSubmissionRejected("비공개 실행부에 Codex CLI를 설치하세요.")
@@ -151,9 +176,8 @@ class CodexCloudReview:
         if auth.returncode or "logged in using chatgpt" not in (auth.stdout + auth.stderr).lower():
             raise CloudSubmissionRejected("비공개 실행부에서 codex login으로 ChatGPT 계정에 로그인하세요.")
 
-        facts = json.dumps({"records": records}, ensure_ascii=False, separators=(",", ":"))
         args = ["cloud", "exec", "--env", self.environment, "--branch", self.branch, "--attempts", "1", "-"]
-        result = self._run(executable, args, prompt=RECORD_PROMPT + "\n" + PROMPT_RESULT + facts)
+        result = self._run(executable, args, prompt=prompt)
         if result.returncode:
             self._submission_denied(result.stderr)
             raise CloudReviewError("Codex Cloud가 작업 제출을 확인하지 않았습니다. Cloud의 작업 목록에서 기존 작업을 확인하세요.")
@@ -163,6 +187,32 @@ class CodexCloudReview:
         return match.group(1)
 
     def collect(self, task_id, records):
+        decision = self._collect_decision(task_id)
+        if decision is _PENDING:
+            return None
+        try:
+            reviews = validate_record_decision(_validate_records(records), decision)
+        except (ValueError, RecursionError):
+            raise CloudReviewError("Codex Cloud의 검토 결과 파일 또는 기록 ID가 요청과 일치하지 않습니다.") from None
+        return {"version": RECORD_VERSION, "model": "codex-cloud", "effort": "environment", "reviews": reviews}
+
+    def collect_summary(self, task_id, metrics):
+        try:
+            metrics = validate_metrics(metrics)
+        except ValueError:
+            raise CloudReviewError("보고서 집계 형식을 확인하세요.") from None
+        decision = self._collect_decision(task_id)
+        if decision is _PENDING:
+            return None
+        try:
+            if not isinstance(decision, dict) or set(decision) != {"checks"}:
+                raise ValueError
+            checks = validate_checks(decision["checks"], metrics)
+        except ValueError:
+            raise CloudReviewError("Codex Cloud의 보고서 집계 검토 결과가 요청과 일치하지 않습니다.") from None
+        return {"checks": checks}
+
+    def _collect_decision(self, task_id):
         if not isinstance(task_id, str) or not TASK_ID.fullmatch(task_id):
             raise CloudReviewError("저장된 Codex Cloud 작업 번호가 올바르지 않습니다.")
         executable = self._executable()
@@ -175,7 +225,7 @@ class CodexCloudReview:
             raise CloudReviewError("Codex Cloud의 작업 상태를 확인하지 못했습니다. 실행부 로그인을 확인하세요.")
         state = match.group(1)
         if state == "PENDING":
-            return None
+            return _PENDING
         if state == "ERROR":
             raise CloudTaskFailed("Codex Cloud에서 검토 작업이 실패했습니다. 다시 실행할 수 있습니다.")
         if state == "READY" and status.returncode:
@@ -185,8 +235,6 @@ class CodexCloudReview:
         if diff.returncode:
             raise CloudReviewError("Codex Cloud의 검토 결과 파일을 가져오지 못했습니다. 기존 작업의 결과를 확인하세요.")
         try:
-            decision = _result_from_diff(diff.stdout)
-            reviews = validate_record_decision(_validate_records(records), decision)
+            return _result_from_diff(diff.stdout)
         except (ValueError, RecursionError):
-            raise CloudReviewError("Codex Cloud의 검토 결과 파일 또는 기록 ID가 요청과 일치하지 않습니다.") from None
-        return {"version": RECORD_VERSION, "model": "codex-cloud", "effort": "environment", "reviews": reviews}
+            raise CloudReviewError("Codex Cloud의 검토 결과 파일 형식이 올바르지 않습니다.") from None
