@@ -674,6 +674,11 @@ html[data-screen=dashboard] .kpis>.kpi{min-height:118px;padding:15px}html[data-s
 .detail-related{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px}
 .url-host-filter{margin:0 0 10px}
 .url-row-action{white-space:nowrap}
+.asset-extension-form{display:flex;align-items:end;flex-wrap:wrap;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel-solid)}
+.asset-extension-form label{display:grid;gap:4px;flex:1 1 145px;max-width:260px;min-width:0;color:var(--muted);font-size:12px}
+.asset-extension-form input{width:100%;min-height:38px}
+.asset-extension-form button{min-height:38px}
+.asset-extension-feedback{color:var(--muted);font-size:12px}
 .url-function-badge{display:none}
 .status-drill{border:0;padding:4px;background:transparent;color:var(--accent);font-weight:650;text-underline-offset:3px;text-decoration:underline}
 @media(max-width:700px){
@@ -808,7 +813,7 @@ const pageSize = 30;
 const collator = new Intl.Collator('ko', {numeric: true});
 let current = 0, view = 'dashboard', page = 1, query = '', filter = '', descending = false;
 let extraIndex = 0, savedFocus = null, table = null;
-let reviewScope='active', assetType='', assetHost='', urlEvidenceFilter='', urlFunction='';
+let reviewScope='active', assetType='', assetExtension='', assetHost='', urlEvidenceFilter='', urlFunction='';
 let tableSearchTimer=0, sortedTable=null, matchedTable=null, urlIndex=null, urlCandidates=null, urlItems=null, jsInventory=null;
 let urlFacets=null, fileFacets=null;
 const viewState = new Map();
@@ -1769,6 +1774,9 @@ const fileKinds = [
 ];
 const fileKindByExtension=new Map(fileKinds.flatMap(([kind,,extensions])=>
   extensions.split(' ').filter(Boolean).map(ext=>[ext,kind])));
+const commonExtensions=['pdf','json','html','xml','txt','png','jpg','zip','css','csv'];
+const extensionPattern=/^(?:tar\.(?:gz|bz2|xz|zst)|[a-z0-9]{1,12})$/;
+function validExtension(value) {return extensionPattern.test(value)&&/[a-z]/.test(value);}
 function urlFileExtension(value) {
   if(typeof value!=='string') return '';
   try {
@@ -1779,7 +1787,7 @@ function urlFileExtension(value) {
     try {name=decodeURIComponent(raw);} catch {}
     // Inspect only the last path segment; hostnames, queries and fragments are not file names.
     const match=name.toLowerCase().match(/\.(tar\.(?:gz|bz2|xz|zst)|[a-z0-9]{1,12})$/);
-    return match&&/[a-z]/.test(match[1])?match[1]:'';
+    return match&&validExtension(match[1])?match[1]:'';
   } catch {return '';}
 }
 function urlFileFacets() {
@@ -1814,6 +1822,7 @@ function assetTable() {
   if(assetType) {
     const {groups,extensions,files,extensionless}=urlFileFacets();
     rows=assetType==='files'?files:assetType==='extensionless'?extensionless:
+      assetType==='custom-extension'?(assetExtension?extensions.get(assetExtension)||[]:rows):
       (assetType.startsWith('ext:')?extensions.get(assetType.slice(4)):groups.get(assetType))||[];
   }
   return {headers:urlHeaders,rows,filter:2};
@@ -1875,18 +1884,26 @@ function toolbar() {
     (values.length?'<select class="select" id="filter" aria-label="'+(view==='urls'?'HTTP 상태':'목록 필터')+'">'+option('',view==='urls'?'전체 상태':'전체',filter)+
       (view==='urls'&&values.some(v=>!v)?option('상태 없음','상태 없음',filter):'')+values.filter(Boolean).map(v=>option(v,v,filter)).join('')+'</select>':'')+
     '<button id="sort" class="select">'+(descending?'이름순 ↓':'이름순 ↑')+'</button></div>'+
+    (facets&&assetType==='custom-extension'?assetExtensionForm():'')+
     (view==='urls'&&(assetHost||urlEvidenceFilter)?'<p class="url-host-filter">'+escape([assetHost,coverageLabels[urlEvidenceFilter]].filter(Boolean).join(' · '))+' <button class="link-btn" id="clearUrlContext">조건 해제</button></p>':'');
 }
 function assetTypePicker(option) {
   const {groups,extensions}=urlFileFacets();
   const kinds=fileKinds.filter(([key])=>key==='javascript'||groups.has(key))
     .map(([key,label])=>option(key,label,assetType)).join('');
-  const suffixes=[...extensions.keys()].sort(collator.compare)
+  const suffixes=commonExtensions.filter(ext=>extensions.has(ext)).slice(0,6)
     .map(ext=>option('ext:'+ext,'.'+ext,assetType)).join('');
   return '<select class="select" id="assetType" aria-label="URL·파일 유형">'+option('','전체 URL',assetType)+
     option('files','파일 URL 전체',assetType)+option('extensionless','확장자 없는 URL',assetType)+
     '<optgroup label="파일 종류별">'+kinds+'</optgroup>'+
-    (suffixes?'<optgroup label="확장자별">'+suffixes+'</optgroup>':'')+'</select>';
+    (suffixes?'<optgroup label="자주 쓰는 확장자">'+suffixes+'</optgroup>':'')+
+    option('custom-extension','확장자 직접 입력…',assetType)+'</select>';
+}
+function assetExtensionForm() {
+  return '<form id="assetExtensionForm" class="asset-extension-form"><label>파일 확장자'+
+    '<input class="select" id="assetExtension" type="search" placeholder="예: .tar.gz" value="'+
+    (assetExtension?escape('.'+assetExtension):'')+'" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16"></label>'+
+    '<button class="select" type="submit">적용</button><span class="asset-extension-feedback" id="assetExtensionFeedback" role="status"></span></form>';
 }
 function drawRows() {
   const key = query.trim().toLowerCase();
@@ -2108,7 +2125,7 @@ function go(key, patch=null, remember=true) {
 function chooseRun(i, destination=view) {
   if(!Number.isInteger(i)||!reports[i]) return;
   current=i;selected.clear();extraIndex=0;viewState.clear();
-  reviewScope='active';assetType='';assetHost='';urlEvidenceFilter='';urlFunction='';
+  reviewScope='active';assetType='';assetExtension='';assetHost='';urlEvidenceFilter='';urlFunction='';
   indexRun();go(destination,null,false);
 }
 let detailBack=null;
@@ -2273,7 +2290,10 @@ document.addEventListener('change',e=>{
     panel.querySelector('[data-load-timeline]').innerHTML=loadTimeSeries(run.requestLoad,Number(e.target.value));
   }
   if(e.target.id==='filter'){filter=e.target.value;page=1;drawRows();}
-  if(e.target.id==='assetType'){assetType=e.target.value;page=1;render();$('assetType').focus();}
+  if(e.target.id==='assetType'){
+    clearTimeout(tableSearchTimer);assetType=e.target.value;page=1;render();
+    $(assetType==='custom-extension'?'assetExtension':'assetType').focus();
+  }
   if(e.target.id==='urlFunction'){urlFunction=e.target.value;page=1;drawRows();}
   if(e.target.id==='reviewScope'){reviewScope=e.target.value;page=1;selected.clear();render();$('reviewScope').focus();}
   if(e.target.id==='extra'){extraIndex=Number(e.target.value);go('extra');}
@@ -2287,6 +2307,20 @@ document.addEventListener('input',e=>{
   if(e.target.id!=='search') return;
   query=e.target.value;page=1;clearTimeout(tableSearchTimer);
   tableSearchTimer=setTimeout(drawRows,100);
+});
+document.addEventListener('submit',e=>{
+  if(e.target.id!=='assetExtensionForm') return;
+  e.preventDefault();
+  const input=$('assetExtension'), feedback=$('assetExtensionFeedback');
+  const ext=input.value.trim().toLowerCase().replace(/^\./,'');
+  if(ext&&!validExtension(ext)){
+    feedback.textContent='확장자만 입력해 주세요. 예: .tar.gz';
+    return;
+  }
+  clearTimeout(tableSearchTimer);
+  assetExtension=ext;page=1;table=assetTable();drawRows();
+  input.value=ext?'.'+ext:'';
+  feedback.textContent=ext?(table.rows.length?'확장자 적용: .'+ext:'이 확장자의 URL이 없습니다.'):'확장자 조건을 해제했습니다.';
 });
 function downloadReportData(name,text,type) {
   const url=URL.createObjectURL(new Blob([text],{type}));

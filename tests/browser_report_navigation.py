@@ -63,6 +63,8 @@ class ReportNavigationTests(unittest.TestCase):
             (dynamic, "200", file_handling), (dotted_host, "200", ""),
             (script, "200", ""),
         ]
+        extensions = ["json", "html", "xml", "txt", "zip", "csv"] + [f"rare{i:02}" for i in range(24)]
+        cases.extend((f"https://docs.example/fixtures/sample.{extension}", "200", "") for extension in extensions)
         run["urls"] = [[url, sample[1], status, function, *sample[4:]] for url, status, function in cases]
         run["scripts"] = [script]
 
@@ -78,10 +80,15 @@ class ReportNavigationTests(unittest.TestCase):
                 choose_report_page(page, "URL 목록")
                 types = page.locator("#assetType")
                 rows = page.locator("#rows tr[data-row]")
+                shortcuts = types.locator('option[value^="ext:"]')
+                self.assertEqual(shortcuts.evaluate_all("options => options.map(option => option.value)"),
+                                 ["ext:pdf", "ext:json", "ext:html", "ext:xml", "ext:txt", "ext:png"])
+                expect(page.locator("#assetExtensionForm")).to_have_count(0)
                 for value, expected in [
                     ("css", (stylesheet,)), ("image", (png, jpg)), ("ext:png", (png,)),
-                    ("document", (manual, protected)), ("ext:pdf", (manual, protected)),
-                    ("archive", (bundle, compressed)), ("ext:tar.gz", (bundle,)),
+                    ("document", (manual, protected, "https://docs.example/fixtures/sample.txt")),
+                    ("ext:pdf", (manual, protected)),
+                    ("archive", (bundle, compressed, "https://docs.example/fixtures/sample.zip")),
                     ("javascript", (script,)),
                 ]:
                     with self.subTest(value=value):
@@ -105,6 +112,30 @@ class ReportNavigationTests(unittest.TestCase):
                 page.locator("#filter").select_option("")
                 expect(rows).to_have_count(1)
                 expect(rows.get_by_role("link", name=manual, exact=True)).to_be_visible()
+
+                types.select_option("custom-extension")
+                extension = page.locator("#assetExtensionForm #assetExtension")
+                expect(extension).to_be_visible()
+                extension.fill("  .TAR.GZ  ")
+                extension.press("Enter")
+                expect(extension).to_have_value(".tar.gz")
+                expect(rows).to_have_count(1)
+                expect(rows.get_by_role("link", name=bundle, exact=True)).to_be_visible()
+                expect(rows.get_by_role("link", name=compressed, exact=True)).to_have_count(0)
+
+                choose_report_page(page, "대시보드")
+                choose_report_page(page, "URL 목록")
+                expect(types).to_have_value("custom-extension")
+                expect(extension).to_have_value(".tar.gz")
+                expect(rows.get_by_role("link", name=bundle, exact=True)).to_be_visible()
+
+                extension.fill(".noresults")
+                extension.press("Enter")
+                expect(rows).to_have_count(0)
+                extension.fill("")
+                extension.press("Enter")
+                expect(rows).to_have_count(3)
+                expect(rows.get_by_role("link", name=dynamic, exact=True)).to_be_visible()
             finally:
                 browser.close()
 
