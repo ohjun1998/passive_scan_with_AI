@@ -183,6 +183,18 @@ python candidate_review.py "/경로/보고서.html" --group 2 --group 5
 
 구독 경로는 **`gpt-6.2-sol` + `high`**로 고정합니다. ChatGPT에는 임시 묶음 번호, 규칙 유형, 기록 수와 HTTP 상태 집계만 전송합니다. URL·호스트·응답 원문·인증 정보·담당자 메모는 모델에 전달하지 않습니다. 대상 사이트에는 접속하지 않으며, 기존 기록에서 확인할 관점만 제안합니다. 계정에서 해당 모델을 사용할 수 없으면 실패를 표시하며 다른 모델이나 API 키로 전환하지 않습니다.
 
+### Actions 완료 후 M5에서 자동으로 정리하기
+
+M5 Ubuntu에서 감시 프로그램을 켜 두면 `maim` 브랜치의 Passive Recon 수동 실행이 성공한 뒤, 통합 보고서 아티팩트(`passive-recon-master-report-secured`)를 가져와 같은 구독 모델로 검토 후보를 정리합니다. 개별 호스트용 수집 보고서는 이 자동 처리에 포함되지 않습니다.
+
+1. M5에 GitHub CLI와 Codex CLI를 설치하고 `gh auth login --hostname github.com`, `codex login`으로 각각 로그인합니다. Codex에서는 ChatGPT 계정 로그인을 선택합니다. 기존 로컬 보고서 환경이 없다면 가상환경을 만든 뒤 `python3 -m pip install -r requirements-local.txt`로 의존성을 설치합니다.
+2. GitHub에 설정한 `ACTIONS_CRYPTO_PASSWORD`와 같은 ZIP 암호를 M5의 `~/.config/passive-scan/report-password` 첫 줄에 저장합니다. 파일 권한은 `600`으로 설정하고, 편집기로 입력해 암호가 셸 명령 기록에 남지 않게 하세요. 다른 경로는 `--password-file`로 지정할 수 있습니다.
+3. M5의 저장소 폴더에서 `python3 actions_candidate_inbox.py --watch`를 실행해 둡니다. 처음 확인할 때 이미 존재하는 실행은 기준으로만 기록합니다. 이후 시작한 실행을 최근 50개 목록에서 약 1분 간격으로 확인합니다. 예약 실행에서 한 번만 확인하려면 `--once`를 사용합니다.
+
+보고서마다 최대 20묶음을 정리합니다. 후보가 없으면 모델을 호출하지 않습니다. 처리가 실패하면 터미널에 표시하고, 같은 실행에서 이미 모델 호출을 시도했다면 자동으로 다시 호출하지 않습니다. 결과는 M5의 `~/PassiveScanReports/actions-review/<실행 ID>/`에 `_chatgpt_review.html`로 저장합니다. 실행 ID는 GitHub 실행 페이지 URL의 `/runs/` 뒤 숫자입니다.
+
+이 프로그램은 대상에 접속하지 않으며 GitHub에 검토본이나 구독 로그인 정보를 올리지 않습니다. ZIP 전체를 내려받은 뒤 최대 256 MiB의 HTML만 압축 해제하므로, 스크린샷이 많으면 다운로드가 클 수 있습니다. 별도 이미지 파일은 해당 실행의 **Artifacts**에서 원본 ZIP을 받아 확인할 수 있습니다.
+
 ### Halogen으로 이전·현재 관측 비교하기
 
 Halogen이 실행 중인 M5에서 저장소 폴더를 열고 다음 명령을 실행합니다. 처음 한 번 가상환경을 만들고 Excel 읽기 패키지를 설치하세요.

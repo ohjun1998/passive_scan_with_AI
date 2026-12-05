@@ -31,6 +31,10 @@ check_context: 저장된 기능 분류 및 수집 맥락과 규칙 일치의 관
 출력 스키마의 id와 코드만 반환한다."""
 
 
+class NoCandidateGroups(ValueError):
+    """The saved report has no rule-match groups to send for review."""
+
+
 def candidate_indices(run):
     """Use the same index and exclusion boundary as the report's rule-match tab."""
     return [index for index, group in enumerate(run.get("riskGroups", []))
@@ -112,7 +116,7 @@ def review_candidates(path, group_numbers=()):
     runs, eligible = load_candidates(path)
     selected = select_indices(eligible, group_numbers)
     if not selected:
-        raise ValueError("정리할 규칙 일치 묶음이 없습니다.")
+        raise NoCandidateGroups("정리할 규칙 일치 묶음이 없습니다.")
     groups = [group_facts(runs[0], index) for index in selected]
     result = chatgpt_qa.infer(PROMPT, {"groups": groups}, result_schema([g["id"] for g in groups]),
                               reasoning_effort=REASONING_EFFORT)
