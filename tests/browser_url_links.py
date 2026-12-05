@@ -137,7 +137,7 @@ class ReportURLLinkTests(unittest.TestCase):
                             expect(dialog).to_be_hidden()
 
                         record = records.filter(has_text=valid[0])
-                        record.locator("td").nth(1).click()
+                        record.get_by_role("button", name="URL 상세").click()
                         expect(dialog).to_be_visible()
                         detail_link = dialog.get_by_role("link", name=valid[0], exact=True)
                         for keyboard in (False, True):

@@ -22,7 +22,7 @@ from openpyxl import Workbook
 
 import local_review
 from report_dashboard import is_http_status, read_dashboard, workbook_file_snapshot, workbook_snapshot, write_dashboard
-from report_screenshots import embedded_assets, image_name, merge_manifests
+from report_screenshots import image_name, merge_manifests
 
 REPORT_NAME = re.compile(r"passive_recon_report_\d{8}_\d{4}(?:_review)?\.(?:html|xlsx)$", re.I)
 def copy_images(source, dest):
@@ -42,13 +42,12 @@ def import_report(path, directory):
     if manifest.is_file() and not manifest.is_symlink():
         image_dir.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(manifest, image_dir.parent / manifest.name)
-    names = {p.name for p in image_dir.iterdir()} if image_dir.is_dir() else set()
     if path.suffix.lower() == ".xlsx":
-        runs[0]["images"] = sorted(names)
+        runs[0]["images"] = sorted(p.name for p in image_dir.iterdir()) if image_dir.is_dir() else []
     else:
-        # Standalone HTML can carry screenshots without a sibling image folder.
-        names.update(embedded_assets(runs[0]))
-        runs[0]["images"] = sorted(set(runs[0]["images"]).intersection(names))
+        # Keep known filenames even if only the HTML was selected. The viewer
+        # can attach the matching files later without rewriting the report.
+        runs[0]["images"] = list(dict.fromkeys(name for name in runs[0]["images"] if image_name(name)))
     output = directory / "dashboard.html"
     write_dashboard(output, runs)
     return output

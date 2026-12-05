@@ -2,7 +2,7 @@
 <html lang="ko" data-theme="dark" data-screen="dashboard">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file: data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file: data: blob:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Passive Scan with AI · 통합 보고서</title>
 <style>
@@ -486,6 +486,12 @@ html.record-open { overflow: hidden; overscroll-behavior: none; }
 .detail-note { margin-top: 12px; padding: 13px 15px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 13px; }
 .detail-note h4, .detail-note p { margin: 0; }
 .detail-note p { color: var(--muted); margin-top: 4px; }
+.member-raw { margin-top: 10px; }
+.member-raw summary { color: var(--accent); cursor: pointer; }
+.member-raw dl { display: grid; gap: 6px; margin-top: 9px; }
+.member-raw dl>div { display: grid; grid-template-columns: minmax(80px, .5fr) minmax(0, 1fr); gap: 10px; }
+.member-raw dt { color: var(--muted); }
+.member-raw dd { margin: 0; overflow-wrap: anywhere; }
 #groupMembers h4 { margin: 20px 0 8px; font-size: 15px; }
 #groupMembers .table-footer { flex-wrap: wrap; padding: 8px 0; }
 @media (max-width:640px) {
@@ -656,6 +662,36 @@ html[data-screen=dashboard] .kpis>.kpi{min-height:118px;padding:15px}html[data-s
 .gallery-missing{padding:18px;color:var(--muted);font-size:13px;text-align:center}
 .gallery-info .report-url{display:block;font-size:13px;line-height:1.55}
 .gallery-info small{display:block;margin-top:8px;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.section-nav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+.section-nav[hidden]{display:none}
+.section-nav button{min-height:42px;padding:7px 13px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-weight:600}
+.section-nav button[aria-current=page]{border-color:var(--glass-rim);background:var(--accent-bg);color:var(--accent)}
+.report-date{padding:7px 10px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--muted)}
+.report-date:hover,.section-nav button:hover{border-color:var(--accent);color:var(--accent)}
+.dashboard-picker,.report-actions{align-items:center;gap:8px;flex-wrap:wrap}
+.report-actions{display:flex;padding:0 0 12px}
+.report-actions select{max-width:100%}
+.detail-related{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px}
+.url-host-filter{margin:0 0 10px}
+.url-row-action{white-space:nowrap}
+.status-drill{border:0;padding:4px;background:transparent;color:var(--accent);font-weight:650;text-underline-offset:3px;text-decoration:underline}
+@media(max-width:700px){
+  .section-nav{margin-bottom:12px}
+  .section-nav button{font-size:12px;min-height:40px}
+  [data-screen=urls] #rows table{min-width:0;table-layout:fixed;white-space:normal}
+  [data-screen=urls] #rows th:not(:nth-child(1)):not(:nth-child(3)):not(:nth-child(5)):not(:last-child),
+  [data-screen=urls] #rows td:not(:nth-child(1)):not(:nth-child(3)):not(:nth-child(5)):not(:last-child){display:none}
+  [data-screen=urls] #rows th:nth-child(3){width:60px}
+  [data-screen=urls] #rows th:nth-child(5){width:68px}
+  [data-screen=urls] #rows th:last-child{width:55px}
+  [data-screen=urls] #rows td{padding:8px 6px;overflow-wrap:anywhere}
+  [data-screen=urls] #rows td:first-child a{overflow-wrap:anywhere}
+  [data-screen=urls] .url-row-action{padding:5px;min-height:40px}
+}
+.gallery-attach{margin:0 0 14px}.gallery-attach summary{cursor:pointer;font-weight:650}.gallery-attach p{color:var(--muted);overflow-wrap:anywhere}
+.gallery-pickers{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.gallery-picker{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel-solid);color:var(--text);font-size:13px;cursor:pointer;overflow:hidden}
+.gallery-picker input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.gallery-picker:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.gallery-page-top{padding:10px 16px;border-bottom:1px solid var(--line);color:var(--muted);font-size:12px}.capture-search{margin:14px 0}.capture-search input{width:100%;min-width:0}
 </style></head>
 <body>
 <div class="shell">
@@ -673,7 +709,8 @@ html[data-screen=dashboard] .kpis>.kpi{min-height:118px;padding:15px}html[data-s
   <div class="contents-frame" id="sidebar" hidden><nav class="nav" id="navigation" aria-label="전체 보고서 메뉴"></nav></div>
 </header>
 <main class="workspace">
-<header class="topbar"><h1 id="pageTitle" tabindex="-1">대시보드</h1><div class="top-actions"><span class="date-pill" id="generatedAt"></span></div></header>
+<header class="topbar"><h1 id="pageTitle" tabindex="-1">대시보드</h1><div class="top-actions"><button class="date-pill report-date" id="generatedAt" type="button" data-view="runs"></button></div></header>
+<nav class="section-nav" id="sectionNavigation" aria-label="현재 메뉴의 페이지" hidden></nav>
 <noscript>대시보드 조회에는 브라우저의 JavaScript가 필요합니다.</noscript>
 <section id="content" aria-live="polite"></section>
 <footer class="footer">Passive Scan with AI · 오프라인 보고서</footer>
@@ -738,11 +775,12 @@ function readReportRuns() {
   });
 }
 const reports = readReportRuns();
-const menus = [
-  ['dashboard','대시보드','dashboard'], ['assets','서브도메인','asset'], ['urls','URL 목록','url'],
-  ['js','JavaScript','js'], ['http','HTTP 상태','status'], ['secrets','민감정보','shield'],
-  ['changes','변경 이력','change'], ['gallery','스크린샷','image'], ['ai','검토 목록','ai'], ['risk','검토 후보','shield'],
-  ['runs','실행 이력','clock'], ['extra','원본 표','js'], ['settings','설정','settings'], ['features','기능별 요청·응답','url']
+const sections = [
+  {label:'요약',icon:'dashboard',pages:[['dashboard','대시보드','dashboard']]},
+  {label:'자산',icon:'asset',pages:[['urls','URL 목록','url'],['assets','호스트','asset'],['scope','대상별 통계','status'],['extra','원본 표','js']]},
+  {label:'검토함',icon:'shield',pages:[['risk','규칙 일치','shield'],['ai','담당자 검토','ai'],['exclusions','검사 제외','shield'],['secrets','민감정보','shield']]},
+  {label:'수집 자료',icon:'image',pages:[['featureDiscovery','화면 요소 관찰','asset'],['features','실제 요청·응답','url'],['gallery','스크린샷','image']]},
+  {label:'실행 기록',icon:'clock',pages:[['runs','실행 정보','clock'],['changes','이전 실행 비교','change']]},
 ];
 const archiveMenus=[
   ['dashboard','대시보드','dashboard'], ['archiveAssets','프로그램 범위와 자산','asset'],
@@ -751,9 +789,7 @@ const archiveMenus=[
   ['runs','실행 이력','clock'], ['settings','설정','settings']
 ];
 function reportMenus() {
-  return run.archiveRecon ? archiveMenus : menus.filter(([key])=>
-    (key!=='risk' || Number.isInteger(run.riskSourceIndex)) &&
-    (key!=='features' || (run.overviewStats?.hasFeatures ?? (featureRuns().length || run.featureDiscovery))));
+  return run.archiveRecon ? archiveMenus : sections.flatMap(section=>section.pages);
 }
 const labels = {unreviewed:'미검토', investigating:'검토 중', false_positive:'오탐', reported:'보고 완료'};
 const $ = id => document.getElementById(id);
@@ -770,12 +806,16 @@ const pageSize = 30;
 const collator = new Intl.Collator('ko', {numeric: true});
 let current = 0, view = 'dashboard', page = 1, query = '', filter = '', descending = false;
 let extraIndex = 0, savedFocus = null, table = null;
+let reviewScope='active', assetType='', assetHost='', urlEvidenceFilter='';
+let tableSearchTimer=0, sortedTable=null, matchedTable=null, urlIndex=null, urlCandidates=null, urlItems=null, jsInventory=null;
+const viewState = new Map();
 const selected = new Set();
 let run, changes, reviews;
 function indexRun() {
   run = reports[current];
   changes = null;
   reviews = null;
+  urlIndex=null;urlCandidates=null;urlItems=null;jsInventory=null;
 }
 function dateLabel(data) {
   if (!data.generated) return '날짜 정보 없음';
@@ -794,22 +834,42 @@ function runPicker() {
   return '<label class="run-select">보고서 <select class="select" id="runSelect">'+reports.map((r,i) =>
     '<option value="'+i+'" '+(i===current?'selected':'')+'>'+escape(dateLabel(r))+'</option>').join('')+'</select></label>';
 }
+function reportDate() {
+  return '<button type="button" class="report-date" id="reportDate" data-view="runs" aria-label="실행 기록 '+escape(dateLabel(run))+'">'+escape(dateLabel(run))+' ↗</button>';
+}
 function intro(title, description='') {
-  if (view==='dashboard') return '<div class="dashboard-picker">'+runPicker()+'</div>';
+  if (view==='dashboard') return '<div class="dashboard-picker">'+reportDate()+(reports.length>1?runPicker():'')+'</div>';
   const heading=title===$('pageTitle').textContent?'':'<h2>'+escape(title)+'</h2>';
-  return '<div class="intro"><div>'+heading+'<p>'+escape(description)+'</p></div>'+runPicker()+'</div>';
+  return heading||description?'<div class="intro"><div>'+heading+'<p>'+escape(description)+'</p></div></div>':'';
 }
 function nav() {
   const available = reportMenus();
-  const priority = run.archiveRecon ? ['dashboard','archiveAssets','archiveChanges'] : ['dashboard','risk','features','urls','http'];
-  const quick = priority.map(key=>available.find(item=>item[0]===key)).filter(Boolean).slice(0,4);
-  function button([key,label,symbol]) {
-    const current = view===key ? ' aria-current="page"' : '';
-    return '<button type="button" data-view="'+key+'"'+current+'>'+icon(symbol)+'<span>'+label+'</span></button>';
+  const sectionNav=$('sectionNavigation');
+  const section=sections.find(item=>item.pages.some(([key])=>view===key));
+  const currentLabel=(key)=>key===view;
+  function button(key,label,symbol,active) {
+    return '<button type="button" data-view="'+key+'"'+(active?' aria-current="page"':'')+'>'+(symbol?icon(symbol):'')+'<span>'+label+'</span></button>';
   }
-  $('quickNavigation').innerHTML = quick.map(button).join('');
-  $('navigation').innerHTML = available.map(button).join('');
-  $('openMenu').className = quick.some(([key])=>key===view) ? 'contents-toggle' : 'contents-toggle current';
+  if(run.archiveRecon){
+    const itemButton=([key,label,symbol])=>button(key,label,symbol,currentLabel(key));
+    const quick=available.filter(([key])=>['dashboard','archiveAssets','archiveChanges'].includes(key));
+    $('navigation').innerHTML=available.map(itemButton).join('');
+    $('quickNavigation').innerHTML=quick.map(itemButton).join('');
+    sectionNav.hidden=true;sectionNav.replaceChildren();
+    $('openMenu').className=quick.some(([key])=>key===view)?'contents-toggle':'contents-toggle current';
+    return;
+  }
+  const groupButton=item=>{
+    const key=item.label==='수집 자료' && !run.featureDiscovery ?
+      ((run.overviewStats?.hasFeatures ?? featureRuns().length)?'features':'gallery'):item.pages[0][0];
+    return button(key,item.label,item.icon,item===section);
+  };
+  $('navigation').innerHTML=sections.map(groupButton).join('');
+  $('quickNavigation').innerHTML=sections.slice(0,4).map(groupButton).join('');
+  sectionNav.hidden=!section||section.pages.length<2;
+  sectionNav.innerHTML=sectionNav.hidden?'':section.pages.filter(([key])=>key!=='extra').map(([key,label])=>
+    button(key,key==='urls'?'URL':label,'',currentLabel(key))).join('');
+  $('openMenu').className=sections.slice(0,4).includes(section)?'contents-toggle':'contents-toggle current';
 }
 function metric(label,value,unit,hint,key,symbol,tone) {
   return '<button class="kpi" data-view="'+key+'"><div class="labelrow">'+label+'<span class="kpi-icon '+tone+'">'+
@@ -862,7 +922,8 @@ function chart() {
     pos = end; return segment;
   });
   const fill = segments.length?'conic-gradient('+segments.join(',')+')':'var(--line)';
-  const body=statuses.map(code=>'<tr><th scope="row"><span class="swatch" style="background:'+color(code)+'"></span>'+escape(code)+'</th>'+
+  const body=statuses.map(code=>'<tr><th scope="row"><span class="swatch" style="background:'+color(code)+'"></span>'+
+    (last.get(code)?'<button class="status-drill" type="button" data-url-status="'+escape(code)+'">'+escape(code)+'</button>':escape(code))+'</th>'+
     '<td>'+(last.get(code)||0).toLocaleString()+'</td><td>'+
     (available && /^[1-5]\d\d$/.test(code)?(responses.get(code)||0).toLocaleString():'—')+'</td></tr>').join('');
   const received=[...responses.values()].reduce((sum,n)=>sum+n,0);
@@ -1341,11 +1402,38 @@ function collectedFeatureList(features) {
     const evidence=feature.state==='observed' && feature.observed;
     const destination=evidence ? escape(evidence.method)+' '+urlLink(feature.target)+' → HTTP '+escape(evidence.status) : urlLink(feature.target);
     return '<li><b>'+escape(feature.label||'이름 없는 요소')+'</b><small>'+escape(roles[feature.kind]||'화면 요소')+
-      ' · '+escape(states[feature.state]||states.unknown)+'</small>'+(destination?'<code>'+destination+'</code>':'')+'</li>';
+      ' · '+escape(states[feature.state]||states.unknown)+'</small>'+(destination?'<code>'+destination+'</code>':'')+
+      (galleryUrl(feature.target)?memberURLDetail(feature.target):'')+'</li>';
   }).join('')+'</ul>';
 }
+const discoveryViews = new WeakMap();
+function discoveryView(discovery) {
+  if(!discoveryViews.has(discovery)) discoveryViews.set(discovery,{query:'',page:1,source:null,matches:[]});
+  return discoveryViews.get(discovery);
+}
+function discoveryPageMarkup(discovery) {
+  const state=discoveryView(discovery), pages=discovery.pages||[];
+  if(state.source!==state.query) {
+    state.source=state.query;
+    const term=state.query.trim().toLowerCase();
+    state.matches=pages.flatMap((record,index)=>!term||[record.url,record.method,record.status].some(value=>String(value??'').toLowerCase().includes(term))||
+      (record.features||[]).some(feature=>[feature.label,feature.target].some(value=>String(value??'').toLowerCase().includes(term)))?[index]:[]);
+  }
+  const matched=state.matches.length, last=Math.max(1,Math.ceil(matched/pageSize));
+  state.page=Math.max(1,Math.min(state.page,last));
+  const from=(state.page-1)*pageSize;
+  if(!matched) return '<p class="empty">일치하는 수집 페이지가 없습니다.</p>';
+  return state.matches.slice(from,from+pageSize).map(index=>{
+    const record=pages[index];
+    return '<details class="activity-group feature-group" data-collected-page="'+index+'"><summary><strong>'+urlLink(record.url)+
+      '</strong><span class="group-count">'+escape(record.method)+' · HTTP '+escape(record.status)+' · 화면 요소 '+record.features.length+'개</span></summary>'+
+      '<div class="collected-page-body"></div></details>';
+  }).join('')+'<div class="table-footer"><span aria-live="polite">'+matched.toLocaleString()+'개 · '+state.page+'/'+last+' 페이지</span><div class="pager">'+
+    '<button type="button" data-discovery-delta="-1" '+(state.page===1?'disabled':'')+'>이전</button>'+
+    '<button type="button" data-discovery-delta="1" '+(state.page===last?'disabled':'')+'>다음</button></div></div>';
+}
 function featureDiscoveryPanel(discovery) {
-  const pages=discovery.pages, limits=discovery.limitations||{};
+  const pages=discovery.pages||[], limits=discovery.limitations||{};
   const counts={pagesTruncated:'페이지 수',featuresTruncated:'화면 요소 수',observationsTruncated:'응답 기록 수',bodiesTruncated:'HTML 본문 크기'};
   const exceeded=Object.keys(counts).filter(key=>limits[key]).map(key=>counts[key]);
   const total=pages.reduce((sum,page)=>sum+page.features.length,0);
@@ -1358,16 +1446,40 @@ function featureDiscoveryPanel(discovery) {
     '<p>Katana가 수집한 HTML '+pages.length.toLocaleString()+'개에서 화면 요소 '+total.toLocaleString()+'개를 찾았습니다. '+
     '연결 주소에서 관찰된 HTTP 응답을 함께 표시합니다. 클릭이나 양식 제출은 수행하지 않습니다.</p>'+
     (notices.length?'<p class="missing-proof">'+notices.join(' · ')+'</p>':'')+
-    (pages.length?pages.map((page,index)=>
-      '<details class="activity-group feature-group" data-collected-page="'+index+'"><summary><strong>'+urlLink(page.url)+
-      '</strong><span class="group-count">'+escape(page.method)+' · HTTP '+escape(page.status)+' · 화면 요소 '+page.features.length+'개</span></summary>'+
-      '<div class="collected-page-body"></div></details>').join(''):
+    (pages.length?'<label class="search capture-search">'+icon('search')+'<input id="discoverySearch" type="search" aria-label="관찰 페이지 또는 화면 요소 검색" placeholder="페이지 주소 또는 화면 요소" value="'+escape(discoveryView(discovery).query)+'"></label>'+
+      '<div id="discoveryPages">'+discoveryPageMarkup(discovery)+'</div>':
       '<p>분석할 HTML 응답이 없습니다. 이번 실행에서는 화면 기능을 확인할 수 없습니다.</p>')+'</article>';
 }
+function featureDiscoveryOverview() {
+  return intro('화면 요소 관찰','수집된 페이지에서 관찰한 화면 요소입니다.')+(run.featureDiscovery?featureDiscoveryPanel(run.featureDiscovery):
+    '<article class="panel panel-pad"><p class="empty">저장된 화면 요소 관찰 기록이 없습니다.</p></article>');
+}
+document.addEventListener('toggle',event=>{
+  const details=event.target;
+  if(!details.matches?.('[data-collected-page]')||!details.open||details.dataset.loaded) return;
+  const features=run.featureDiscovery?.pages?.[Number(details.dataset.collectedPage)]?.features||[];
+  details.querySelector('.collected-page-body').innerHTML=features.length?collectedFeatureList(features):'<p class="activity-section">이 HTML에서 화면 요소를 찾지 못했습니다.</p>';
+  details.dataset.loaded='true';
+},true);
+document.addEventListener('input',event=>{
+  if(event.target.id!=='discoverySearch') return;
+  const state=discoveryView(run.featureDiscovery);
+  state.query=event.target.value;state.page=1;
+  $('discoveryPages').innerHTML=discoveryPageMarkup(run.featureDiscovery);
+});
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-discovery-delta]');
+  if(!button||button.disabled||view!=='featureDiscovery') return;
+  discoveryView(run.featureDiscovery).page+=Number(button.dataset.discoveryDelta);
+  $('discoveryPages').innerHTML=discoveryPageMarkup(run.featureDiscovery);
+  $('discoverySearch').focus({preventScroll:true});
+  $('discoverySearch').scrollIntoView({block:'nearest'});
+});
 function featureOverview() {
   const sites=featureRuns(), all=sites.flatMap(s=>s.features);
-  const discovery=run.featureDiscovery?featureDiscoveryPanel(run.featureDiscovery):'';
-  if(!sites.length) return intro('기능별 요청·응답','페이지를 펼쳐 발견한 기능과 연결된 응답을 확인하세요.')+discovery;
+  if(!sites.length) return intro('실제 요청·응답','저장된 사용자 동작과 해당 동작 중 관찰한 요청·응답을 표시합니다.')+
+    '<article class="panel panel-pad"><p class="empty">이번 실행에는 실제 동작의 요청·응답 기록이 없습니다.</p>'+
+    (run.featureDiscovery?'<button type="button" class="link-btn" data-view="featureDiscovery">화면 요소 관찰 보기 ›</button>':'')+'</article>';
   const rows=all.flatMap(f=>f.rows);
   const summary=run.featureReport;
   const modelSummary=summary?'<article class="panel panel-pad feature-review"><h3>실행 결과 검토</h3><p>'+
@@ -1395,10 +1507,10 @@ function featureOverview() {
   const count=kind=>packets.reduce((n,buckets)=>n+buckets[kind].length,0);
   const observed=activities.reduce((n,groups)=>n+groups.filter(g=>!g.supporting).length,0);
   const stat=(label,value,unit)=>'<div><dt>'+label+'</dt><dd>'+value.toLocaleString()+'<small>'+unit+'</small></dd></div>';
-  return intro('기능별 요청·응답','업무와 동작을 펼쳐 핵심 요청과 함께 로드된 파일을 확인하세요.')+
+  return intro('실제 요청·응답','업무와 동작을 펼쳐 핵심 요청과 함께 로드된 파일을 확인하세요.')+
     '<dl class="feature-stats">'+stat('관찰한 업무',observed,'개')+stat('수신한 응답',rows.filter(r=>r.state==='response').length,'건')+
     stat('핵심 요청',count('core'),'건')+stat('정적 리소스',count('static'),'건')+'</dl>'+
-    panels.join('')+discovery+siteSummary(sites)+coveragePanel(sites)+attributionPanel(run.attributionEvaluation)+modelSummary;
+    panels.join('')+siteSummary(sites)+coveragePanel(sites)+attributionPanel(run.attributionEvaluation)+modelSummary;
 
 }
 const loadClock=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',
@@ -1527,7 +1639,7 @@ function historyDescription(history={}) {
   const reason={incompatible:'이전 보고서의 대상 범위, 수집 모드 또는 보고서 유형이 다릅니다.',
     unreadable:'저장된 이전 보고서를 읽을 수 없습니다.',restore_failed:'이전 보고서를 복원하지 못했습니다.',
     unavailable:'비교할 이전 보고서가 없습니다.'}[history.state]||'이전 보고서의 비교 근거가 없습니다.';
-  return reason+' 이번 수집 결과를 기준선으로 표시합니다.';
+  return '비교 불가 · '+reason+' 이번 수집 결과를 기준선으로 표시합니다.';
 }
 const coverageLabels={response:'HTTP 응답 확인',excluded:'보고서 제외 규칙 일치',unlinked:'URL과 일치하는 결과 미기록',
   transport:'전송 오류 기록',error:'오류 표기 · 원인 미확인',unknown:'기타 · 사유 미확인'};
@@ -1550,10 +1662,11 @@ function coverageCard(info) {
   const pct=n=>(100*n/info.total).toLocaleString('ko-KR',{maximumFractionDigits:1})+'%';
   const graph=complete?'<div class="v-ring" aria-hidden="true" style="background:conic-gradient('+slices+')"><div><b>'+pct(info.counts.response)+'</b><small>응답 확인</small></div></div>':'';
   return '<article class="panel panel-pad execution-summary viz-card" id="coverage-viz"><div class="panel-head"><h3>URL별 검사 결과 확인 범위</h3>'+
-    '<button class="link-btn" data-view="http">URL별 근거 ›</button></div><div class="v-cover">'+graph+
+    '<button class="link-btn" data-view="urls">URL별 근거 ›</button></div><div class="v-cover">'+graph+
     '<div class="v-pop"><small>보고서 고유 URL</small><strong>'+fmt(info.total)+'</strong><span>검사 작업 배정 <b>'+fmt(info.assigned)+'</b></span></div></div>'+
     '<table class="v-table v-legend"><thead><tr><th scope="col">검사 결과</th><th scope="col">건수</th>'+(complete?'<th scope="col">비율</th>':'')+'</tr></thead><tbody>'+
-    entries.map(r=>'<tr><th scope="row"><i style="background:var(--url-'+r.key+')" aria-hidden="true"></i>'+r.label+'</th><td>'+fmt(r.n)+'</td>'+(complete?'<td>'+pct(r.n)+'</td>':'')+'</tr>').join('')+
+    entries.map(r=>'<tr><th scope="row"><i style="background:var(--url-'+r.key+')" aria-hidden="true"></i>'+
+    (r.n>0?'<button type="button" class="status-drill" data-url-evidence="'+r.key+'">'+r.label+'</button>':r.label)+'</th><td>'+fmt(r.n)+'</td>'+(complete?'<td>'+pct(r.n)+'</td>':'')+'</tr>').join('')+
     '</tbody></table><p class="v-foot">배정 건수는 작업 입력 목록 기준이며, 결과는 URL별 마지막 기록 기준입니다.</p></article>';
 }
 function hostRows() {
@@ -1579,13 +1692,21 @@ function overview() {
   const types = new Map(Object.entries(run.overviewStats?.reviewStates || {}));
   if (!run.overviewStats) for (const row of run.reviews) types.set(row[1],(types.get(row[1])||0)+1);
   const latest=compared?(run.overviewStats?.recentChanges ?? run.changes.slice(0,6)):[];
-  return intro('수집 결과 요약',run.scope.join(' · '))+'<div class="kpis">'+
+  const summary=run.urlCoverage?.counts;
+  const coverageMetrics=summary&&Number.isSafeInteger(run.urlCoverage.total)&&run.urlCoverage.total>0?
+    '<div class="kpis">'+metric('수집된 고유 URL',run.urlCoverage.total,'개','이번 보고서 전체','urls','url','')+
+    coverageMetric('HTTP 응답 기록','response',summary,run.urlCoverage.total)+
+    coverageMetric('결과 연결 안 됨','unlinked',summary,run.urlCoverage.total)+
+    coverageMetric('제외 규칙 일치','excluded',summary,run.urlCoverage.total)+'</div>':
+    '<div class="kpis">'+
     metric('서브도메인',run.overviewStats?.assetCount ?? run.assets.length,'개','보고서에 기록된 호스트','assets','asset','')+
     metric('수집 URL',run.overviewStats?.urlCount ?? run.urls.length,'건',compared?'신규 관측 '+history.added.toLocaleString()+'건':'이번 실행의 기준선','urls','url','green')+
     metric('HTTP 상태 변경',compared?history.changed:'—',compared?'건':'',compared?'같은 범위의 이전 보고서와 비교':'비교 기준 없음','changes','change','amber')+
-    metric('담당자 검토 묶음',run.overviewStats?.reviewGroupCount ?? run.reviewGroups?.length ?? 0,'개','호스트 · 근거 · 응답 상태','ai','ai','red')+'</div>'+
+    metric('담당자 검토 묶음',run.overviewStats?.reviewGroupCount ?? run.reviewGroups?.length ?? 0,'개','호스트 · 근거 · 응답 상태','ai','ai','red')+'</div>';
+  return intro('수집 결과 요약',run.scope.join(' · '))+coverageMetrics+
+    '<p class="recon-note">'+escape(historyDescription(history))+' · '+escape(reviewOrigin())+'</p>'+
     '<div class="dashboard-grid"><article class="panel panel-pad">'+hostChart()+'</article>'+
-    '<article class="panel panel-pad"><div class="panel-head"><h3>HTTP 응답 분포</h3><button class="link-btn" data-view="http">자세히 ›</button></div>'+
+    '<article class="panel panel-pad"><div class="panel-head"><h3>HTTP 응답 분포</h3><button class="link-btn" data-view="urls">URL 목록 ›</button></div>'+
     chart()+'</article></div>'+executionSummaryCard(run)+coverageCard(run.urlCoverage)+requestLoadPanel(run.requestLoad)+
     '<div class="dashboard-grid"><article class="panel panel-pad"><div class="panel-head"><h3>담당자 검토 현황</h3><button class="link-btn" data-view="ai">검토 목록 ›</button></div><div class="review-stacks">'+
     [...types].map(([k,n])=>'<div class="bar-row"><span>'+escape(labels[k]||k)+'</span><div class="bar-track"><span style="background:var(--blue);width:'+
@@ -1597,6 +1718,12 @@ function overview() {
     latest.map((r,i)=>'<tr tabindex="0" data-change="'+i+'"><td class="mono">'+urlLink(r[0])+'</td><td>'+badge(r[1])+'</td><td>'+badge(r[2])+'</td></tr>').join('')+
     (!latest.length?'<tr><td colspan="3" class="empty">'+escape(compared?'기록된 HTTP 상태 변경이 없습니다.':historyDescription(history))+'</td></tr>':'')+'</tbody></table></div></article></div>';
 }
+function coverageMetric(label,key,counts,total) {
+  const count=counts[key];
+  const recorded=Number.isSafeInteger(count)&&count>=0;
+  const hint=recorded?(100*count/total).toLocaleString('ko-KR',{maximumFractionDigits:1})+'% · 고유 URL 기준':'집계 기록 없음';
+  return metric(label,recorded?count:'—',recorded?'개':'',hint,'urls','status','').replace('data-view="urls"','data-url-evidence="'+key+'"');
+}
 function reviewOrigin() {
   const annotated=run.overviewStats?.suggestionCount ?? Object.keys(run.suggestions || {}).length;
   if (annotated) return '규칙으로 분류 · AI 안내 '+annotated.toLocaleString()+'개 URL · 이번 모델 호출 '+run.model_calls+'회';
@@ -1605,46 +1732,113 @@ function reviewOrigin() {
 function statusDistribution(statuses) {
   return Object.entries(statuses).map(([status,n])=>status+' ('+n.toLocaleString()+')').join(' · ');
 }
+const urlHeaders=['URL','호스트','HTTP 상태','기능','출처','관측 구분','서버','기술','JS 출처','검사 근거'];
+function javascriptAddresses() {
+  return jsInventory ??= new Set((run.scripts||[]).filter(value=>value && value!=='-' && value!=="'-"));
+}
+function isScript(row) {
+  return /\.m?js(?:[?#]|$)/i.test(row[0]) || javascriptAddresses().has(row[0]);
+}
+function urlColumns(row) {return [...Array.from({length:9},(_,i)=>row[i]??''),urlEvidence(row[2])];}
+function assetTable() {
+  const rows=run.urls;
+  if(assetType!=='javascript') return {headers:urlHeaders,rows,filter:2};
+  const known=new Set(rows.map(row=>row[0]));
+  const related=[...javascriptAddresses()].filter(value=>!known.has(value)).map(value=>{
+    let host='';
+    try {host=new URL(value).hostname;} catch {}
+    return [value,host,'','','JavaScript 출처','','','',''];
+  });
+  return {headers:urlHeaders,rows:[...rows.filter(isScript),...related],filter:2};
+}
+function scopeTable() {
+  return run.extra.find(t=>t.title==='Summary Dashboard') ||
+    {headers:['등록 대상'],rows:run.scope.map(rule=>[rule])};
+}
 function makeTable() {
   if(view.startsWith('archive')) return archiveTable(view,run.archiveRecon);
   if(view==='runs' && run.archiveRecon) return {headers:['실행 시각','대상','URL 수','비교 상태'],rows:reports.map(r=>
     [dateLabel(r),listValues(r.scope),r.urls.length,r.archiveRecon?compareSummary(r.archiveRecon.comparison):'기존 보고서'])};
   switch(view) {
     case 'assets': return {headers:['호스트','루트 응답 확인 여부','루트 주소별 상태','하위 URL 응답 수','하위 URL 수','발견 URL 수','수집 기록 중 가장 이른 Wayback 캡처일','관측 구분'],rows:hostRows(),filter:1};
-    case 'urls': case 'http': return {headers:['URL','호스트','HTTP 상태','기능','출처','관측 구분','서버','기술','JS 출처','검사 근거'],rows:run.urls.map(row=>[...row,urlEvidence(row[2])]),filter:2};
-    case 'js': return {headers:['JavaScript 자산 또는 보고서 출처'],rows:run.scripts.map(s=>[s])};
+    case 'urls': return assetTable();
+    case 'scope': return scopeTable();
     case 'secrets': return {headers:['JS 출처','탐지기','검증 상태','결과 파일'],rows:run.secrets,filter:2};
     case 'changes': return {headers:['URL','비교 결과','이전 상태','현재 상태'],rows:historyRows(),filter:1};
-    case 'risk': {
-      const source=run.extra[run.riskSourceIndex];
-      return {headers:['호스트','규칙 일치 근거','응답 상태 (건수)','대표 URL','기록 수'],
-        rows:run.riskGroups.map(g=>[g.host,g.evidence,statusDistribution(g.statuses),source.rows[g.rows[0]][3],g.rows.length]),filter:1};
+    case 'risk': case 'exclusions': {
+      const source=run.extra?.[run.riskSourceIndex];
+      const groupIndex=candidateGroupIndices();
+      return {headers:['호스트','규칙 일치 근거','응답 상태 (건수)','대표 URL','기록 수'], groupIndex,
+        rows:groupIndex.map(id=>{
+          const g=run.riskGroups[id];
+          return [g.host,g.evidence,statusDistribution(g.statuses),source?.rows[g.rows[0]]?.[3]??'',g.rows.length];
+        }),filter:1};
     }
-    case 'ai': return {headers:['호스트','관측 근거','현재 HTTP 상태','대표 URL','URL 수'],
-      rows:run.reviewGroups.map(g=>[g.host,g.evidence,g.status,run.items[g.items[0]].url,g.items.length]),filter:2};
+    case 'ai': {
+      const groupIndex=[], rows=[];
+      for(const [id,g] of (run.reviewGroups||[]).entries()){
+        const ids=reviewMemberIds(g);
+        if(!ids.length)continue;
+        const states=new Map();
+        for(const index of ids){
+          const state=run.items[index].state||'unreviewed';
+          states.set(state,(states.get(state)||0)+1);
+        }
+        const summary=[...states].map(([state,n])=>(labels[state]||state)+' '+n.toLocaleString()+'건').join(' · ');
+        groupIndex.push(id);
+        rows.push([g.host,g.evidence,g.status,run.items[ids[0]].url,ids.length,summary]);
+      }
+      return {headers:['호스트','관측 근거','현재 HTTP 상태','대표 URL','URL 수','담당자 판정'],rows,groupIndex,filter:2};
+    }
     case 'runs': return {headers:['실행 시각','호스트','URL','이전 실행과 비교'],rows:reports.map(r=>[dateLabel(r),r.overviewStats?.assetCount??r.assets.length,r.overviewStats?.urlCount??r.urls.length,historyDescription(r.historyComparison)])};
     case 'extra': return run.extra[extraIndex] || {headers:['표'],rows:[]};
   }
 }
 function toolbar() {
   const values = table.filter===undefined?[]:[...new Set(table.rows.map(r=>r[table.filter]))].sort();
-  return '<div class="toolbar"><label class="search">'+icon('search')+'<input id="search" type="search" aria-label="목록 검색" placeholder="목록 검색"></label>'+
-    (values.length?'<select class="select" id="filter" aria-label="목록 필터"><option value="">전체</option>'+values.filter(Boolean).map(v=>'<option>'+escape(v)+'</option>').join('')+'</select>':'')+
-    '<button id="sort" class="select">이름순 ↑</button></div>';
+  const option=(value,label,current)=>'<option value="'+escape(value)+'"'+(value===current?' selected':'')+'>'+escape(label)+'</option>';
+  const scopes=[['active','판정·배정·메모 있음'],['all','전체 검토 기록'],['assigned','담당자 배정'],...Object.entries(labels)];
+  return '<div class="toolbar"><label class="search">'+icon('search')+'<input id="search" type="search" aria-label="목록 검색" placeholder="목록 검색" value="'+escape(query)+'"></label>'+
+    (view==='urls'?'<select class="select" id="assetType" aria-label="URL 유형">'+option('','전체 URL',assetType)+option('javascript','JavaScript',assetType)+'</select>':'')+
+    (view==='ai'?'<select class="select" id="reviewScope" aria-label="담당자 검토 범위">'+scopes.map(([v,l])=>option(v,l,reviewScope)).join('')+'</select>':'')+
+    (values.length?'<select class="select" id="filter" aria-label="'+(view==='urls'?'HTTP 상태':'목록 필터')+'">'+option('',view==='urls'?'전체 상태':'전체',filter)+
+      (view==='urls'&&values.some(v=>!v)?option('상태 없음','상태 없음',filter):'')+values.filter(Boolean).map(v=>option(v,v,filter)).join('')+'</select>':'')+
+    '<button id="sort" class="select">'+(descending?'이름순 ↓':'이름순 ↑')+'</button></div>'+
+    (view==='urls'&&(assetHost||urlEvidenceFilter)?'<p class="url-host-filter">'+escape([assetHost,coverageLabels[urlEvidenceFilter]].filter(Boolean).join(' · '))+' <button class="link-btn" id="clearUrlContext">조건 해제</button></p>':'');
 }
 function drawRows() {
   const key = query.trim().toLowerCase();
-  const matches = table.rows.map((row,id)=>({row,id})).filter(({row}) =>
-    (!filter || row[table.filter]===filter) && (!key || row.some(cell=>String(cell).toLowerCase().includes(key))));
-  matches.sort((a,b)=>collator.compare(a.row[0],b.row[0])*(descending?-1:1));
+  if(sortedTable?.table!==table) {
+    const ids=table.rows.map((_,i)=>i);
+    ids.sort((a,b)=>collator.compare(table.rows[a][0],table.rows[b][0])||a-b);
+    sortedTable={table,ids};matchedTable=null;
+  }
+  const matchKey=JSON.stringify([key,filter,assetHost,urlEvidenceFilter]);
+  if(matchedTable?.key!==matchKey) {
+    const ids=sortedTable.ids.filter(id=>{
+      const row=table.rows[id];
+      return (!filter||(row[table.filter]||(view==='urls'?'상태 없음':''))===filter) &&
+        (view!=='urls'||((!assetHost||row[1]===assetHost) &&
+          (!urlEvidenceFilter||urlEvidence(row[2])===coverageLabels[urlEvidenceFilter]))) &&
+        (!key||(view==='urls'?urlColumns(row):row).some(cell=>String(cell).toLowerCase().includes(key)));
+    });
+    matchedTable={key:matchKey,ids};
+  }
+  const matches=matchedTable.ids;
   const pages = Math.max(1,Math.ceil(matches.length/pageSize));
   page=Math.min(pages,Math.max(1,page));
-  const visible=matches.slice((page-1)*pageSize,page*pageSize);
+  const start=(page-1)*pageSize,end=page*pageSize;
+  const visible=(descending?matches.slice(Math.max(0,matches.length-end),matches.length-start).reverse():matches.slice(start,end));
+  const assetRows=view==='urls';
   $('rows').innerHTML='<div class="table-wrap"><table><thead><tr>'+(view==='ai'?'<th>인계</th>':'')+
-    table.headers.map(h=>'<th>'+escape(h)+'</th>').join('')+'</tr></thead><tbody>'+visible.map(({row,id})=>
-    '<tr tabindex="0" data-row="'+id+'">'+(view==='ai'?'<td><input type="checkbox" data-select="'+id+'" aria-label="인계에 포함" '+(selected.has(id)?'checked':'')+'></td>':'')+
-    row.map((v,i)=>'<td>'+(table.headers[i]?.includes('상태')?badge(v):urlLink(v|| (v===0?'0':'—')))+'</td>').join('')+'</tr>').join('')+
-    (!visible.length?'<tr><td colspan="'+(table.headers.length+1)+'" class="empty">표시할 항목이 없습니다.</td></tr>':'')+
+    table.headers.map(h=>'<th>'+escape(h)+'</th>').join('')+(assetRows?'<th>상세</th>':'')+'</tr></thead><tbody>'+visible.map(id=>{
+    const row=assetRows?urlColumns(table.rows[id]):table.rows[id],group=table.groupIndex?.[id];
+    return '<tr tabindex="0" data-row="'+id+'">'+(view==='ai'?'<td><input type="checkbox" data-select="'+group+'" aria-label="인계에 포함" '+(selected.has(group)?'checked':'')+'></td>':'')+
+    row.map((v,i)=>'<td>'+(table.headers[i]?.includes('상태')?badge(v):urlLink(v|| (v===0?'0':'—')))+'</td>').join('')+
+    (assetRows?'<td><button class="link-btn url-row-action" data-row="'+id+'" aria-label="URL 상세">상세</button></td>':'')+'</tr>';
+    }).join('')+
+    (!visible.length?'<tr><td colspan="'+(table.headers.length+(view==='ai'||assetRows?1:0))+'" class="empty">'+
+      (view==='ai'&&reviewScope==='active'?'담당자 배정·판정·메모가 있는 기록이 없습니다. 전체 검토 기록을 선택하면 모든 URL을 볼 수 있습니다.':'표시할 항목이 없습니다.')+'</td></tr>':'')+
     '</tbody></table></div><div class="table-footer"><span>'+matches.length.toLocaleString()+'건 · '+page+'/'+pages+' 페이지</span><div class="pager"><button id="prev" '+(page===1?'disabled':'')+'>이전</button><button id="next" '+(page===pages?'disabled':'')+'>다음</button></div></div>';
 }
 function reviewObservation(item) {
@@ -1658,52 +1852,129 @@ function reviewObservation(item) {
 function handoff() {
   $('draft').value = [...selected].map(i=>{
     const group = run.reviewGroups[i];
-    return [group.host,group.evidence,group.status].join(' · ')+'\n'+group.items.map(j=>{
+    return [group.host,group.evidence,group.status].join(' · ')+'\n'+reviewMemberIds(group).map(j=>{
       const it=run.items[j];
       return [it.url, reviewObservation(it), labels[it.state]||it.state, it.owner, it.note,
         ...it.refs, ...(run.suggestions[it.url]||[])].filter(Boolean).join(' · ');
     }).join('\n');
   }).join('\n\n');
 }
-function gallery() {
-  const images = run.images.filter(s=>typeof s==='string' && !/[/\\:\x00-\x1f]/.test(s) && /\.(png|jpe?g|webp)$/i.test(s));
-  return '<article class="panel"><div class="gallery">'+images.map(name=>{
-    const asset=run.imageAssets?.[name]||{};
-    const embedded=typeof asset.src==='string' && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(asset.src);
-    const src=embedded?asset.src:'screenshot_report/images/'+encodeURIComponent(name);
-    return '<figure class="gallery-card"><div class="gallery-image"><img loading="lazy" alt="저장된 화면" src="'+escape(src)+'">'+
-      '<p class="gallery-missing" hidden>이미지 파일을 찾을 수 없습니다.</p></div><figcaption class="gallery-info">'+
-      (asset.url?urlLink(asset.url):'<span>원본 URL 미기록</span>')+'<small>'+escape(name)+'</small></figcaption></figure>';
-  }).join('')+
-    (!images.length?'<p class="empty">'+(run.executionOptions?.mode==='full'&&run.executionOptions.screenshots===false?
-      '이번 실행에서는 스크린샷을 선택하지 않았습니다.':'이 보고서에 포함된 스크린샷이 없습니다.')+'</p>':'')+'</div></article>';
+const galleryViews=new WeakMap(), galleryObjectUrls=[];
+function galleryView(record) {
+  if(!galleryViews.has(record)) {
+    const names=[...new Set((record.images||[]).filter(name=>typeof name==='string' && !/[/\\:\x00-\x1f]/.test(name) && /\.(png|jpe?g|webp)$/i.test(name)))];
+    galleryViews.set(record,{names,allowed:new Set(names),files:new Map(),links:new Map(),page:1,message:'',selection:0,opened:false});
+  }
+  return galleryViews.get(record);
 }
+function clearGalleryObjectUrls() {
+  while(galleryObjectUrls.length) URL.revokeObjectURL(galleryObjectUrls.pop());
+}
+function galleryUrl(value) {
+  if(typeof value!=='string'||!/^https?:\/\//i.test(value)||/[\x00-\x20\x7f]/.test(value)) return '';
+  try {return new URL(value).hostname ? value : '';} catch {return '';}
+}
+async function readGalleryManifest(file, state, selection) {
+  if(file.size>5*1024*1024) throw new Error('screenshot manifest too large');
+  const mapping=JSON.parse(await file.text());
+  if(!mapping||typeof mapping!=='object'||Array.isArray(mapping)) throw new Error('invalid screenshot manifest');
+  if(selection!==state.selection) return;
+  state.links=new Map(Object.entries(mapping).flatMap(([name,value])=>{
+    const url=galleryUrl(value);
+    return state.allowed.has(name)&&url?[[name,url]]:[];
+  }));
+}
+function galleryAttachMarkup(state) {
+  return '<details class="panel panel-pad gallery-attach" '+(state.opened?'open':'')+'><summary>이 기기의 스크린샷 연결</summary>'+
+    '<p>압축을 푼 <code>screenshot_report</code> 또는 <code>images</code> 폴더를 연결하면 현재 페이지의 이미지만 읽습니다. 파일은 업로드되지 않습니다.</p>'+
+    '<div class="gallery-pickers"><label class="gallery-picker">이미지 폴더 선택<input type="file" data-gallery-files aria-label="스크린샷 폴더 선택" webkitdirectory multiple></label>'+
+    '<label class="gallery-picker">이미지 파일 선택<input type="file" data-gallery-files aria-label="스크린샷 파일 선택" accept="image/png,image/jpeg,image/webp" multiple></label>'+
+    '<label class="gallery-picker">URL 연결 파일 선택<input type="file" data-gallery-manifest aria-label="스크린샷 URL 연결 파일 선택" accept="application/json,.json"></label></div>'+
+    '<p role="status">'+state.files.size.toLocaleString()+' / '+state.names.length.toLocaleString()+'개 연결'+(state.links.size?' · URL '+state.links.size.toLocaleString()+'개 연결':'')+
+    (state.message?' · '+escape(state.message):'')+'</p><p>주소는 저장된 기록 또는 <code>manifest.json</code>에서 확인된 경우에만 표시합니다.</p></details>';
+}
+function gallery() {
+  const state=galleryView(run), total=state.names.length;
+  if(!total) return '<article class="panel panel-pad"><p class="empty">'+(run.executionOptions?.mode==='full'&&run.executionOptions.screenshots===false?
+    '이번 실행에서는 스크린샷을 선택하지 않았습니다.':'이 보고서에 포함된 스크린샷이 없습니다.')+'</p></article>';
+  const last=Math.ceil(total/pageSize);
+  state.page=Math.max(1,Math.min(state.page,last));
+  const from=(state.page-1)*pageSize, to=Math.min(from+pageSize,total);
+  return galleryAttachMarkup(state)+'<article class="panel" id="galleryList"><div class="gallery-page-top" tabindex="-1">'+
+    (from+1).toLocaleString()+'–'+to.toLocaleString()+' / '+total.toLocaleString()+'개</div><div class="gallery">'+state.names.slice(from,to).map(name=>{
+    const asset=run.imageAssets?.[name]||{}, file=state.files.get(name);
+    const embedded=typeof asset.src==='string' && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(asset.src);
+    let src=embedded?asset.src:current===0?'screenshot_report/images/'+encodeURIComponent(name):'';
+    if(file) {src=URL.createObjectURL(file);galleryObjectUrls.push(src);}
+    const url=galleryUrl(asset.url)||state.links.get(name)||'';
+    return '<figure class="gallery-card"><div class="gallery-image">'+(src?'<img loading="lazy" alt="저장된 화면" src="'+escape(src)+'">':'')+
+      '<p class="gallery-missing" '+(src?'hidden':'')+'>이미지 파일을 찾을 수 없습니다.</p></div><figcaption class="gallery-info">'+
+      (url?urlLink(url)+memberURLDetail(url):'<span>원본 URL 미기록</span>')+'<small>'+escape(name)+'</small></figcaption></figure>';
+  }).join('')+'</div><div class="table-footer"><span aria-live="polite">'+state.page+'/'+last+' 페이지</span><div class="pager">'+
+    '<button type="button" data-gallery-delta="-1" '+(state.page===1?'disabled':'')+'>이전</button>'+
+    '<button type="button" data-gallery-delta="1" '+(state.page===last?'disabled':'')+'>다음</button></div></div></article>';
+}
+document.addEventListener('change',async event=>{
+  const input=event.target;
+  if(view!=='gallery'||!input.matches('[data-gallery-files],[data-gallery-manifest]')||!input.files?.length) return;
+  const report=run, state=galleryView(report), selection=++state.selection;
+  const files=[...input.files];
+  state.opened=true;state.message='';
+  if(input.hasAttribute('data-gallery-files')) {
+    const matched=new Map(), duplicates=new Set();
+    for(const file of files) {
+      if(!state.allowed.has(file.name)||!file.size||duplicates.has(file.name)) continue;
+      if(matched.has(file.name)) {matched.delete(file.name);duplicates.add(file.name);}
+      else matched.set(file.name,file);
+    }
+    state.files=matched;state.page=1;
+    if(!matched.size) state.message='일치하는 이미지 파일을 찾지 못했습니다.';
+    else if(duplicates.size) state.message='같은 이름의 파일 '+duplicates.size+'개는 연결하지 않았습니다.';
+  }
+  const manifests=input.hasAttribute('data-gallery-manifest')?files:files.filter(file=>file.name==='manifest.json');
+  if(manifests.length===1) {
+    try {await readGalleryManifest(manifests[0],state,selection);}
+    catch {if(selection===state.selection) state.message+=' URL 연결 파일을 읽지 못했습니다.';}
+  } else if(manifests.length>1) state.message+=' URL 연결 파일이 여러 개입니다.';
+  if(selection===state.selection&&view==='gallery'&&run===report) {
+    render();
+    $('content').querySelector('.gallery-attach summary')?.focus({preventScroll:true});
+  }
+});
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-gallery-delta]');
+  if(!button||button.disabled||view!=='gallery') return;
+  galleryView(run).page+=Number(button.dataset.galleryDelta);
+  render();
+  const top=$('galleryList').querySelector('.gallery-page-top');
+  top.focus({preventScroll:true});top.scrollIntoView({block:'start'});
+});
 function render() {
+  clearGalleryObjectUrls();
   const title=reportMenus().find(m=>m[0]===view)[1];
   $('pageTitle').textContent=title; $('generatedAt').textContent=dateLabel(run); nav();
   document.documentElement.dataset.screen=view;
-  table=makeTable();
+  table=view==='changes'&&run.historyComparison?.state!=='compared'?null:makeTable();
   let body;
   if (view==='dashboard') body=overview();
+  else if (view==='featureDiscovery') body=featureDiscoveryOverview();
   else if (view==='features') body=featureOverview();
   else if (view==='gallery') body=intro(title)+gallery();
   else if (view==='settings') body=intro(title)+'<div class="panel settings-panel"><div class="settings-row"><b>화면 테마</b><div class="segmented"><button data-theme="light">라이트</button><button data-theme="dark">다크</button></div></div></div>';
   else {
-    body=intro(title,view==='ai'?reviewOrigin():view==='risk'?'호스트별 규칙 일치 근거입니다. 묶음을 열면 원본 URL과 각 응답 상태를 확인할 수 있습니다.':'');
+    body=intro(title,view==='ai'?reviewOrigin():view==='risk'?'수집된 기록에서 일치한 규칙입니다. 묶음을 열어 근거를 확인하세요.':
+      view==='exclusions'?'검사 제외 규칙과 일치한 기록입니다.':view==='secrets'?'저장된 탐지기 결과와 검증 상태를 확인합니다.':'');
     if(view==='changes') body+='<p class="recon-note">'+escape(historyDescription(run.historyComparison))+'</p>';
+    if(view==='runs') body+='<div class="report-actions">'+(reports.length>1?runPicker():'<span>보고서 1개 · '+escape(dateLabel(run))+'</span>')+'</div>'+
+      (!run.archiveRecon?executionSummaryCard(run)+requestLoadPanel(run.requestLoad):'');
+    if(view==='scope') body+='<p class="recon-note">등록 범위 '+run.scope.length.toLocaleString('ko-KR')+'개 · 발견된 호스트 수와 구분합니다.</p>'+
+      '<div class="report-actions"><button id="downloadScope" class="select">대상별 통계 CSV</button><button id="downloadRaw" class="select">원본 표 JSON</button></div>';
+    if(candidateView()) body+='<div class="report-actions"><button id="downloadCandidates" class="select"'+(table.rows.length?'':' disabled')+'>이 탭의 원본 근거 CSV</button></div>';
     if(view.startsWith('archive')) body+=archiveContext(view,run.archiveRecon);
     if (view==='extra' && run.extra.length) body+='<select class="select summary-select" id="extra" aria-label="원본 표 선택">'+run.extra.map((t,i)=>'<option value="'+i+'" '+(i===extraIndex?'selected':'')+'>'+escape(t.title)+'</option>').join('')+'</select>';
-    body+='<article class="panel">'+toolbar()+'<div id="rows"></div>'+(view==='ai'?'<div class="handoff"><label>선택한 묶음의 인계 초안<textarea id="draft" readonly rows="4"></textarea></label></div>':'')+'</article>';
+    if(table) body+='<article class="panel">'+toolbar()+'<div id="rows"></div>'+(view==='ai'?'<div class="handoff"><label>선택한 묶음의 인계 초안<textarea id="draft" readonly rows="4"></textarea></label></div>':'')+'</article>';
   }
   $('content').innerHTML=body;
-  for(const details of $('content').querySelectorAll('[data-collected-page]')) {
-    details.ontoggle=()=>{
-      if(!details.open) return;
-      const features=run.featureDiscovery.pages[Number(details.dataset.collectedPage)].features;
-      details.querySelector('.collected-page-body').innerHTML=features.length?collectedFeatureList(features):'<p class="activity-section">이 HTML에서 화면 요소를 찾지 못했습니다.</p>';
-      details.ontoggle=null;
-    };
-  }
   for (const link of $('content').querySelectorAll('[data-journey-id]')) {
     link.onclick=()=>{
       const key=link.dataset.journeySite+'-'+link.dataset.journeyId;
@@ -1721,7 +1992,7 @@ function render() {
 function setContents(open, restoreFocus=false) {
   $('sidebar').hidden = !open;
   $('openMenu').setAttribute('aria-expanded', String(open));
-  if (open) $('navigation').querySelector('[aria-current="page"]').focus();
+  if (open) ($('navigation').querySelector('[aria-current="page"]')||$('navigation').querySelector('button'))?.focus();
   else if (restoreFocus) $('openMenu').focus();
 }
 document.addEventListener('pointerdown', event=>{
@@ -1730,8 +2001,31 @@ document.addEventListener('pointerdown', event=>{
 document.addEventListener('focusin', event=>{
   if (!$('sidebar').hidden && !event.target.closest('#sidebar,#openMenu')) setContents(false);
 });
-function go(key) {view=key;page=1;query='';filter='';descending=false;setContents(false);render();$('pageTitle').focus({preventScroll:true});window.scrollTo(0,0);}
-function chooseRun(i) {current=i;selected.clear();extraIndex=0;indexRun();go(reportMenus().some(([key])=>key===view)?view:'dashboard');}
+function go(key, patch=null, remember=true) {
+  if(recordWindow.open) closeDetail();
+  clearTimeout(tableSearchTimer);
+  if(remember) viewState.set(view,{page,query,filter,descending});
+  if(key==='http') key='urls';
+  if(key==='js'){key='urls';patch={assetType:'javascript'};}
+  view=reportMenus().some(([id])=>id===key)?key:'dashboard';
+  ({page,query,filter,descending}=viewState.get(view)||{page:1,query:'',filter:'',descending:false});
+  if(patch) {
+    if('assetType' in patch) assetType=patch.assetType;
+    if('assetHost' in patch) assetHost=patch.assetHost;
+    if('urlEvidenceFilter' in patch) urlEvidenceFilter=patch.urlEvidenceFilter;
+    if('filter' in patch) filter=patch.filter;
+    if('query' in patch) query=patch.query;
+    page=1;
+  }
+  setContents(false);render();$('pageTitle').focus({preventScroll:true});window.scrollTo(0,0);
+}
+function chooseRun(i, destination=view) {
+  if(!Number.isInteger(i)||!reports[i]) return;
+  current=i;selected.clear();extraIndex=0;viewState.clear();
+  reviewScope='active';assetType='';assetHost='';urlEvidenceFilter='';
+  indexRun();go(destination,null,false);
+}
+let detailBack=null;
 function detail(headers, row, trigger, notes='') {
   const fields = [], missing = [];
   let address = '';
@@ -1756,47 +2050,106 @@ function detail(headers, row, trigger, notes='') {
   const body = $('detailBody');
   $('detailContext').textContent = $('pageTitle').textContent;
   body.innerHTML = address+'<dl class="detail-fields">'+fields.join('')+'</dl>'+empty+notes;
-  savedFocus = trigger;
-  trigger.focus({preventScroll:true});
-  document.documentElement.classList.add('record-open');
-  $('detailOverlay').showModal();
+  if(!recordWindow.open) {
+    savedFocus = trigger;
+    trigger.focus({preventScroll:true});
+    document.documentElement.classList.add('record-open');
+    recordWindow.showModal();
+  } else $('closeDetail').focus({preventScroll:true});
   body.scrollTop = 0;
 }
+function openUrlDetail(url, trigger, fallback=null, related=[]) {
+  urlIndex ??= new Map(run.urls.map(row=>[row[0],row]));
+  reviews ??= new Map(run.reviews.map(row=>[row[0],row]));
+  changes ??= new Map((run.historyComparison?.state==='compared'?run.changes:[]).map(row=>[row[0],row]));
+  urlItems ??= new Map(run.items.map(item=>[item.url,item]));
+  if(!urlCandidates) {
+    urlCandidates=new Map();
+    const source=run.extra[run.riskSourceIndex];
+    for(const row of source?.rows||[]) {
+      if(!urlCandidates.has(row[3])) urlCandidates.set(row[3],new Set());
+      if(row[1]) urlCandidates.get(row[3]).add(row[1]);
+    }
+  }
+  const row=fallback||urlIndex.get(url);
+  const item=urlItems.get(url),review=reviews.get(url),change=changes.get(url);
+  const history=change?'이전 '+change[1]+' → 현재 '+change[2]:'';
+  const cues=[['규칙 근거',[...(urlCandidates.get(url)||[])].join(' · ')],['판정',labels[review?.[1]||item?.state]||review?.[1]||item?.state],
+    ['담당자',review?.[2]||item?.owner],['메모',review?.[3]||item?.note],['이력',history],
+    ['저장된 AI 안내',(run.suggestions?.[url]||[]).join(' · ')],...related];
+  const notes='<dl class="detail-fields">'+cues.filter(([,v])=>v).map(([k,v])=>
+    '<div class="detail-field"><dt>'+escape(k)+'</dt><dd>'+escape(v)+'</dd></div>').join('')+'</dl>';
+  const parent=recordWindow.open&&!detailBack;
+  if(parent) {
+    const body=$('detailBody');
+    detailBack={html:body.innerHTML,scroll:body.scrollTop,context:$('detailContext').textContent};
+  }
+  const actions='<div class="detail-related">'+(detailBack?'<button type="button" class="link-btn" id="detailBack">묶음으로 돌아가기</button>':'')+
+    '<button type="button" class="link-btn" data-copy-url="'+escape(url)+'">URL 복사</button>'+
+    '<span id="copyStatus" role="status"></span></div>';
+  detail(row?urlHeaders:['URL','HTTP 상태'],row?urlColumns(row):[url,item?.after||''],trigger,notes+actions);
+}
 function openRow(id, trigger) {
-  if (view==='runs'){view='dashboard';chooseRun(id);return;}
+  if(view==='runs'){chooseRun(id,'dashboard');return;}
   const row=table.rows[id];let notes=table.detail?table.detail(id):'';
-  if(view==='ai' || view==='risk'){
+  if(view==='ai' || candidateView()){
     detail(table.headers,row,trigger,'<section id="groupMembers"></section>');
-    showGroupMembers(id,0);
+    showGroupMembers(table.groupIndex[id],0);
     return;
   }
-  if(view==='urls'||view==='http'||view==='changes'){
-    changes ??= new Map((run.historyComparison?.state==='compared'?run.changes:[]).map(row => [row[0],row]));
-    reviews ??= new Map(run.reviews.map(row => [row[0],row]));
-    const review=reviews.get(row[0]),change=changes.get(row[0]);
-    const facts=[change?[change[1],change[2]].join(' → '):'',...(review?review.slice(1):[])].filter(Boolean);
-    if(facts.length)notes='<div class="detail-note">'+facts.map(escape).join('<br>')+'</div>';
-  }
+  if(view==='urls'){openUrlDetail(row[0],trigger,row);return;}
+  if(view==='changes'){openUrlDetail(row[0],trigger,null,[['비교 결과',row[1]],['이전 기록',row[2]],['이번 기록',row[3]]]);return;}
+  if(view==='assets') notes+='<div class="detail-related"><button type="button" class="link-btn" data-host-urls="'+escape(row[0])+'">이 호스트의 URL 보기</button></div>';
+  if(view==='secrets'&&galleryUrl(row[0])) notes+='<div class="detail-related">'+memberURLDetail(row[0])+'</div>';
   detail(table.headers,row,trigger,notes);
 }
+function candidateView(){return view==='risk'||view==='exclusions';}
+function candidateGroupIndices(){
+  const excluded=view==='exclusions';
+  return (run.riskGroups||[]).flatMap((group,id)=>
+    (/^검사 제외 규칙 일치(?:$|[ ·/])|^\[Warning\]/.test(group.evidence)===excluded?[id]:[]));
+}
+function reviewMemberIds(group){
+  if(reviewScope==='all')return group.items;
+  return group.items.filter(index=>{
+    const item=run.items[index], state=item.state||'unreviewed';
+    const assigned=Boolean(String(item.owner||'').trim());
+    if(reviewScope==='assigned')return assigned;
+    if(reviewScope==='active')return assigned||state!=='unreviewed'||Boolean(String(item.note||'').trim());
+    return state===reviewScope;
+  });
+}
+function candidateRawCSV(){
+  const source=run.extra?.[run.riskSourceIndex];
+  if(!source)return '';
+  const ids=[...new Set(candidateGroupIndices().flatMap(id=>run.riskGroups[id].rows))].sort((a,b)=>a-b);
+  const cell=value=>{
+    let text=String(value??'');
+    if(/^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(text))text="'"+text;
+    return '"'+text.replace(/"/g,'""')+'"';
+  };
+  return '\uFEFF'+[source.headers,...ids.map(id=>source.rows[id])].map(row=>row.map(cell).join(',')).join('\r\n');
+}
+function memberURLDetail(url){
+  return url?'<button type="button" class="link-btn" data-url-detail="'+escape(url)+'">URL 상세</button>':'';
+}
 function showGroupMembers(id, memberPage) {
-  const candidate=view==='risk';
+  const candidate=candidateView();
   const group=candidate?run.riskGroups[id]:run.reviewGroups[id];
-  const ids=candidate?group.rows:group.items;
-  const maxPage=Math.ceil(ids.length/pageSize)-1;
+  if(!group)return;
+  const ids=candidate?group.rows:reviewMemberIds(group);
+  const maxPage=Math.max(0,Math.ceil(ids.length/pageSize)-1);
   memberPage=Math.min(maxPage,Math.max(0,memberPage));
   const records=ids.slice(memberPage*pageSize,(memberPage+1)*pageSize).map(index=>{
     if(candidate){
-      const record=run.extra[run.riskSourceIndex].rows[index];
-      const fields=[[7,'서버'],[8,'기술'],[9,'수집 출처'],[10,'JS 출처']];
-      const provenance=fields.filter(([i])=>record[i] && record[i]!=='-')
-        .map(([i,label])=>label+' '+escape(record[i])).join(' · ');
-      return '<article class="detail-note"><b>'+urlLink(record[3])+'</b><p>'+badge(record[2])+' '+escape(record[1])+'</p>'+
-        (provenance?'<p>'+provenance+'</p>':'')+'</article>';
+      const source=run.extra[run.riskSourceIndex], record=source.rows[index];
+      const raw=record.map((value,i)=>'<div><dt>'+escape(source.headers[i]||'열 '+(i+1))+'</dt><dd>'+urlLink(value??'')+'</dd></div>').join('');
+      return '<article class="detail-note"><b>'+urlLink(record[3])+'</b>'+memberURLDetail(record[3])+
+        '<p>'+badge(record[2])+' '+escape(record[1])+'</p><details class="member-raw"><summary>원본 근거 전체</summary><dl class="detail-fields">'+raw+'</dl></details></article>';
     }
     const item=run.items[index], cues=[labels[item.state]||item.state,item.owner,item.note,...item.refs,...(run.suggestions[item.url]||[])];
     const observed=reviewObservation(item);
-    return '<article class="detail-note"><b>'+urlLink(item.url)+'</b><p>'+badge(observed)+' '+cues.filter(Boolean).map(escape).join(' · ')+'</p></article>';
+    return '<article class="detail-note"><b>'+urlLink(item.url)+'</b>'+memberURLDetail(item.url)+'<p>'+badge(observed)+' '+cues.filter(Boolean).map(escape).join(' · ')+'</p></article>';
   });
   const nav='<div class="table-footer"><span>'+ids.length.toLocaleString()+'건 · '+(memberPage+1)+'/'+(maxPage+1)+' 페이지</span>'+
     '<div class="pager"><button data-member-page="'+(memberPage-1)+'" aria-label="이전 원본 기록" '+(memberPage===0?'disabled':'')+'>이전</button>'+
@@ -1809,6 +2162,7 @@ function closeDetail() {
   document.documentElement.classList.remove('record-open');
   if (savedFocus?.isConnected) savedFocus.focus({preventScroll:true});
   savedFocus = null;
+  detailBack=null;
 }
 const recordWindow = $('detailOverlay');
 document.addEventListener('error',event=>{
@@ -1833,6 +2187,8 @@ document.addEventListener('change',e=>{
     panel.querySelector('[data-load-timeline]').innerHTML=loadTimeSeries(run.requestLoad,Number(e.target.value));
   }
   if(e.target.id==='filter'){filter=e.target.value;page=1;drawRows();}
+  if(e.target.id==='assetType'){assetType=e.target.value;page=1;render();$('assetType').focus();}
+  if(e.target.id==='reviewScope'){reviewScope=e.target.value;page=1;selected.clear();render();$('reviewScope').focus();}
   if(e.target.id==='extra'){extraIndex=Number(e.target.value);go('extra');}
   if(e.target.hasAttribute('data-select')){
     const id=Number(e.target.dataset.select);
@@ -1840,21 +2196,72 @@ document.addEventListener('change',e=>{
     handoff();
   }
 });
-document.addEventListener('input',e=>{if(e.target.id==='search'){query=e.target.value;page=1;drawRows();}});
+document.addEventListener('input',e=>{
+  if(e.target.id!=='search') return;
+  query=e.target.value;page=1;clearTimeout(tableSearchTimer);
+  tableSearchTimer=setTimeout(drawRows,100);
+});
+function downloadReportData(name,text,type) {
+  const url=URL.createObjectURL(new Blob([text],{type}));
+  const link=document.createElement('a');
+  link.href=url;link.download=name;
+  document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+function scopeCSV() {
+  const {headers,rows}=scopeTable();
+  const format=value=>{
+    let text=String(value??'');
+    if(/^[\s\uFEFF]*[=+\-@]|^[\t\r\n]/.test(text)) text="'"+text;
+    return '"'+text.replace(/"/g,'""')+'"';
+  };
+  return '\uFEFF'+[headers,...rows].map(row=>row.map(format).join(',')).join('\r\n');
+}
+async function copyReportUrl(url) {
+  const state=$('copyStatus');
+  try {
+    if(navigator.clipboard?.writeText) await navigator.clipboard.writeText(url);
+    else {
+      const field=document.createElement('textarea');
+      field.value=url;field.setAttribute('readonly','');
+      $('detailBody').append(field);field.select();
+      const copied=document.execCommand('copy');field.remove();
+      if(!copied) throw Error('copy denied');
+    }
+    state.textContent='주소를 복사했습니다.';
+  } catch {state.textContent='복사할 수 없습니다. 위의 주소를 선택해 복사하세요.';}
+}
 document.addEventListener('click',e=>{
   if(e.target.closest('a[href]'))return;
   const target=e.target.closest('button,[data-row],[data-change],input,#detailOverlay');
   if(!target || target.matches('input'))return;
   if(target.dataset.publicTable!==undefined){extraIndex=Number(target.dataset.publicTable);go("extra");return;}
+  if(target.dataset.urlStatus!==undefined){go('urls',{filter:target.dataset.urlStatus,assetType:'',assetHost:'',urlEvidenceFilter:'',query:''});return;}
+  if(target.dataset.urlEvidence!==undefined){go('urls',{filter:'',assetType:'',assetHost:'',urlEvidenceFilter:target.dataset.urlEvidence,query:''});return;}
+  if(target.dataset.hostUrls!==undefined){go('urls',{filter:'',assetHost:target.dataset.hostUrls,assetType:'',urlEvidenceFilter:'',query:''});return;}
+  if(target.dataset.urlDetail!==undefined){openUrlDetail(target.dataset.urlDetail,target);return;}
+  if(target.dataset.copyUrl!==undefined){copyReportUrl(target.dataset.copyUrl);return;}
   if(target.dataset.view){go(target.dataset.view);return;}
   if(target.dataset.theme){theme(target.dataset.theme);return;}
   if(target.dataset.memberPage!==undefined){showGroupMembers(Number($('groupMembers').dataset.groupId),Number(target.dataset.memberPage));return;}
   if(target.dataset.row!==undefined){openRow(Number(target.dataset.row),target);return;}
-  if(target.dataset.change!==undefined){detail(['URL','이전 상태','현재 상태'],run.changes[Number(target.dataset.change)],target);return;}
+  if(target.dataset.change!==undefined){openUrlDetail(run.changes[Number(target.dataset.change)][0],target);return;}
   switch(target.id){
     case 'themeToggle':theme(document.documentElement.dataset.theme==='light'?'dark':'light');break;
     case 'openMenu':setContents($('sidebar').hidden);break;
     case 'closeDetail':closeDetail();break;
+    case 'detailBack': {
+      if(!detailBack) break;
+      const body=$('detailBody');
+      body.innerHTML=detailBack.html;body.scrollTop=detailBack.scroll;
+      $('detailContext').textContent=detailBack.context;detailBack=null;
+      body.querySelector('[data-url-detail]')?.focus({preventScroll:true});
+      break;
+    }
+    case 'clearUrlContext':assetHost='';urlEvidenceFilter='';page=1;render();$('search').focus();break;
+    case 'downloadCandidates':downloadReportData(view==='exclusions'?'검사_제외.csv':'규칙_일치.csv',candidateRawCSV(),'text/csv;charset=utf-8');break;
+    case 'downloadScope':downloadReportData('대상별_통계.csv',scopeCSV(),'text/csv;charset=utf-8');break;
+    case 'downloadRaw':downloadReportData('보고서_원본_표.json',JSON.stringify(run.extra,null,2),'application/json');break;
     case 'detailOverlay':if(backdropPress && e.target===target)closeDetail();break;
     case 'sort':descending=!descending;page=1;target.textContent=descending?'이름순 ↓':'이름순 ↑';drawRows();break;
     case 'prev':page--;drawRows();break;

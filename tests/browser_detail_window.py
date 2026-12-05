@@ -65,7 +65,7 @@ class RecordDetailWindowTests(unittest.TestCase):
                         self.assertEqual(page.evaluate("scrollY"), original_y)
 
                         next_record = records.filter(has_text="docs.example/page/13")
-                        next_record.locator("td").nth(1).click()
+                        next_record.locator("td").nth(2).click()
                         expect(dialog).to_contain_text("docs.example/page/13")
                         self.assertEqual(body.evaluate("node => node.scrollTop"), 0)
                         close.click()

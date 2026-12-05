@@ -6,6 +6,7 @@ import shutil
 import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from local_run import import_report, run as local_report
 from report_codec import DATA_TAG
@@ -57,10 +58,27 @@ class ScreenshotReportTests(unittest.TestCase):
         self.assertEqual(assets[name]['url'], '')
         self.assertNotIn('missing.png', assets)
 
+    def test_large_capture_set_preserves_links_and_later_attachment(self):
+        url = 'https://docs.example/captured'
+        (self.gallery / 'manifest.json').write_text(json.dumps({'page.png': url}))
+        output = self.root / 'report.html'
+        with patch('report_screenshots.MAX_EMBEDDED_BYTES', len(PIXEL) - 1):
+            write_dashboard(output, [self.run])
+        saved, = read_dashboard(output)
+        self.assertEqual(saved['imageAssets'], {'page.png': {'url': url}})
+        self.assertNotIn('data:image/png;base64,' + base64.b64encode(PIXEL).decode(), output.read_text())
+        self.assertTrue((self.images / 'page.png').is_file())
+
+        shutil.rmtree(self.gallery)
+        destination = self.root / 'imported'
+        destination.mkdir()
+        imported, = read_dashboard(import_report(output, destination))
+        self.assertEqual(imported['images'], ['page.png'])
+        self.assertEqual(imported['imageAssets'], saved['imageAssets'])
+
     def test_legacy_report_folder_and_raw_workspace_keep_recorded_destinations(self):
         url = 'https://docs.example/a-b'
         (self.gallery / 'manifest.json').write_text(json.dumps({'page.png': url}))
-        from unittest.mock import patch
         # A legacy report can have only filenames, with pixels stored beside it.
         output = self.root / 'legacy.html'
         with patch('report_dashboard.screenshot_assets', return_value={}):

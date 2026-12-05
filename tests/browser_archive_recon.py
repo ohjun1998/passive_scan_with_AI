@@ -69,6 +69,7 @@ class ArchiveReconBrowserTests(unittest.TestCase):
                     expect(page.locator("#content")).to_contain_text("일부 출처")
                     expect(page.locator("#rows")).to_contain_text("변화 판단 보류")
                     self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
+                    choose_report_page(page, "대시보드")
                     page.locator("#runSelect").select_option("1")
                     expect(page.locator("html[data-screen=dashboard] #runSelect")).to_be_visible()
                     expect(page.locator("#navigation")).not_to_contain_text("프로그램 범위와 자산")
