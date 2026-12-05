@@ -42,6 +42,80 @@ def choose_report_page(page, label):
 
 
 class ReportNavigationTests(unittest.TestCase):
+    def test_mobile_url_function_badges_and_combined_filter(self):
+        run, earlier_run = example_run(), example_run()
+        earlier_run["generated"] = "2024-12-31T00:00:00Z"
+        auth = "🔑 인증(Auth)"
+        money = "💸 자금/결제(Money)"
+        file_handling = "📁 파일 처리(File)"
+        sample = run["urls"][0]
+        run["urls"] = [
+            ["https://docs.example/auth.js", sample[1], "200", auth, *sample[4:]],
+            ["https://docs.example/account", sample[1], "403", auth, *sample[4:]],
+            ["https://docs.example/billing.js", sample[1], "403", money, *sample[4:]],
+            ["https://docs.example/file", sample[1], "200", file_handling, *sample[4:]],
+            ["https://docs.example/uncategorized", sample[1], "200", "", *sample[4:]],
+        ]
+        run["scripts"] = ["https://docs.example/auth.js", "https://docs.example/billing.js"]
+        with TemporaryDirectory() as directory, sync_playwright() as playwright:
+            report = Path(directory) / "report.html"
+            write_dashboard(report, [run, earlier_run])
+            browser = playwright.chromium.launch(
+                executable_path=shutil.which("google-chrome") or shutil.which("chromium")
+            )
+            try:
+                page = browser.new_page(viewport={"width": 390, "height": 800}, offline=True)
+                page.goto(report.as_uri())
+                choose_report_page(page, "URL 목록")
+                rows = page.locator("#rows tr[data-row]")
+                categories = page.locator("#urlFunction")
+                expect(page.get_by_label("기능", exact=True)).to_be_visible()
+                expect(rows).to_have_count(5)
+                for address, compact in (
+                    ("auth.js", "인증"),
+                    ("billing.js", "자금/결제"),
+                    ("/file", "파일 처리"),
+                ):
+                    label = rows.filter(has_text=address).locator("td").first.locator(".url-function-badge")
+                    expect(label).to_be_visible()
+                    expect(label).to_have_text(compact)
+                expect(rows.filter(has_text="/uncategorized").locator(".url-function-badge")).to_have_count(0)
+
+                page.set_viewport_size({"width": 1280, "height": 800})
+                expect(page.get_by_role("columnheader", name="기능", exact=True)).to_be_visible()
+                expect(rows.filter(has_text="auth.js").get_by_role("cell", name=auth, exact=True)).to_be_visible()
+                expect(rows.filter(has_text="auth.js").locator(".url-function-badge")).to_be_hidden()
+                page.set_viewport_size({"width": 390, "height": 800})
+
+                categories.select_option(auth)
+                expect(rows).to_have_count(2)
+                page.locator("#filter").select_option("403")
+                expect(rows).to_have_count(1)
+                expect(rows).to_contain_text("/account")
+                page.locator("#assetType").select_option("javascript")
+                expect(rows).to_have_count(0)
+                expect(page.locator("#rows")).to_contain_text("표시할 항목이 없습니다.")
+
+                categories.select_option("")
+                expect(rows).to_have_count(1)
+                expect(rows).to_contain_text("billing.js")
+                categories.select_option(money)
+                choose_report_page(page, "대시보드")
+                choose_report_page(page, "URL 목록")
+                expect(categories).to_have_value(money)
+                expect(page.locator("#filter")).to_have_value("403")
+                expect(page.locator("#assetType")).to_have_value("javascript")
+                expect(rows).to_have_count(1)
+                expect(rows).to_contain_text("billing.js")
+
+                choose_report_page(page, "실행 정보")
+                page.locator("#runSelect").select_option("1")
+                choose_report_page(page, "URL 목록")
+                expect(categories).to_have_value("")
+                expect(rows).to_have_count(len(earlier_run["urls"]))
+            finally:
+                browser.close()
+
     def test_keyboard_contents_and_saved_theme(self):
         with TemporaryDirectory() as directory, sync_playwright() as playwright:
             report = Path(directory) / "report.html"

@@ -674,6 +674,7 @@ html[data-screen=dashboard] .kpis>.kpi{min-height:118px;padding:15px}html[data-s
 .detail-related{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px}
 .url-host-filter{margin:0 0 10px}
 .url-row-action{white-space:nowrap}
+.url-function-badge{display:none}
 .status-drill{border:0;padding:4px;background:transparent;color:var(--accent);font-weight:650;text-underline-offset:3px;text-decoration:underline}
 @media(max-width:700px){
   .section-nav{margin-bottom:12px}
@@ -686,6 +687,7 @@ html[data-screen=dashboard] .kpis>.kpi{min-height:118px;padding:15px}html[data-s
   [data-screen=urls] #rows th:last-child{width:55px}
   [data-screen=urls] #rows td{padding:8px 6px;overflow-wrap:anywhere}
   [data-screen=urls] #rows td:first-child a{overflow-wrap:anywhere}
+  .url-function-badge{display:block;width:fit-content;max-width:100%;margin-top:5px;padding:2px 6px;border:1px solid var(--line);border-radius:8px;background:var(--accent-bg);color:var(--accent);font-size:11px;line-height:1.45;white-space:normal;overflow-wrap:anywhere}
   [data-screen=urls] .url-row-action{padding:5px;min-height:40px}
 }
 .gallery-attach{margin:0 0 14px}.gallery-attach summary{cursor:pointer;font-weight:650}.gallery-attach p{color:var(--muted);overflow-wrap:anywhere}
@@ -806,8 +808,9 @@ const pageSize = 30;
 const collator = new Intl.Collator('ko', {numeric: true});
 let current = 0, view = 'dashboard', page = 1, query = '', filter = '', descending = false;
 let extraIndex = 0, savedFocus = null, table = null;
-let reviewScope='active', assetType='', assetHost='', urlEvidenceFilter='';
+let reviewScope='active', assetType='', assetHost='', urlEvidenceFilter='', urlFunction='';
 let tableSearchTimer=0, sortedTable=null, matchedTable=null, urlIndex=null, urlCandidates=null, urlItems=null, jsInventory=null;
+let urlFacets=null;
 const viewState = new Map();
 const selected = new Set();
 let run, changes, reviews;
@@ -816,6 +819,7 @@ function indexRun() {
   changes = null;
   reviews = null;
   urlIndex=null;urlCandidates=null;urlItems=null;jsInventory=null;
+  urlFacets=null;
 }
 function dateLabel(data) {
   if (!data.generated) return '날짜 정보 없음';
@@ -1733,6 +1737,21 @@ function statusDistribution(statuses) {
   return Object.entries(statuses).map(([status,n])=>status+' ('+n.toLocaleString()+')').join(' · ');
 }
 const urlHeaders=['URL','호스트','HTTP 상태','기능','출처','관측 구분','서버','기술','JS 출처','검사 근거'];
+function urlFunctionLabel(value) {
+  const label=String(value??'').trim();
+  return label.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u,'').replace(/\s*\((?:Admin|Auth|Money|File|Object|Others)\)$/i,'')||label;
+}
+function urlFilterFacets() {
+  if(!urlFacets) {
+    const statuses=new Set(), functions=new Set();
+    for(const row of run.urls) {
+      statuses.add(row[2]||'');
+      if(typeof row[3]==='string'&&row[3].trim()) functions.add(row[3]);
+    }
+    urlFacets={statuses,functions:[...functions].sort((a,b)=>collator.compare(urlFunctionLabel(a),urlFunctionLabel(b)))};
+  }
+  return urlFacets;
+}
 function javascriptAddresses() {
   return jsInventory ??= new Set((run.scripts||[]).filter(value=>value && value!=='-' && value!=="'-"));
 }
@@ -1795,11 +1814,15 @@ function makeTable() {
   }
 }
 function toolbar() {
-  const values = table.filter===undefined?[]:[...new Set(table.rows.map(r=>r[table.filter]))].sort();
+  const facets=view==='urls'?urlFilterFacets():null;
+  const values=table.filter===undefined?[]:facets&&assetType!=='javascript'?[...facets.statuses].sort():
+    [...new Set([...(facets?.statuses||[]),...table.rows.map(r=>r[table.filter])])].sort();
   const option=(value,label,current)=>'<option value="'+escape(value)+'"'+(value===current?' selected':'')+'>'+escape(label)+'</option>';
   const scopes=[['active','판정·배정·메모 있음'],['all','전체 검토 기록'],['assigned','담당자 배정'],...Object.entries(labels)];
   return '<div class="toolbar"><label class="search">'+icon('search')+'<input id="search" type="search" aria-label="목록 검색" placeholder="목록 검색" value="'+escape(query)+'"></label>'+
     (view==='urls'?'<select class="select" id="assetType" aria-label="URL 유형">'+option('','전체 URL',assetType)+option('javascript','JavaScript',assetType)+'</select>':'')+
+    (facets?'<select class="select" id="urlFunction" aria-label="기능">'+option('','전체 기능',urlFunction)+
+      facets.functions.map(value=>option(value,urlFunctionLabel(value),urlFunction)).join('')+'</select>':'')+
     (view==='ai'?'<select class="select" id="reviewScope" aria-label="담당자 검토 범위">'+scopes.map(([v,l])=>option(v,l,reviewScope)).join('')+'</select>':'')+
     (values.length?'<select class="select" id="filter" aria-label="'+(view==='urls'?'HTTP 상태':'목록 필터')+'">'+option('',view==='urls'?'전체 상태':'전체',filter)+
       (view==='urls'&&values.some(v=>!v)?option('상태 없음','상태 없음',filter):'')+values.filter(Boolean).map(v=>option(v,v,filter)).join('')+'</select>':'')+
@@ -1813,13 +1836,14 @@ function drawRows() {
     ids.sort((a,b)=>collator.compare(table.rows[a][0],table.rows[b][0])||a-b);
     sortedTable={table,ids};matchedTable=null;
   }
-  const matchKey=JSON.stringify([key,filter,assetHost,urlEvidenceFilter]);
+  const matchKey=JSON.stringify([key,filter,assetHost,urlEvidenceFilter,urlFunction]);
   if(matchedTable?.key!==matchKey) {
     const ids=sortedTable.ids.filter(id=>{
       const row=table.rows[id];
       return (!filter||(row[table.filter]||(view==='urls'?'상태 없음':''))===filter) &&
         (view!=='urls'||((!assetHost||row[1]===assetHost) &&
-          (!urlEvidenceFilter||urlEvidence(row[2])===coverageLabels[urlEvidenceFilter]))) &&
+          (!urlEvidenceFilter||urlEvidence(row[2])===coverageLabels[urlEvidenceFilter]) &&
+          (!urlFunction||row[3]===urlFunction))) &&
         (!key||(view==='urls'?urlColumns(row):row).some(cell=>String(cell).toLowerCase().includes(key)));
     });
     matchedTable={key:matchKey,ids};
@@ -1833,8 +1857,10 @@ function drawRows() {
   $('rows').innerHTML='<div class="table-wrap"><table><thead><tr>'+(view==='ai'?'<th>인계</th>':'')+
     table.headers.map(h=>'<th>'+escape(h)+'</th>').join('')+(assetRows?'<th>상세</th>':'')+'</tr></thead><tbody>'+visible.map(id=>{
     const row=assetRows?urlColumns(table.rows[id]):table.rows[id],group=table.groupIndex?.[id];
+    const functionBadge=assetRows?urlFunctionLabel(row[3]):'';
     return '<tr tabindex="0" data-row="'+id+'">'+(view==='ai'?'<td><input type="checkbox" data-select="'+group+'" aria-label="인계에 포함" '+(selected.has(group)?'checked':'')+'></td>':'')+
-    row.map((v,i)=>'<td>'+(table.headers[i]?.includes('상태')?badge(v):urlLink(v|| (v===0?'0':'—')))+'</td>').join('')+
+    row.map((v,i)=>'<td>'+(table.headers[i]?.includes('상태')?badge(v):urlLink(v|| (v===0?'0':'—')))+
+      (i===0&&functionBadge?'<span class="url-function-badge">'+escape(functionBadge)+'</span>':'')+'</td>').join('')+
     (assetRows?'<td><button class="link-btn url-row-action" data-row="'+id+'" aria-label="URL 상세">상세</button></td>':'')+'</tr>';
     }).join('')+
     (!visible.length?'<tr><td colspan="'+(table.headers.length+(view==='ai'||assetRows?1:0))+'" class="empty">'+
@@ -2013,6 +2039,7 @@ function go(key, patch=null, remember=true) {
     if('assetType' in patch) assetType=patch.assetType;
     if('assetHost' in patch) assetHost=patch.assetHost;
     if('urlEvidenceFilter' in patch) urlEvidenceFilter=patch.urlEvidenceFilter;
+    if('urlFunction' in patch) urlFunction=patch.urlFunction;
     if('filter' in patch) filter=patch.filter;
     if('query' in patch) query=patch.query;
     page=1;
@@ -2022,7 +2049,7 @@ function go(key, patch=null, remember=true) {
 function chooseRun(i, destination=view) {
   if(!Number.isInteger(i)||!reports[i]) return;
   current=i;selected.clear();extraIndex=0;viewState.clear();
-  reviewScope='active';assetType='';assetHost='';urlEvidenceFilter='';
+  reviewScope='active';assetType='';assetHost='';urlEvidenceFilter='';urlFunction='';
   indexRun();go(destination,null,false);
 }
 let detailBack=null;
@@ -2188,6 +2215,7 @@ document.addEventListener('change',e=>{
   }
   if(e.target.id==='filter'){filter=e.target.value;page=1;drawRows();}
   if(e.target.id==='assetType'){assetType=e.target.value;page=1;render();$('assetType').focus();}
+  if(e.target.id==='urlFunction'){urlFunction=e.target.value;page=1;drawRows();}
   if(e.target.id==='reviewScope'){reviewScope=e.target.value;page=1;selected.clear();render();$('reviewScope').focus();}
   if(e.target.id==='extra'){extraIndex=Number(e.target.value);go('extra');}
   if(e.target.hasAttribute('data-select')){
@@ -2236,9 +2264,9 @@ document.addEventListener('click',e=>{
   const target=e.target.closest('button,[data-row],[data-change],input,#detailOverlay');
   if(!target || target.matches('input'))return;
   if(target.dataset.publicTable!==undefined){extraIndex=Number(target.dataset.publicTable);go("extra");return;}
-  if(target.dataset.urlStatus!==undefined){go('urls',{filter:target.dataset.urlStatus,assetType:'',assetHost:'',urlEvidenceFilter:'',query:''});return;}
-  if(target.dataset.urlEvidence!==undefined){go('urls',{filter:'',assetType:'',assetHost:'',urlEvidenceFilter:target.dataset.urlEvidence,query:''});return;}
-  if(target.dataset.hostUrls!==undefined){go('urls',{filter:'',assetHost:target.dataset.hostUrls,assetType:'',urlEvidenceFilter:'',query:''});return;}
+  if(target.dataset.urlStatus!==undefined){go('urls',{filter:target.dataset.urlStatus,assetType:'',assetHost:'',urlEvidenceFilter:'',urlFunction:'',query:''});return;}
+  if(target.dataset.urlEvidence!==undefined){go('urls',{filter:'',assetType:'',assetHost:'',urlEvidenceFilter:target.dataset.urlEvidence,urlFunction:'',query:''});return;}
+  if(target.dataset.hostUrls!==undefined){go('urls',{filter:'',assetHost:target.dataset.hostUrls,assetType:'',urlEvidenceFilter:'',urlFunction:'',query:''});return;}
   if(target.dataset.urlDetail!==undefined){openUrlDetail(target.dataset.urlDetail,target);return;}
   if(target.dataset.copyUrl!==undefined){copyReportUrl(target.dataset.copyUrl);return;}
   if(target.dataset.view){go(target.dataset.view);return;}
