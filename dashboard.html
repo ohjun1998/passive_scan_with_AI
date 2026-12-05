@@ -810,7 +810,7 @@ let current = 0, view = 'dashboard', page = 1, query = '', filter = '', descendi
 let extraIndex = 0, savedFocus = null, table = null;
 let reviewScope='active', assetType='', assetHost='', urlEvidenceFilter='', urlFunction='';
 let tableSearchTimer=0, sortedTable=null, matchedTable=null, urlIndex=null, urlCandidates=null, urlItems=null, jsInventory=null;
-let urlFacets=null;
+let urlFacets=null, fileFacets=null;
 const viewState = new Map();
 const selected = new Set();
 let run, changes, reviews;
@@ -819,7 +819,7 @@ function indexRun() {
   changes = null;
   reviews = null;
   urlIndex=null;urlCandidates=null;urlItems=null;jsInventory=null;
-  urlFacets=null;
+  urlFacets=null;fileFacets=null;
 }
 function dateLabel(data) {
   if (!data.generated) return '날짜 정보 없음';
@@ -1755,20 +1755,68 @@ function urlFilterFacets() {
 function javascriptAddresses() {
   return jsInventory ??= new Set((run.scripts||[]).filter(value=>value && value!=='-' && value!=="'-"));
 }
-function isScript(row) {
-  return /\.m?js(?:[?#]|$)/i.test(row[0]) || javascriptAddresses().has(row[0]);
+const fileKinds = [
+  ['javascript','JavaScript','js mjs cjs jsx'],
+  ['css','CSS·스타일','css scss sass less'],
+  ['markup','HTML·마크업','html htm xhtml'],
+  ['image','이미지','png jpg jpeg gif svg svgz webp avif ico bmp tiff tif heic heif'],
+  ['document','문서','pdf doc docx xls xlsx ppt pptx odt ods odp rtf txt md mdx epub'],
+  ['data','데이터·설정','json jsonl ndjson xml csv tsv yaml yml toml ini config webmanifest map'],
+  ['archive','압축·아카이브','zip rar 7z tar gz bz2 xz zst tgz tbz2 txz tar.gz tar.bz2 tar.xz tar.zst'],
+  ['font','글꼴','woff woff2 ttf otf eot'],
+  ['media','오디오·동영상','mp3 mp4 m4a m4v wav flac ogg oga ogv opus aac webm mov avi mkv mpeg mpg m3u8 mpd vtt srt'],
+  ['other','기타 확장자',''],
+];
+const fileKindByExtension=new Map(fileKinds.flatMap(([kind,,extensions])=>
+  extensions.split(' ').filter(Boolean).map(ext=>[ext,kind])));
+function urlFileExtension(value) {
+  if(typeof value!=='string') return '';
+  try {
+    const url=new URL(value);
+    if(url.protocol!=='http:'&&url.protocol!=='https:') return '';
+    const raw=url.pathname.slice(url.pathname.lastIndexOf('/')+1);
+    let name=raw;
+    try {name=decodeURIComponent(raw);} catch {}
+    // Inspect only the last path segment; hostnames, queries and fragments are not file names.
+    const match=name.toLowerCase().match(/\.(tar\.(?:gz|bz2|xz|zst)|[a-z0-9]{1,12})$/);
+    return match&&/[a-z]/.test(match[1])?match[1]:'';
+  } catch {return '';}
+}
+function urlFileFacets() {
+  if(fileFacets) return fileFacets;
+  const scripts=javascriptAddresses(), unlistedScripts=new Set(scripts);
+  const groups=new Map(), extensions=new Map(), files=[], extensionless=[];
+  const add=(map,key,row)=>{
+    if(!map.has(key)) map.set(key,[]);
+    map.get(key).push(row);
+  };
+  for(const row of run.urls) {
+    const ext=urlFileExtension(row[0]), recordedScript=scripts.has(row[0]);
+    unlistedScripts.delete(row[0]);
+    if(ext) add(extensions,ext,row);
+    else extensionless.push(row);
+    if(ext||recordedScript) {
+      files.push(row);
+      add(groups,recordedScript?'javascript':(fileKindByExtension.get(ext)||'other'),row);
+    }
+  }
+  // Preserve legacy script references that were stored outside the URL rows.
+  for(const value of unlistedScripts) {
+    let host='';
+    try {host=new URL(value).hostname;} catch {}
+    add(groups,'javascript',[value,host,'','','JavaScript 출처','','','','']);
+  }
+  return fileFacets={groups,extensions,files,extensionless};
 }
 function urlColumns(row) {return [...Array.from({length:9},(_,i)=>row[i]??''),urlEvidence(row[2])];}
 function assetTable() {
-  const rows=run.urls;
-  if(assetType!=='javascript') return {headers:urlHeaders,rows,filter:2};
-  const known=new Set(rows.map(row=>row[0]));
-  const related=[...javascriptAddresses()].filter(value=>!known.has(value)).map(value=>{
-    let host='';
-    try {host=new URL(value).hostname;} catch {}
-    return [value,host,'','','JavaScript 출처','','','',''];
-  });
-  return {headers:urlHeaders,rows:[...rows.filter(isScript),...related],filter:2};
+  let rows=run.urls;
+  if(assetType) {
+    const {groups,extensions,files,extensionless}=urlFileFacets();
+    rows=assetType==='files'?files:assetType==='extensionless'?extensionless:
+      (assetType.startsWith('ext:')?extensions.get(assetType.slice(4)):groups.get(assetType))||[];
+  }
+  return {headers:urlHeaders,rows,filter:2};
 }
 function scopeTable() {
   return run.extra.find(t=>t.title==='Summary Dashboard') ||
@@ -1820,7 +1868,7 @@ function toolbar() {
   const option=(value,label,current)=>'<option value="'+escape(value)+'"'+(value===current?' selected':'')+'>'+escape(label)+'</option>';
   const scopes=[['active','판정·배정·메모 있음'],['all','전체 검토 기록'],['assigned','담당자 배정'],...Object.entries(labels)];
   return '<div class="toolbar"><label class="search">'+icon('search')+'<input id="search" type="search" aria-label="목록 검색" placeholder="목록 검색" value="'+escape(query)+'"></label>'+
-    (view==='urls'?'<select class="select" id="assetType" aria-label="URL 유형">'+option('','전체 URL',assetType)+option('javascript','JavaScript',assetType)+'</select>':'')+
+    (facets?assetTypePicker(option):'')+
     (facets?'<select class="select" id="urlFunction" aria-label="기능">'+option('','전체 기능',urlFunction)+
       facets.functions.map(value=>option(value,urlFunctionLabel(value),urlFunction)).join('')+'</select>':'')+
     (view==='ai'?'<select class="select" id="reviewScope" aria-label="담당자 검토 범위">'+scopes.map(([v,l])=>option(v,l,reviewScope)).join('')+'</select>':'')+
@@ -1828,6 +1876,17 @@ function toolbar() {
       (view==='urls'&&values.some(v=>!v)?option('상태 없음','상태 없음',filter):'')+values.filter(Boolean).map(v=>option(v,v,filter)).join('')+'</select>':'')+
     '<button id="sort" class="select">'+(descending?'이름순 ↓':'이름순 ↑')+'</button></div>'+
     (view==='urls'&&(assetHost||urlEvidenceFilter)?'<p class="url-host-filter">'+escape([assetHost,coverageLabels[urlEvidenceFilter]].filter(Boolean).join(' · '))+' <button class="link-btn" id="clearUrlContext">조건 해제</button></p>':'');
+}
+function assetTypePicker(option) {
+  const {groups,extensions}=urlFileFacets();
+  const kinds=fileKinds.filter(([key])=>key==='javascript'||groups.has(key))
+    .map(([key,label])=>option(key,label,assetType)).join('');
+  const suffixes=[...extensions.keys()].sort(collator.compare)
+    .map(ext=>option('ext:'+ext,'.'+ext,assetType)).join('');
+  return '<select class="select" id="assetType" aria-label="URL·파일 유형">'+option('','전체 URL',assetType)+
+    option('files','파일 URL 전체',assetType)+option('extensionless','확장자 없는 URL',assetType)+
+    '<optgroup label="파일 종류별">'+kinds+'</optgroup>'+
+    (suffixes?'<optgroup label="확장자별">'+suffixes+'</optgroup>':'')+'</select>';
 }
 function drawRows() {
   const key = query.trim().toLowerCase();
