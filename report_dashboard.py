@@ -19,6 +19,7 @@ from report_codec import dashboard_blocks, unpack_document
 from report_observations import apply_observations, load_baseline, snapshot_mode
 from report_privacy import ShareRedactor
 from review_evidence import prepare_evidence
+from report_screenshots import screenshot_assets
 TEMPLATE = Path(__file__).with_name("dashboard.html")
 SUBDOMAINS = "🌐 서브도메인 연혁(Wayback)"
 
@@ -131,8 +132,13 @@ def feature_response_counts(walks):
 
 def write_dashboard(path, runs):
     prepared = []
-    for run in runs:
+    for index, run in enumerate(runs):
         item = run.copy()
+        assets = screenshot_assets(run, path.parent if index == 0 else None)
+        if assets:
+            item["imageAssets"] = assets
+        else:
+            item.pop("imageAssets", None)
         walks = []
         if isinstance(run.get("featureWalks"), list):
             walks = [with_candidate_groups(walk) for walk in run["featureWalks"]]

@@ -7,7 +7,7 @@ from getpass import getpass
 from hashlib import sha256
 import json
 import os
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 import re
 import shutil
 import sqlite3
@@ -22,17 +22,9 @@ from openpyxl import Workbook
 
 import local_review
 from report_dashboard import is_http_status, read_dashboard, workbook_file_snapshot, workbook_snapshot, write_dashboard
+from report_screenshots import embedded_assets, image_name, merge_manifests
 
 REPORT_NAME = re.compile(r"passive_recon_report_\d{8}_\d{4}(?:_review)?\.(?:html|xlsx)$", re.I)
-IMAGE_TYPES = {".jpg", ".jpeg", ".png", ".webp"}
-
-
-def image_name(name):
-    path = PureWindowsPath(name)
-    return (path.name == name and not path.is_reserved() and path.suffix.lower() in IMAGE_TYPES
-            and not re.search(r'[<>:"/\\|?*\x00-\x1f]', name))
-
-
 def copy_images(source, dest):
     if not source.is_dir():
         return
@@ -46,14 +38,17 @@ def import_report(path, directory):
     runs = read_dashboard(path) if path.suffix.lower() == ".html" else [workbook_file_snapshot(path)]
     image_dir = directory / "screenshot_report" / "images"
     copy_images(path.parent / "screenshot_report" / "images", image_dir)
-    if image_dir.is_dir():
-        names = sorted(p.name for p in image_dir.iterdir())
-        if path.suffix.lower() == ".xlsx":
-            runs[0]["images"] = names
-        else:
-            runs[0]["images"] = sorted(set(runs[0]["images"]).intersection(names))
+    manifest = path.parent / "screenshot_report" / "manifest.json"
+    if manifest.is_file() and not manifest.is_symlink():
+        image_dir.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(manifest, image_dir.parent / manifest.name)
+    names = {p.name for p in image_dir.iterdir()} if image_dir.is_dir() else set()
+    if path.suffix.lower() == ".xlsx":
+        runs[0]["images"] = sorted(names)
     else:
-        runs[0]["images"] = []
+        # Standalone HTML can carry screenshots without a sibling image folder.
+        names.update(embedded_assets(runs[0]))
+        runs[0]["images"] = sorted(set(runs[0]["images"]).intersection(names))
     output = directory / "dashboard.html"
     write_dashboard(output, runs)
     return output
@@ -73,7 +68,7 @@ def unpack_report(archive, dest, password, *, wrapped=True):
             raise ValueError("ZIP에서 Passive Scan HTML 또는 Excel 보고서를 찾지 못했습니다.")
         html = [n for n in report_names if n.lower().endswith(".html")]
         selected = (html or report_names)[-1]
-        members = [info for info in bundle.infolist() if info.filename in (selected, "recon_history.db")
+        members = [info for info in bundle.infolist() if info.filename in (selected, "recon_history.db", "screenshot_report/manifest.json")
                    or (info.filename.startswith("screenshot_report/images/")
                        and image_name(info.filename.removeprefix("screenshot_report/images/")))]
         if sum(info.file_size for info in members) > shutil.disk_usage(dest).free:
@@ -178,6 +173,7 @@ def run(source, output_root, *, ai=False, port=8731, password=None):
                 raise ValueError("원시 결과 작업 폴더에는 targets.txt와 results/가 필요합니다.")
             from txt_to_excel import build_advanced_excel_report
             copy_images(source / "results" / "screenshots", result / "screenshot_report" / "images")
+            merge_manifests(source / "results", result / "screenshot_report" / "manifest.json")
             output = build_advanced_excel_report(include_excel=False, offline=True, workspace=source, output_dir=result)
         elif source.suffix.lower() == ".har" and source.is_file():
             output, prefix = from_har(source, result, output_root)
