@@ -16,6 +16,10 @@ on:
         description: '기능별 패킷 분류 · full 모드에서 수집한 화면의 기능과 HTTP 응답 대조'
         type: boolean
         default: false
+      ai_report_review:
+        description: 'AI 검토 포함 · 수집 결과의 집계 품질을 확인해 HTML에 표시'
+        type: boolean
+        default: false
       external_verification:
         description: 'full 외부 전송 · 등록된 테스트 토큰 검증 및 설정된 Discord 알림 (기본 OFF)'
         type: boolean
@@ -158,11 +162,26 @@ jobs:
           done
           report="passive_recon_report_$(date -u +%Y%m%d_%H%M).html"
           python host_inventory.py report --file "$report" --baseline previous.json --snapshot current.json
-          zip -q -P "$REPORT_PASSWORD" passive_recon_report_secured.zip "$report"
+          printf 'file=%s\n' "$report" >> "$GITHUB_OUTPUT"
           if [[ -s current.json ]] && jq -se 'any(.[]; .state == "ok" or (.state == "partial" and (.acceptedCount > 0 or (.assetNames | length) > 0)))' inventory/*.json >/dev/null; then
             gpg --batch --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 --output checkpoint.gpg current.json 3<<< "$REPORT_PASSWORD"
             echo "checkpoint=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: AI 보고서 품질 검토
+        if: inputs.ai_report_review
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          PASSIVE_REPORT_REVIEW_ORIGIN: ${{ secrets.PASSIVE_REPORT_REVIEW_ORIGIN }}
+          PASSIVE_REPORT_REVIEW_TOKEN: ${{ secrets.PASSIVE_REPORT_REVIEW_TOKEN }}
+          REPORT_FILE: ${{ steps.report.outputs.file }}
+        run: python report_quality_review.py "$REPORT_FILE"
+      - name: 단일 호스트 보고서 압축
+        id: pack_report
+        env:
+          REPORT_FILE: ${{ steps.report.outputs.file }}
+          REPORT_PASSWORD: ${{ secrets.ACTIONS_CRYPTO_PASSWORD }}
+        run: zip -q -P "$REPORT_PASSWORD" passive_recon_report_secured.zip "$REPORT_FILE"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ needs.target-scope.outputs.hosts == '[0]' && 'passive-domain-report-secured' || format('passive-domain-report-secured-{0}', matrix.host) }}
@@ -991,6 +1010,15 @@ jobs:
           options+=(--no-report-external-verification)
         fi
         python -u txt_to_excel.py "${options[@]}"
+
+    - name: AI 보고서 품질 검토
+      if: inputs.ai_report_review
+      continue-on-error: true
+      timeout-minutes: 8
+      env:
+        PASSIVE_REPORT_REVIEW_ORIGIN: ${{ secrets.PASSIVE_REPORT_REVIEW_ORIGIN }}
+        PASSIVE_REPORT_REVIEW_TOKEN: ${{ secrets.PASSIVE_REPORT_REVIEW_TOKEN }}
+      run: python report_quality_review.py reports/passive_recon_report_*.html
 
     - name: 🗂️ 에러 로그 취합 및 최종 리포트 금고 봉인
       run: |

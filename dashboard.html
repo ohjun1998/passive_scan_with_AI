@@ -711,6 +711,7 @@ html[data-screen=dashboard] .kpis>.kpi{min-height:118px;padding:15px}html[data-s
 .inline-ai-results{margin-top:16px}.inline-ai-result{padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--panel-solid);margin-top:10px}.inline-ai-result-head{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}.inline-ai-result h3{font-size:15px;margin:8px 0 3px;overflow-wrap:anywhere}.inline-ai-result p,.inline-ai-result li{font-size:13px;color:var(--muted);line-height:1.65}.inline-ai-result ul{margin:10px 0 0;padding-left:20px}.inline-ai-priority{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:4px 9px;font-size:12px;color:var(--accent);background:var(--accent-bg)}.inline-ai-privacy{margin:0;padding-left:18px;color:var(--muted);font-size:13px;line-height:1.8}.inline-ai-panel details summary{cursor:pointer;font-size:13px;font-weight:650}.inline-ai-panel code{overflow-wrap:anywhere}.inline-ai-none{border:1px dashed var(--line);border-radius:15px;padding:24px;text-align:center;color:var(--muted)}
 .inline-ai-payload{max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font:12px/1.6 var(--mono)}.inline-ai-consent{display:flex;align-items:start;gap:9px;font-size:13px;line-height:1.65;margin:14px 0}.inline-ai-consent input{margin-top:4px;flex:none;accent-color:var(--accent);width:17px;height:17px}.inline-ai-candidates code{display:block;font-size:12px;color:var(--muted);overflow-wrap:anywhere}.inline-ai-candidates .link-btn{text-align:left;overflow-wrap:anywhere}
 .inline-ai-scope{display:flex;flex-wrap:wrap;gap:8px 20px;margin:12px 0;font-size:13px}.inline-ai-scope div{display:flex;gap:7px;align-items:baseline}.inline-ai-scope dt{color:var(--muted)}.inline-ai-scope dd{margin:0;font-weight:680}.inline-ai-batch-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0}.inline-ai-batch-controls button:disabled{opacity:.5}.inline-ai-review-rows{list-style:none;padding:0;margin:12px 0}.inline-ai-review-rows li{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.inline-ai-review-rows .link-btn{text-align:left}.inline-ai-review-rows p{margin:4px 0}.inline-ai-mode{margin:0 0 10px}
+.report-quality-result{margin-bottom:16px}
 @media(max-width:760px){.inline-ai-layout{grid-template-columns:minmax(0,1fr)}.inline-ai-groups{max-height:320px}.inline-ai-result{padding:15px}.inline-ai-actions button{flex:1 1 145px}}
 </style></head>
 <body>
@@ -2593,11 +2594,26 @@ function inlineAiV3Overview(){
     (busy?'<button type="button" class="select" id="inlineAiV3Cancel">화면 연결 닫기</button>':'')+'</div><div class="inline-ai-status" id="inlineAiV3Status" role="status">'+escape(state.status)+'</div></article></div>'+
     '<section class="inline-ai-results" id="inlineAiV3Results" aria-label="AI 검토 결과"><div class="panel-head"><h2>검토 결과</h2></div><div id="inlineAiV3ResultContent">'+inlineAiV3ResultsMarkup(state,scope)+'</div></section>';
 }
+function reportQualityMarkup(result){
+  if(!result||!['completed','unavailable'].includes(result.state))return '';
+  const metricLabels={totalUrls:'보고서 URL',observedUrls:'HTTP 상태 확인',missingStatus:'상태 미기록',duplicateUrls:'중복 URL',clientErrors:'HTTP 4xx',serverErrors:'HTTP 5xx'};
+  const checkLabels={coverage:'URL 기록 없음',http_errors:'HTTP 오류 응답 분포',duplicates:'중복 URL 집계',missing_status:'HTTP 상태 미기록 건수',consistent:'집계에서 추가 확인할 항목 없음'};
+  const completed=result.state==='completed';
+  const metrics=Object.entries(metricLabels).filter(([key])=>Number.isSafeInteger(result.metrics?.[key])&&result.metrics[key]>=0);
+  const checks=Array.isArray(result.checks)?result.checks.filter(key=>Object.hasOwn(checkLabels,key)).map(key=>checkLabels[key]):[];
+  return '<section class="panel inline-ai-panel report-quality-result" aria-labelledby="reportQualityTitle">'+
+    '<span class="inline-ai-model">'+icon('ai')+' Codex Cloud</span><h2 id="reportQualityTitle">Actions 자동 검토 결과</h2>'+
+    '<p>'+(completed?'저장된 보고서 집계를 검토했습니다.':'자동 검토 결과를 가져오지 못했습니다.')+'</p>'+
+    (metrics.length?'<dl class="inline-ai-scope">'+metrics.map(([key,label])=>
+      '<div><dt>'+label+'</dt><dd>'+result.metrics[key].toLocaleString()+'</dd></div>').join('')+'</dl>':'')+
+    (completed&&checks.length?'<h3>확인 항목</h3><ul class="inline-ai-privacy">'+checks.map(label=>'<li>'+label+'</li>').join('')+'</ul>':'')+
+    '</section>';
+}
 function inlineAiOverview(){
   const state=inlineAiState(),busy=inlineAiPending?.report===run;
   const mode='<div class="inline-ai-mode"><button type="button" class="link-btn" id="'+(state.legacy?'inlineAiAll':'inlineAiLegacy')+'"'+(busy?' disabled':'')+'>'+
     (state.legacy?'URL 검토 범위로 돌아가기':'묶음 선택으로 검토하기')+'</button></div>';
-  return mode+(state.legacy?inlineAiLegacyOverview():inlineAiV3Overview());
+  return reportQualityMarkup(run.reportQualityReview)+mode+(state.legacy?inlineAiLegacyOverview():inlineAiV3Overview());
 }
 function finishInlineAi(message,closePopup=false){
   const pending=inlineAiPending;
