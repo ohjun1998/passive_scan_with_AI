@@ -1,0 +1,302 @@
+"""Private, authenticated bridge between a saved report and ChatGPT-backed Codex."""
+
+import argparse
+from collections import defaultdict, deque
+from http.cookies import SimpleCookie
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import secrets
+import sqlite3
+import stat
+import threading
+import time
+from urllib.parse import urlsplit
+
+from chatgpt_qa import SubscriptionError
+from inline_review_protocol import ReviewInputError, review_request, validate_request
+
+MAX_BODY = 64 * 1024
+COOKIE = "passive_review_session"
+PAGE = Path(__file__).with_name("inline_review_connect.html")
+
+
+class ServiceError(ValueError):
+    """A private review operation cannot be completed."""
+
+
+def canonical_origin(value):
+    try:
+        parsed = urlsplit(value)
+        if (parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username
+                or parsed.password or parsed.query or parsed.fragment or parsed.path not in ("", "/")):
+            raise ValueError
+        if parsed.scheme == "http" and parsed.hostname not in ("127.0.0.1", "localhost", "::1"):
+            raise ValueError
+        parsed.port
+        return f"{parsed.scheme}://{parsed.netloc}"
+    except ValueError:
+        raise ServiceError("공개 주소는 HTTPS origin만 지정하세요. 로컬 주소만 HTTP를 지원합니다.") from None
+
+
+def private_directory(path):
+    path = Path(path).expanduser()
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    metadata = path.lstat()
+    if not stat.S_ISDIR(metadata.st_mode) or metadata.st_mode & 0o077:
+        raise ServiceError("실행부 데이터 폴더에는 본인만 접근할 수 있어야 합니다 (권한 700).")
+    if hasattr(os, "getuid") and metadata.st_uid != os.getuid():
+        raise ServiceError("실행부 데이터 폴더는 본인 소유여야 합니다.")
+    return path
+
+
+class ReviewState:
+    def __init__(self, password, directory):
+        if not isinstance(password, str) or len(password) < 16:
+            raise ServiceError("실행부 로그인 암호는 16자 이상으로 설정하세요.")
+        self.password_hash = hashlib.sha256(password.encode()).digest()
+        self.directory = private_directory(directory)
+        self.database = self.directory / "reviews.sqlite3"
+        if self.database.is_symlink():
+            raise ServiceError("검토 결과 파일은 일반 파일이어야 합니다.")
+        fd = os.open(self.database, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600) if not self.database.exists() else None
+        if fd is not None:
+            os.close(fd)
+        metadata = self.database.stat()
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_mode & 0o077:
+            raise ServiceError("검토 결과 파일에는 본인만 접근할 수 있어야 합니다 (권한 600).")
+        with self.connection() as database:
+            database.execute("CREATE TABLE IF NOT EXISTS reviews (fingerprint TEXT PRIMARY KEY, report_id TEXT NOT NULL, result TEXT NOT NULL)")
+        self.sessions = {}
+        self.nonces = {}
+        self.failures = defaultdict(deque)
+        self.guard = threading.Lock()
+        self.model_lock = threading.Lock()
+
+    def connection(self):
+        return sqlite3.connect(self.database, timeout=5)
+
+    def nonce(self):
+        value = secrets.token_urlsafe(32)
+        with self.guard:
+            now = time.time()
+            self.nonces = {key: expiry for key, expiry in self.nonces.items() if expiry > now}
+            self.nonces[value] = now + 1800
+        return value
+
+    def valid_nonce(self, value):
+        with self.guard:
+            return self.nonces.get(value, 0) > time.time()
+
+    def authenticated(self, cookie):
+        with self.guard:
+            return self.sessions.get(cookie, 0) > time.time()
+
+    def login(self, password, client):
+        with self.guard:
+            now = time.time()
+            failures = self.failures[client]
+            while failures and failures[0] < now - 900:
+                failures.popleft()
+            if len(failures) >= 10:
+                return None, 429
+            provided = hashlib.sha256(password.encode()).digest() if isinstance(password, str) else b""
+            if not hmac.compare_digest(provided, self.password_hash):
+                failures.append(now)
+                return None, 401
+            self.failures.pop(client, None)
+            self.sessions = {key: expiry for key, expiry in self.sessions.items() if expiry > now}
+            cookie = secrets.token_urlsafe(32)
+            self.sessions[cookie] = now + 8 * 3600
+            return cookie, 200
+
+    @staticmethod
+    def fingerprint(payload):
+        content = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+        return hashlib.sha256(content).hexdigest()
+
+    def cached(self, fingerprint):
+        with self.connection() as database:
+            row = database.execute("SELECT result FROM reviews WHERE fingerprint = ?", (fingerprint,)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def save(self, fingerprint, report_id, result):
+        with self.connection() as database:
+            database.execute("INSERT INTO reviews VALUES (?, ?, ?)",
+                             (fingerprint, report_id, json.dumps(result, ensure_ascii=False)))
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "PrivateReview"
+    sys_version = ""
+
+    def log_message(self, *_):
+        # No payloads, credentials, report identifiers or query strings enter access logs.
+        pass
+
+    @property
+    def state(self):
+        return self.server.review_state
+
+    def allowed_host(self):
+        return self.headers.get("Host") == urlsplit(self.server.public_origin).netloc
+
+    def session_cookie(self):
+        try:
+            jar = SimpleCookie()
+            jar.load(self.headers.get("Cookie", ""))
+            return jar[COOKIE].value if COOKIE in jar else ""
+        except Exception:
+            return ""
+
+    def reply(self, status, payload, *, cookie=None):
+        body = json.dumps(payload, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        if cookie:
+            secure = "; Secure" if self.server.public_origin.startswith("https:") else ""
+            self.send_header("Set-Cookie", f"{COOKIE}={cookie}; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800{secure}")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if not self.allowed_host():
+            self.reply(403, {"error": "허용되지 않은 주소입니다."})
+            return
+        if self.path == "/api/session":
+            self.reply(200, {"authenticated": self.state.authenticated(self.session_cookie())})
+            return
+        if self.path != "/connect":
+            self.reply(404, {"error": "페이지를 찾을 수 없습니다."})
+            return
+        nonce = self.state.nonce()
+        document = PAGE.read_text(encoding="utf-8").replace("__REVIEW_CSRF__", nonce)
+        body = document.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'nonce-" + nonce + "'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):
+        if (not self.allowed_host() or self.headers.get("Origin") != self.server.public_origin
+                or not self.state.valid_nonce(self.headers.get("X-Review-CSRF", ""))):
+            self.reply(403, {"error": "연결을 다시 열어 로그인한 뒤 실행하세요."})
+            return
+        if self.headers.get("Content-Type", "").split(";", 1)[0].strip() != "application/json":
+            self.reply(415, {"error": "JSON 요청만 지원합니다."})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= MAX_BODY:
+                self.reply(413, {"error": "요청 크기가 허용 범위를 벗어났습니다."})
+                return
+            payload = json.loads(self.rfile.read(length))
+        except (ValueError, UnicodeError):
+            self.reply(400, {"error": "요청 형식이 올바르지 않습니다."})
+            return
+        if self.path == "/api/login":
+            if not isinstance(payload, dict) or set(payload) != {"password"}:
+                self.reply(400, {"error": "로그인 요청 형식이 올바르지 않습니다."})
+                return
+            cookie, status = self.state.login(payload["password"], self.client_address[0])
+            self.reply(status, {"ok": True} if cookie else {"error": "로그인할 수 없습니다. 암호와 재시도 시간을 확인하세요."}, cookie=cookie)
+            return
+        if self.path not in ("/api/review", "/api/result"):
+            self.reply(404, {"error": "요청을 찾을 수 없습니다."})
+            return
+        if not self.state.authenticated(self.session_cookie()):
+            self.reply(401, {"error": "실행부에 먼저 로그인하세요."})
+            return
+        try:
+            payload = validate_request(payload)
+        except ReviewInputError:
+            self.reply(400, {"error": "검토할 묶음 집계 형식이 올바르지 않습니다."})
+            return
+        fingerprint = self.state.fingerprint(payload)
+        try:
+            saved = self.state.cached(fingerprint)
+            if saved is not None:
+                self.reply(200, {"result": saved})
+                return
+            if self.path == "/api/result":
+                self.reply(404, {"error": "이 보고서와 선택 범위에 저장된 검토 결과가 없습니다."})
+                return
+            if not self.state.model_lock.acquire(blocking=False):
+                self.reply(409, {"error": "다른 AI 검토가 진행 중입니다. 완료 후 다시 실행하세요."})
+                return
+            try:
+                # Check again after taking the single account's serialized model lock.
+                saved = self.state.cached(fingerprint)
+                if saved is None:
+                    saved = review_request(payload)
+                    self.state.save(fingerprint, payload["reportId"], saved)
+                self.reply(200, {"result": saved})
+            finally:
+                self.state.model_lock.release()
+        except SubscriptionError:
+            self.reply(502, {"error": "ChatGPT 검토를 완료하지 못했습니다. 실행부의 Codex 로그인·모델 권한·사용 한도를 확인하세요."})
+        except (OSError, ValueError, sqlite3.Error):
+            self.reply(500, {"error": "검토 결과를 처리하거나 저장하지 못했습니다. 실행부의 상태를 확인하세요."})
+
+
+def make_server(host, port, password, data_dir, public_origin=None):
+    if host not in ("127.0.0.1", "localhost") and public_origin is None:
+        raise ServiceError("외부 접속을 허용하려면 HTTPS 공개 origin을 지정하세요.")
+    state = ReviewState(password, data_dir)
+    server = ThreadingHTTPServer((host, port), Handler)
+    server.daemon_threads = True
+    try:
+        server.public_origin = canonical_origin(public_origin or f"http://{host}:{server.server_port}")
+        server.review_state = state
+    except Exception:
+        server.server_close()
+        raise
+    return server
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--public-origin", help="HTTPS reverse proxy 주소 (예: https://review.example.com)")
+    parser.add_argument("--data-dir", type=Path, default=Path.home() / ".local/share/passive-review")
+    parser.add_argument("--password-file", type=Path, help="실행부 로그인 암호 파일; 권한 600 필요")
+    args = parser.parse_args(argv)
+    try:
+        password = os.environ.pop("PASSIVE_REVIEW_PASSWORD", "")
+        if args.password_file:
+            fd = os.open(args.password_file.expanduser(), os.O_RDONLY | os.O_NOFOLLOW)
+            with os.fdopen(fd, "r", encoding="utf-8") as source:
+                metadata = os.fstat(source.fileno())
+                if not stat.S_ISREG(metadata.st_mode) or metadata.st_mode & 0o077:
+                    raise ServiceError("암호 파일에는 본인만 접근할 수 있어야 합니다 (권한 600).")
+                password = source.read(4097).rstrip("\r\n")
+        if not password or len(password) > 4096 or any(c in password for c in "\r\n\0"):
+            raise ServiceError("16자 이상의 실행부 로그인 암호를 암호 파일 또는 PASSIVE_REVIEW_PASSWORD로 설정하세요.")
+        server = make_server(args.host, args.port, password, args.data_dir, args.public_origin)
+        print(f"비공개 AI 검토 실행부 시작: {server.public_origin}/connect", flush=True)
+        try:
+            server.serve_forever()
+        finally:
+            server.server_close()
+    except (OSError, ValueError):
+        parser.exit(1, "실행부를 시작하지 못했습니다. 암호 파일, 데이터 폴더 권한, 주소와 포트를 확인하세요.\n")
+    except KeyboardInterrupt:
+        return 0
+
+
+if __name__ == "__main__":
+    main()
