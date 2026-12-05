@@ -17,6 +17,7 @@ MAX_PAGES = 200
 MAX_CONTROLS = 80
 MAX_OBSERVATIONS = 10000
 MAX_HTML = 512 * 1024
+MAX_HEADING_TEXT = 128
 VOID = set("area base br col embed hr img input link meta param source track wbr".split())
 HIDDEN = {"script", "style", "template", "noscript", "head"}
 LABEL_WORDS = set(UI_WORDS) | set("""
@@ -118,6 +119,7 @@ class Controls(HTMLParser):
         self.items = []
         self.base_href = None
         self.names = {}
+        self.heading = None
         self.truncated = False
 
     def handle_starttag(self, tag, pairs):
@@ -126,7 +128,10 @@ class Controls(HTMLParser):
         attrs = dict((k, v or "") for k, v in pairs)
         if tag == "base" and self.base_href is None and "href" in attrs:
             self.base_href = attrs["href"]
-        hidden = (bool(self.stack and self.stack[-1][1]) or tag in HIDDEN or "hidden" in attrs
+        _, hidden, active, name_ref, record, form_method, menu, heading = (
+            self.stack[-1] if self.stack else (None, False, None, "", False, "", "", False)
+        )
+        hidden = (hidden or tag in HIDDEN or "hidden" in attrs
                   or "inert" in attrs or attrs.get("aria-hidden", "").lower() == "true"
                   or (tag == "input" and attrs.get("type", "").lower() == "hidden")
                   or HIDDEN_STYLE.search(attrs.get("style", "")))
@@ -140,10 +145,13 @@ class Controls(HTMLParser):
         elif tag in {"select", "textarea", "input"} and attrs.get("type", "").lower() != "hidden":
             kind = "control"
 
-        active = self.stack[-1][2] if self.stack else None
-        record = tag in {"tr", "article", "option", "dd"} or bool(self.stack and self.stack[-1][4])
-        name_ref = self.stack[-1][3] if self.stack else ""
-        form_method = self.stack[-1][5] if self.stack else ""
+        record = record or tag in {"tr", "article", "option", "dd"}
+        if not hidden and not record:
+            if tag == "h1" and self.heading is None:
+                self.heading = ""
+                heading = True
+            if tag == "nav" or attrs.get("role") in {"navigation", "menu", "menubar"}:
+                menu = safe_label(attrs.get("aria-label", ""), in_record=True) or menu
         if tag == "form":
             form_method = attrs.get("method", "get").lower()
         identifier = attrs.get("for") if tag == "label" else attrs.get("id")
@@ -169,14 +177,14 @@ class Controls(HTMLParser):
                         method = "unknown"
                 active = {"kind": kind, "ref": ref, "hint": hint[:256], "text": "", "record": record,
                           "ids": attrs.get("aria-labelledby", "").split()[:8], "id": attrs.get("id", ""),
-                          "form_method": method,
+                          "form_method": method, "menu": menu,
                           "scripted": tag != "a" or "onclick" in attrs or "download" in attrs
                           or attrs.get("role", "link") != "link"}
                 self.items.append(active)
         if not hidden and active and tag == "img":
             self.add_text(active, attrs.get("alt", ""))
         if tag not in VOID:
-            self.stack.append((tag, hidden, active, name_ref, record, form_method))
+            self.stack.append((tag, hidden, active, name_ref, record, form_method, menu, heading))
 
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)
@@ -196,11 +204,13 @@ class Controls(HTMLParser):
 
     def handle_data(self, data):
         if self.stack:
-            tag, hidden, active, name_ref, _, _ = self.stack[-1]
+            tag, hidden, active, name_ref, record, _, _, heading = self.stack[-1]
             if name_ref and tag not in HIDDEN and len(self.names[name_ref]) < 128:
                 self.names[name_ref] += data[:128-len(self.names[name_ref])]
             if active and not hidden and active["kind"] in {"link", "button"}:
                 self.add_text(active, data)
+            if heading and not hidden and not record and len(self.heading) <= MAX_HEADING_TEXT:
+                self.heading += data[:MAX_HEADING_TEXT + 1 - len(self.heading)]
 
 
 def page_features(body, url, page_parts, hosts, truncated):
@@ -237,12 +247,16 @@ def page_features(body, url, page_parts, hosts, truncated):
         else:
             state = "candidate"
         item = {"kind": control["kind"], "label": label or "이름 미확인", "target": view_url(target) if target else "", "state": state}
+        if control["menu"]:
+            item["menu"] = control["menu"]
         if state != "state_change" and control["kind"] == "link" and target and not control["scripted"] and key(target) != key(page_parts):
             item["_target"] = key(target)
         items.append(item)
     truncated["featuresTruncated"] |= parser.truncated
     truncated["bodiesTruncated"] |= len(body) > MAX_HTML
-    return items
+    heading = parser.heading or ""
+    menu = safe_label(heading, in_record=True) if len(heading) <= MAX_HEADING_TEXT else ""
+    return items, menu
 
 
 def consume(stream, hosts, emit_url):
@@ -295,11 +309,14 @@ def consume(stream, hosts, emit_url):
             limits["pagesTruncated"] = True
             continue
         try:
-            features = page_features(body, endpoint, parts, hosts, limits)
+            features, menu = page_features(body, endpoint, parts, hosts, limits)
         except (AssertionError, ValueError, RecursionError):
             limits["malformedRecords"] += 1
             continue
-        pages[page_key] = {"url": view_url(parts), "method": "GET", "status": status, "features": features}
+        page = {"url": view_url(parts), "method": "GET", "status": status, "features": features}
+        if menu:
+            page["menu"] = menu
+        pages[page_key] = page
     for source, page in pages.items():
         for feature in page["features"]:
             target = feature.pop("_target", None)

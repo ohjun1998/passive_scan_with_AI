@@ -1357,6 +1357,9 @@ function phaseEvidence({f,phase,rows,completed,unmatchedIds},siteIndex=0) {
     missingProof+extras+(!rows.length?'<p class="no-exchanges">이 동작에서 관찰한 요청이 없습니다.</p>':'')+
     (last?'<p class="scenario-outcome">'+escape(f.name)+' · '+badge(f.state)+(f.note?' · '+escape(f.note):'')+'</p>':'')+'</section>';
 }
+function menuFunctionLabel(menu,label) {
+  return (menu||'메뉴명 미확인')+' - '+(label||'이름 없는 요소');
+}
 function activityPanel(groups,siteIndex) {
   return groups.map(group=>{
     const entries=[...group.actions.entries()];
@@ -1370,7 +1373,7 @@ function activityPanel(groups,siteIndex) {
     const section=(title,items)=>items.length?'<div class="activity-section"><h5>'+title+'</h5>'+
       items.map(([action,occ])=>{
         const count=occ.reduce((n,o)=>n+o.rows.filter(r=>r.state==='response').length,0);
-        return '<details class="activity-action"><summary><span>'+escape(action)+'</span><span class="action-count">응답 '+count+'건</span></summary>'+
+        return '<details class="activity-action"><summary><span>'+escape(menuFunctionLabel(group.name,action))+'</span><span class="action-count">응답 '+count+'건</span></summary>'+
           occ.map(o=>(occ.length>1?'<p class="scenario-outcome">'+escape(o.f.name)+'</p>':'')+phaseEvidence(o,siteIndex)).join('')+'</details>';
       }).join('')+'</div>':'';
     return '<details class="activity-group feature-group"><summary><strong>'+escape(group.name)+'</strong><span class="group-count">'+
@@ -1418,13 +1421,13 @@ function classificationAuditPanel(audit) {
   return '<section class="classification-audit" data-audit-state="'+audit.state+'"><div><strong>기능·패킷 분류 대조 · '+verdict+
     '</strong>'+checked+'</div>'+(issues?'<ul>'+issues+'</ul>':'')+'</section>';
 }
-function collectedFeatureList(features) {
+function collectedFeatureList({menu,features}) {
   const roles={link:'링크',button:'버튼',form:'양식',control:'입력 요소'};
   const states={candidate:'기능 후보',observed:'연결 주소의 응답 확인',state_change:'상태 변경 가능 · 실행 제외',unknown:'용도 미확인'};
   return '<ul class="discovered-controls">'+features.map(feature=>{
     const evidence=feature.state==='observed' && feature.observed;
     const destination=evidence ? escape(evidence.method)+' '+urlLink(feature.target)+' → HTTP '+escape(evidence.status) : urlLink(feature.target);
-    return '<li><b>'+escape(feature.label||'이름 없는 요소')+'</b><small>'+escape(roles[feature.kind]||'화면 요소')+
+    return '<li><b>'+escape(menuFunctionLabel(feature.menu||menu,feature.label))+'</b><small>'+escape(roles[feature.kind]||'화면 요소')+
       ' · '+escape(states[feature.state]||states.unknown)+'</small>'+(destination?'<code>'+destination+'</code>':'')+
       (galleryUrl(feature.target)?memberURLDetail(feature.target):'')+'</li>';
   }).join('')+'</ul>';
@@ -1439,8 +1442,9 @@ function discoveryPageMarkup(discovery) {
   if(state.source!==state.query) {
     state.source=state.query;
     const term=state.query.trim().toLowerCase();
-    state.matches=pages.flatMap((record,index)=>!term||[record.url,record.method,record.status].some(value=>String(value??'').toLowerCase().includes(term))||
-      (record.features||[]).some(feature=>[feature.label,feature.target].some(value=>String(value??'').toLowerCase().includes(term)))?[index]:[]);
+    state.matches=pages.flatMap((record,index)=>!term||[record.url,record.method,record.status,record.menu].some(value=>String(value??'').toLowerCase().includes(term))||
+      (record.features||[]).some(feature=>menuFunctionLabel(feature.menu||record.menu,feature.label).toLowerCase().includes(term)||
+        String(feature.target??'').toLowerCase().includes(term))?[index]:[]);
   }
   const matched=state.matches.length, last=Math.max(1,Math.ceil(matched/pageSize));
   state.page=Math.max(1,Math.min(state.page,last));
@@ -1469,7 +1473,7 @@ function featureDiscoveryPanel(discovery) {
     '<p>Katana가 수집한 HTML '+pages.length.toLocaleString()+'개에서 화면 요소 '+total.toLocaleString()+'개를 찾았습니다. '+
     '연결 주소에서 관찰된 HTTP 응답을 함께 표시합니다. 클릭이나 양식 제출은 수행하지 않습니다.</p>'+
     (notices.length?'<p class="missing-proof">'+notices.join(' · ')+'</p>':'')+
-    (pages.length?'<label class="search capture-search">'+icon('search')+'<input id="discoverySearch" type="search" aria-label="관찰 페이지 또는 화면 요소 검색" placeholder="페이지 주소 또는 화면 요소" value="'+escape(discoveryView(discovery).query)+'"></label>'+
+    (pages.length?'<label class="search capture-search">'+icon('search')+'<input id="discoverySearch" type="search" aria-label="페이지 주소, 메뉴명 또는 기능 검색" placeholder="페이지 주소, 메뉴명 또는 기능" value="'+escape(discoveryView(discovery).query)+'"></label>'+
       '<div id="discoveryPages">'+discoveryPageMarkup(discovery)+'</div>':
       '<p>분석할 HTML 응답이 없습니다. 이번 실행에서는 화면 기능을 확인할 수 없습니다.</p>')+'</article>';
 }
@@ -1480,8 +1484,8 @@ function featureDiscoveryOverview() {
 document.addEventListener('toggle',event=>{
   const details=event.target;
   if(!details.matches?.('[data-collected-page]')||!details.open||details.dataset.loaded) return;
-  const features=run.featureDiscovery?.pages?.[Number(details.dataset.collectedPage)]?.features||[];
-  details.querySelector('.collected-page-body').innerHTML=features.length?collectedFeatureList(features):'<p class="activity-section">이 HTML에서 화면 요소를 찾지 못했습니다.</p>';
+  const record=run.featureDiscovery?.pages?.[Number(details.dataset.collectedPage)];
+  details.querySelector('.collected-page-body').innerHTML=record?.features?.length?collectedFeatureList(record):'<p class="activity-section">이 HTML에서 화면 요소를 찾지 못했습니다.</p>';
   details.dataset.loaded='true';
 },true);
 document.addEventListener('input',event=>{

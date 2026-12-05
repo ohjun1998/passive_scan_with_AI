@@ -71,6 +71,41 @@ class CrawlFeatures(unittest.TestCase):
         snapshot, _ = collect(page)
         self.assertTrue(all(f["state"] == "unknown" and f["target"] == "" for f in snapshot["pages"][0]["features"]))
 
+    def test_visible_heading_and_enclosing_navigation_provide_menu_labels(self):
+        page = response(HOME, """
+            <div style="display:none"><h1>설정</h1></div>
+            <article><h1>고객 정보</h1></article>
+            <h1>주문 <span aria-hidden="true">PrivateCaption</span><span>목록</span></h1>
+            <nav aria-label="주문 메뉴">
+              <a href="/orders">주문내역</a>
+              <div role="navigation" aria-label="고객센터 메뉴"><a href="/help">도움말</a></div>
+              <a href="/receipts">영수증</a>
+            </nav>
+            <button>검색</button>""")
+        result, _ = collect(page)
+        observed = result["pages"][0]
+        self.assertEqual(observed["menu"], "주문 목록")
+        self.assertEqual({feature["label"]: feature.get("menu") for feature in observed["features"]},
+                         {"주문내역": "주문 메뉴", "도움말": "고객센터 메뉴", "영수증": "주문 메뉴", "검색": None})
+        self.assertNotIn("PrivateCaption", json.dumps(result))
+
+    def test_private_and_hidden_menu_labels_are_omitted(self):
+        page = response(HOME, """
+            <div hidden><h1>거래내역</h1></div>
+            <h1>Jane Doe</h1>
+            <nav hidden aria-label="설정 메뉴"><button>초기화</button></nav>
+            <nav aria-label="customer@example.com"><button>검색</button></nav>
+            <div role="menu" aria-label="Jane Projects"><button>다운로드</button></div>
+            <article><nav aria-label="고객센터 메뉴"><button>확인</button></nav></article>""")
+        result, _ = collect(page)
+        observed = result["pages"][0]
+        self.assertNotIn("menu", observed)
+        self.assertEqual([feature["label"] for feature in observed["features"]], ["검색", "다운로드", "확인"])
+        self.assertTrue(all("menu" not in feature for feature in observed["features"]))
+        report = json.dumps(result, ensure_ascii=False)
+        for label in ("거래내역", "Jane", "customer@example.com", "설정 메뉴", "고객센터 메뉴"):
+            self.assertNotIn(label, report)
+
     def test_unfamiliar_service_controls_and_accessible_names(self):
         page = response(HOME, '''
             <a href="/timetables">운행 시간표</a><a aria-labelledby="caption" href="/loans"><svg></svg></a>
