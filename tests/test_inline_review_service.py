@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 import threading
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import inline_review_service as service
 from test_inline_review_protocol import request_data
@@ -36,8 +36,8 @@ class InlineReviewServiceTests(unittest.TestCase):
         self.password = "test-only secret passphrase"
         self.start_server()
 
-    def start_server(self):
-        self.server = service.make_server("127.0.0.1", 0, self.password, self.data_dir)
+    def start_server(self, cloud_review=None):
+        self.server = service.make_server("127.0.0.1", 0, self.password, self.data_dir, cloud_review=cloud_review)
         thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         thread.start()
         self.addCleanup(self.server.server_close)
@@ -220,3 +220,76 @@ class InlineReviewServiceTests(unittest.TestCase):
             status, _, body = self.request("POST", "/api/review", request_data())
             self.assertEqual(status, 200, body)
             model.assert_called_once()
+
+    def restart_with_cloud(self, cloud):
+        self.server.shutdown()
+        self.server.server_close()
+        self.start_server(cloud)
+        self.login()
+
+    @staticmethod
+    def cloud_batch():
+        return {"version": 3, "reportId": "a" * 64, "records": [
+            {"id": "U1", "path": "/api/{value}", "parameters": ["page"], "status": "200"},
+        ]}
+
+    @patch("inline_review_service.review_request")
+    def test_cloud_batch_resumes_after_restart_and_keeps_cache_separate(self, local_model):
+        payload = self.cloud_batch()
+        local_result = {"version": 3, "model": "gpt-6.2-sol", "effort": "high", "reviews": {"U1": "check_context"}}
+        cloud_result = {"version": 3, "model": "codex-cloud", "effort": "environment", "reviews": {"U1": "obtain_evidence"}}
+        local_model.return_value = local_result
+        self.login()
+        self.assertEqual(json.loads(self.request("POST", "/api/review", payload)[2]), {"result": local_result})
+
+        cloud = Mock(cache_scope="cloud-fixture-1")
+        cloud.submit.return_value = "task_e_00000000000000000000000000000001"
+        cloud.collect.side_effect = [None, cloud_result]
+        self.restart_with_cloud(cloud)
+        self.assertNotIn("__REVIEW_ENGINE__", self.request("GET", "/connect")[2])
+        self.assertEqual(self.request("POST", "/api/result", payload)[0], 404)
+        status, _, body = self.request("POST", "/api/review", payload)
+        self.assertEqual((status, json.loads(body)), (202, {"pending": True}))
+        cloud.submit.assert_called_once_with(payload["records"])
+        cloud.collect.assert_not_called()
+
+        self.restart_with_cloud(cloud)
+        self.assertEqual(self.request("POST", "/api/review", payload)[0], 202)
+        status, _, body = self.request("POST", "/api/result", payload)
+        self.assertEqual((status, json.loads(body)), (200, {"result": cloud_result}))
+        self.assertEqual(json.loads(self.request("POST", "/api/review", payload)[2]), {"result": cloud_result})
+        cloud.submit.assert_called_once()
+        self.assertEqual(cloud.collect.call_count, 2)
+        local_model.assert_called_once()
+
+    def test_uncertain_submission_is_not_created_again(self):
+        payload = self.cloud_batch()
+        cloud = Mock(cache_scope="cloud-uncertain")
+        cloud.submit.side_effect = service.CloudReviewError("Cloud 제출 여부를 확인할 수 없습니다.")
+        self.restart_with_cloud(cloud)
+        self.assertEqual(self.request("POST", "/api/review", payload)[0], 502)
+        self.restart_with_cloud(cloud)
+        for endpoint in ("/api/review", "/api/result"):
+            status, _, body = self.request("POST", endpoint, payload)
+            self.assertEqual(status, 502)
+            self.assertIn("제출 여부", body)
+        cloud.submit.assert_called_once()
+        cloud.collect.assert_not_called()
+
+    def test_confirmed_rejections_and_terminal_failures_can_be_retried_explicitly(self):
+        payload = self.cloud_batch()
+        cloud = Mock(cache_scope="cloud-retry")
+        cloud.submit.side_effect = [service.CloudSubmissionRejected("Cloud 로그인 연결이 필요합니다."),
+                                    "task_e_first", "task_e_retry"]
+        cloud.collect.side_effect = [service.CloudReviewError("Cloud 조회 실패"),
+                                     service.CloudTaskFailed("Cloud 작업 실패")]
+        self.restart_with_cloud(cloud)
+        self.assertEqual(self.request("POST", "/api/review", payload)[0], 502)
+        self.assertEqual(self.request("POST", "/api/result", payload)[0], 404)
+        self.assertEqual(self.request("POST", "/api/review", payload)[0], 202)
+        self.assertEqual(self.request("POST", "/api/result", payload)[0], 502)
+        self.assertEqual(self.request("POST", "/api/result", payload)[0], 502)
+        self.assertEqual(self.request("POST", "/api/result", payload)[0], 404)
+        self.assertEqual(self.request("POST", "/api/review", payload)[0], 202)
+        self.assertEqual(cloud.submit.call_count, 3)
+        self.assertEqual(cloud.collect.call_count, 2)

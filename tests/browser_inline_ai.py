@@ -9,7 +9,7 @@ import shutil
 from tempfile import TemporaryDirectory
 import threading
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -550,3 +550,53 @@ class InlineAiBrowserTests(unittest.TestCase):
                 expect(page.locator("#inlineAiV3Completed")).to_have_text("61")
                 context.close()
                 browser.close()
+
+    def test_cloud_batch_is_submitted_once_then_polled_and_displayed_in_the_same_report(self):
+        write_dashboard(self.report, [url_review_run(3)])
+        password = "private cloud bridge fixture password"
+        cloud = Mock(cache_scope="browser-cloud-fixture")
+        cloud.submit.return_value = "task_e_00000000000000000000000000000001"
+        result = {"version": 3, "model": "codex-cloud", "effort": "environment",
+                  "reviews": {f"U{i}": "check_context" for i in range(1, 4)}}
+        cloud.collect.side_effect = [None, result]
+        server = make_server("127.0.0.1", 0, password, self.report.parent / "private-cloud-store",
+                             cloud_review=cloud)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 5)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        origin = server.public_origin
+        with sync_playwright() as playwright:
+            browser = self.launch(playwright)
+            context = browser.new_context()
+
+            def route(request):
+                if request.request.url.startswith((origin + "/", "file://")):
+                    request.continue_()
+                else:
+                    request.abort()
+
+            context.route("**/*", route)
+            page = context.new_page()
+            page.goto(self.report.as_uri())
+            self.open_menu(page, legacy=False)
+            page.locator("#inlineAiV3Service").fill(origin)
+            page.locator("#inlineAiV3Consent").check()
+            with page.expect_popup() as opened:
+                page.locator("#inlineAiV3Run").click()
+            popup = opened.value
+            popup.locator("#password").fill(password)
+            popup.locator("#submit").click()
+            expect(popup.locator("#approve")).to_have_text("Codex Cloud 검토 실행")
+            expect(page.locator("#inlineAiV3Provider")).to_have_text("Codex Cloud")
+            cloud.submit.assert_not_called()
+            popup.locator("#approve").click()
+            expect(page.locator("#inlineAiV3Status")).to_contain_text("Codex Cloud 결과")
+            expect(page.locator("#inlineAiV3Completed")).to_have_text("3", timeout=15000)
+            expect(page.locator("#inlineAiV3ResultProvider")).to_have_text("Codex Cloud")
+            cloud.submit.assert_called_once()
+            self.assertEqual(cloud.collect.call_count, 2)
+            self.assertNotIn("fixture-private", json.dumps(cloud.submit.call_args.args[0]))
+            context.close()
+            browser.close()

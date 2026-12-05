@@ -35,6 +35,18 @@ python inline_review_service.py --data-dir /비공개/결과저장위치
 
 HTTPS 프록시는 원래 `Host` 헤더를 유지하고 `/connect`와 `/api/`를 같은 출처로 전달해야 합니다. 모델 응답에 최대 240초가 걸릴 수 있으므로 프록시의 응답 대기 시간을 5분 이상으로 설정하세요. 팝업과 원래 보고서가 통신해야 하므로 이 서비스에는 `Cross-Origin-Opener-Policy: same-origin`을 추가하지 않습니다. HTTP 포트를 인터넷에 직접 노출하지 말고 프록시만 접근하도록 설정합니다.
 
+## Codex Cloud에서 실행하기
+
+실행부의 ChatGPT 계정으로 `codex cloud`를 열어 CLI에서 사용할 수 있는 Cloud 환경의 ID를 확인합니다. 검토 전용 환경의 브랜치를 선택하고 작업 중 인터넷 접근을 끕니다. Docker 실행부에는 아래 `--cloud-env`와 `--cloud-branch`를 기존 이미지 실행 인자에 추가합니다.
+
+```bash
+python inline_review_service.py --cloud-env ENV_ID --cloud-branch maim
+```
+
+`ENV_ID`와 `maim`을 해당 Cloud 환경의 값으로 바꿉니다. HTTPS 배포에서는 기존 `--public-origin`과 영속 결과 저장 위치를 함께 지정합니다. 실행부 옵션에서 Cloud 환경을 지정하면 URL 단위 **AI 검토**가 `codex cloud exec`로 제출됩니다. 승인 창에서 **Codex Cloud 검토 실행**을 누르면 60건 이하의 배치마다 작업이 차례로 생성됩니다. 모델·추론 설정은 Cloud 환경을 따릅니다. [Codex Cloud CLI 문서](https://learn.chatgpt.com/docs/developer-commands?surface=cli#codex-cloud)
+
+실행부는 작업 ID를 보관하며 Cloud 작업의 결과 JSON을 `codex cloud diff`로 읽어 검증합니다. 결과는 완료한 배치부터 같은 HTML의 **AI 검토** 메뉴에 표시됩니다. 팝업을 닫거나 실행부가 재시작되면 **AI 검토 실행**을 다시 눌러 마지막으로 제출한 배치부터 이어갈 수 있습니다. **저장 결과 불러오기**는 이미 제출된 작업의 결과를 확인합니다. 제출 결과가 불명확할 때는 Codex Cloud 작업 목록에서 해당 작업의 생성 여부를 확인하세요.
+
 ## 사용할 때
 
 1. 최신 보고서의 **AI 검토** 메뉴를 엽니다.

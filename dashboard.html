@@ -2259,7 +2259,7 @@ function inlineAiState(report=run){
     let service='';
     try{service=localStorage.getItem('passive-ai-service')||'';}catch{}
     inlineAiStates.set(report,{selected:new Set(inlineAiEligible(report).slice(0,20)),service,status:'전송할 경로 예시를 확인하고 동의한 뒤 실행하세요.',reportId:'',result:null,resultIds:[],storage:false,hashStarted:false,consent:false,legacy:false,
-      urlReview:{scope:null,reportId:'',hashStarted:false,consent:false,status:'전송할 내용을 확인하고 동의한 뒤 실행하세요.',previewIndex:0,resultIndex:0,results:new Map(),completed:0}});
+      urlReview:{scope:null,reportId:'',hashStarted:false,consent:false,status:'전송할 내용을 확인하고 동의한 뒤 실행하세요.',previewIndex:0,resultIndex:0,provider:null,resultSource:null,results:new Map(),completed:0}});
   }
   return inlineAiStates.get(report);
 }
@@ -2534,10 +2534,15 @@ function inlineAiV3PreviewMarkup(state,scope){
   return inlineAiV3BatchControls('preview',state.previewIndex,scope.batchCount)+
     '<pre class="inline-ai-payload" id="inlineAiV3Preview">'+escape(JSON.stringify(inlineAiV3Batch(state.previewIndex,scope),null,2))+'</pre>';
 }
+function inlineAiV3ProviderLabel(provider){
+  if(provider==='codex-cloud')return 'Codex Cloud';
+  if(provider==='codex-cli')return 'ChatGPT 구독 · gpt-6.2-sol · high';
+  return 'ChatGPT 구독';
+}
 function inlineAiV3ResultsMarkup(state,scope){
   if(!state.completed)return '<div class="inline-ai-none">AI 검토를 완료한 URL이 여기에 표시됩니다.</div>';
   const index=state.resultIndex,batch=state.results.get(index);
-  return '<p class="inline-ai-count">ChatGPT 구독 · gpt-6.2-sol · high</p>'+inlineAiV3BatchControls('result',index,scope.batchCount)+
+  return '<p class="inline-ai-count" id="inlineAiV3ResultProvider">'+inlineAiV3ProviderLabel(state.provider)+'</p>'+inlineAiV3BatchControls('result',index,scope.batchCount)+
     (batch?'<ul class="inline-ai-review-rows">'+inlineAiV3Batch(index,scope).map(({id,path,status,parameters})=>
       '<li><button type="button" class="link-btn" data-inline-ai-v3-url="'+id+'">'+escape(path)+' · 저장 기록 보기 ›</button>'+
       '<p class="inline-ai-count">'+id+' · HTTP '+escape(status==='unrecorded'?'미기록':status)+' · 파라미터 이름 '+escape(parameters.join(', ')||'없음')+'</p>'+
@@ -2547,8 +2552,9 @@ function inlineAiV3Overview(){
   const state=inlineAiState().urlReview,scope=inlineAiV3Scope(),busy=inlineAiPending?.report===run;
   prepareInlineAiV3();
   const disabled=busy||!state.reportId||!scope.rows.length||!state.consent?' disabled':'';
+  const provider=busy&&inlineAiPending.provider?inlineAiPending.provider:state.provider;
   return intro('AI 검토','기존 보고서에 수집된 URL 기록을 최대 60개씩 검토합니다.')+
-    '<div class="inline-ai-layout"><article class="panel inline-ai-panel"><span class="inline-ai-model">'+icon('ai')+' ChatGPT 구독 · gpt-6.2-sol · high</span><h2>검토 범위</h2>'+
+    '<div class="inline-ai-layout"><article class="panel inline-ai-panel"><span class="inline-ai-model">'+icon('ai')+' <span id="inlineAiV3Provider">'+inlineAiV3ProviderLabel(provider)+'</span></span><h2>검토 범위</h2>'+
     '<p id="inlineAiV3ScopeMode">'+(scope.keywordMode?'수집 URL이 1,000개 이상이므로 주요 키워드가 일치한 기록을 검토합니다.':'수집 URL이 1,000개 미만이므로 검토 가능한 전체 기록을 검토합니다.')+'</p>'+
     '<dl class="inline-ai-scope"><div><dt>고유 URL</dt><dd id="inlineAiV3Total">'+scope.total.toLocaleString()+'</dd></div>'+
     (scope.excluded?'<div><dt>검토 제외</dt><dd id="inlineAiV3Excluded">'+scope.excluded.toLocaleString()+'</dd></div>':'')+
@@ -2557,7 +2563,7 @@ function inlineAiV3Overview(){
     (scope.rows.length?'<details id="inlineAiV3Disclosure"><summary>전송할 기록 보기</summary><p>마스킹한 경로, 파라미터 이름과 저장된 HTTP 상태를 보냅니다. 경로를 표시할 수 없는 항목은 마스킹 표시와 상태가 포함됩니다.</p>'+
       '<div id="inlineAiV3PreviewContent">'+inlineAiV3PreviewMarkup(state,scope)+'</div></details>':
       '<p class="inline-ai-none">'+(scope.keywordMode?'보고서에 주요 키워드 일치 기록이 없습니다.':'AI 검토에 보낼 URL 기록이 없습니다.')+'</p>')+'</article>'+
-    '<article class="panel inline-ai-panel"><h2>비공개 AI 연결</h2><p>연결 창에서 서비스에 로그인한 뒤 검토를 승인하세요. 검토는 이미 저장된 자료로 진행됩니다.</p>'+
+    '<article class="panel inline-ai-panel"><h2>비공개 AI 연결</h2><p>연결 창에서 검토 방식을 확인하고 승인하세요. Codex Cloud 실행부는 저장된 기록을 최대 60개씩 작업으로 제출합니다.</p>'+
     '<label class="inline-ai-service" for="inlineAiV3Service">서비스 주소<input id="inlineAiV3Service" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://비공개-서비스-주소" value="'+escape(inlineAiState().service)+'"'+(busy?' disabled':'')+'></label>'+
     '<label class="inline-ai-consent"><input id="inlineAiV3Consent" type="checkbox"'+(state.consent?' checked':'')+(busy?' disabled':'')+'><span>마스킹된 기록을 비공개 실행부와 ChatGPT 구독 모델에 전달하는 데 동의합니다.</span></label>'+
     '<div class="inline-ai-actions"><button type="button" class="select primary" id="inlineAiV3Run"'+disabled+'>AI 검토 실행</button><button type="button" class="select" id="inlineAiV3Restore"'+disabled+'>저장 결과 불러오기</button>'+
@@ -2627,16 +2633,18 @@ function startInlineAi(operation){
     beginInlineAi({...connection,origin,report,ids,groups,operation,reportId:state.reportId,sent:false});
   }catch(error){state.status=String(error.message||'서비스를 연결하지 못했습니다.').slice(0,300);render();}
 }
-function inlineAiV3ValidateResult(result,records){
+function inlineAiV3ValidateResult(result,records,provider='codex-cli'){
   const object=value=>value&&typeof value==='object'&&!Array.isArray(value);
+  const [model,effort]=provider==='codex-cloud'?['codex-cloud','environment']:['gpt-6.2-sol','high'];
   if(!object(result)||Object.keys(result).sort().join(',')!=='effort,model,reviews,version'||result.version!==3||
-    result.model!=='gpt-6.2-sol'||result.effort!=='high'||!object(result.reviews)||Object.keys(result.reviews).length!==records.length)return null;
+    result.model!==model||result.effort!==effort||!object(result.reviews)||Object.keys(result.reviews).length!==records.length)return null;
   const reviews=result.reviews;
   if(!records.every(({id})=>Object.hasOwn(reviews,id)&&typeof reviews[id]==='string'&&Object.hasOwn(inlineAiUrlNotes,reviews[id])))return null;
   return Object.fromEntries(records.map(({id})=>[id,reviews[id]]));
 }
 function inlineAiV3Progress(pending,state,changedIndex){
   if(run!==pending.report||view!=='aiReview'||inlineAiState().legacy)return;
+  $('inlineAiV3Provider').textContent=inlineAiV3ProviderLabel(pending.provider??state.provider);
   $('inlineAiV3Status').textContent=state.status;
   $('inlineAiV3Completed').textContent=state.completed.toLocaleString();
   if(changedIndex===state.resultIndex)$('inlineAiV3ResultContent').innerHTML=inlineAiV3ResultsMarkup(state,pending.scope);
@@ -2649,9 +2657,21 @@ function inlineAiV3Message(pending,data){
     if(!Array.isArray(data.versions)||!data.versions.includes(3)){
       finishInlineAi('URL 단위 검토를 사용하려면 비공개 실행부를 최신 버전으로 업데이트하세요.',true);return;
     }
+    const provider=data.provider===undefined?'codex-cli':data.provider;
+    if(provider!=='codex-cli'&&provider!=='codex-cloud'){
+      finishInlineAi('연결 창에서 지원하는 검토 방식을 확인할 수 없습니다.',true);return;
+    }
+    const serviceScope=data.scope===undefined?'':data.scope;
+    if(typeof serviceScope!=='string'||(serviceScope!==''&&(provider!=='codex-cloud'||!/^[a-f0-9]{64}$/.test(serviceScope)))){
+      finishInlineAi('연결 창에서 사용하는 검토 환경을 확인할 수 없습니다.',true);return;
+    }
+    pending.provider=provider;
+    pending.resultSource=JSON.stringify([pending.origin,provider,serviceScope]);
     pending.sent=true;
     inlineAiWatch(pending);
-    reply('passive-ai-url-request',{operation,reportId,total:scope.rows.length,batchCount:scope.batchCount,preview:inlineAiV3Batch(0,scope)});
+    if(provider==='codex-cloud')state.status='Codex Cloud 연결을 확인했습니다. 연결 창에서 검토를 승인하세요.';
+    inlineAiV3Progress(pending,state);
+    reply('passive-ai-url-request',{operation,reportId,provider,scope:serviceScope,total:scope.rows.length,batchCount:scope.batchCount,preview:inlineAiV3Batch(0,scope)});
     return;
   }
   if(!pending.sent)return;
@@ -2661,7 +2681,9 @@ function inlineAiV3Message(pending,data){
   if(data.reportId!==reportId)return;
   if(data.type==='passive-ai-url-complete'){
     if(pending.nextIndex!==scope.batchCount||pending.records)return;
-    finishInlineAi((operation==='restore'?'저장된 결과를 확인했습니다. ':'검토를 완료했습니다. ')+state.completed.toLocaleString()+' / '+scope.rows.length.toLocaleString()+'개');
+    const phase=operation==='restore'?'저장된 결과를 확인했습니다. ':
+      pending.provider==='codex-cloud'?'Codex Cloud 검토를 완료했습니다. ':'검토를 완료했습니다. ';
+    finishInlineAi(phase+state.completed.toLocaleString()+' / '+scope.rows.length.toLocaleString()+'개');
     return;
   }
   if(!Number.isSafeInteger(data.index)||data.index!==pending.nextIndex||data.index>=scope.batchCount)return;
@@ -2669,14 +2691,29 @@ function inlineAiV3Message(pending,data){
     if(pending.records)return;
     inlineAiWatch(pending);
     pending.records=inlineAiV3Batch(data.index,scope);
-    state.status=(operation==='restore'?'저장 결과 확인 중':'AI 검토 중')+' · 배치 '+(data.index+1).toLocaleString()+' / '+scope.batchCount.toLocaleString();
-    inlineAiV3Progress(pending,state);
+    const changedSource=state.resultSource!==pending.resultSource;
+    if(changedSource){
+      state.resultSource=pending.resultSource;
+      state.provider=pending.provider;
+      state.results.clear();
+      state.completed=0;
+      state.resultIndex=0;
+    }
+    const phase=operation==='restore'?'저장 결과 확인 중':pending.provider==='codex-cloud'?'Codex Cloud 검토 중':'AI 검토 중';
+    state.status=phase+' · 배치 '+(data.index+1).toLocaleString()+' / '+scope.batchCount.toLocaleString();
+    inlineAiV3Progress(pending,state,changedSource?state.resultIndex:undefined);
     reply('passive-ai-url-batch',{index:data.index,payload:{version:3,reportId,records:pending.records}});
     return;
   }
   if(!pending.records)return;
+  if(data.type==='passive-ai-url-progress'&&pending.provider==='codex-cloud'){
+    inlineAiWatch(pending);
+    state.status='Codex Cloud 결과 대기 중 · 배치 '+(data.index+1).toLocaleString()+' / '+scope.batchCount.toLocaleString();
+    inlineAiV3Progress(pending,state);
+    return;
+  }
   if(data.type==='passive-ai-url-result'){
-    const result=inlineAiV3ValidateResult(data.result,pending.records);
+    const result=inlineAiV3ValidateResult(data.result,pending.records,pending.provider);
     if(!result){finishInlineAi('요청한 URL과 일치하는 검토 결과를 받지 못했습니다.',true);return;}
     if(!state.results.size)state.resultIndex=data.index;
     if(!state.results.has(data.index))state.completed+=pending.records.length;

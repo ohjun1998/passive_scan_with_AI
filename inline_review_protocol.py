@@ -148,7 +148,6 @@ def result_schema(ids, samples=None):
 
 def review_records(records):
     ids = [record["id"] for record in records]
-    allowed_ids = set(ids)
     properties = {"id": {"type": "string", "enum": ids},
                   "check": {"type": "string", "enum": list(CHECKS)}}
     items = {"type": "object", "properties": properties,
@@ -156,6 +155,13 @@ def review_records(records):
     schema = {"type": "object", "properties": {"advice": {"type": "array", "items": items}},
               "required": ["advice"], "additionalProperties": False}
     decision = chatgpt_qa.infer(RECORD_PROMPT, {"records": records}, schema, reasoning_effort="high")
+    return {"version": RECORD_VERSION, "model": chatgpt_qa.MODEL, "effort": "high",
+            "reviews": validate_record_decision(records, decision)}
+
+
+def validate_record_decision(records, decision):
+    ids = [record["id"] for record in records]
+    allowed_ids = set(ids)
     message = "모델의 URL 기록 검토 결과 형식이 올바르지 않습니다."
     if (not isinstance(decision, dict) or set(decision) != {"advice"}
             or not isinstance(decision["advice"], list) or len(decision["advice"]) != len(ids)):
@@ -167,8 +173,7 @@ def review_records(records):
                 or item["id"] in reviews or not isinstance(item["check"], str) or item["check"] not in CHECKS):
             raise chatgpt_qa.SubscriptionError(message)
         reviews[item["id"]] = item["check"]
-    return {"version": RECORD_VERSION, "model": chatgpt_qa.MODEL, "effort": "high",
-            "reviews": {record_id: reviews[record_id] for record_id in ids}}
+    return {record_id: reviews[record_id] for record_id in ids}
 
 
 def review_request(payload):
