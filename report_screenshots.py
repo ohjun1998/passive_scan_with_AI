@@ -1,15 +1,18 @@
-"""Keep screenshot files and their recorded URLs inside portable HTML reports."""
+"""Keep recorded screenshot destinations and bound the size of portable image data."""
 import base64
 import argparse
 import json
 from pathlib import Path, PureWindowsPath
 import re
 import sqlite3
+from stat import S_ISREG
 from urllib.parse import urlsplit
 
 
 IMAGE_TYPES = {".jpg": "jpeg", ".jpeg": "jpeg", ".png": "png", ".webp": "webp"}
 DATA_IMAGE = re.compile(r"data:image/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}")
+MAX_EMBEDDED_BYTES = 8 * 1024 * 1024
+MAX_MANIFEST_BYTES = 5 * 1024 * 1024
 
 
 def image_name(name):
@@ -76,48 +79,75 @@ def merge_manifests(directory, output):
     return mapping
 
 
-def embedded_assets(run):
+def recorded_assets(run):
     assets = run.get("imageAssets")
     if not isinstance(assets, dict):
         return {}
-    return {name: {"src": entry["src"], "url": screenshot_url(entry.get("url"))}
-            for name, entry in assets.items()
-            if image_name(name) and name in run.get("images", []) and isinstance(entry, dict)
-            and isinstance(entry.get("src"), str) and DATA_IMAGE.fullmatch(entry["src"])}
+    names = {name for name in run.get("images", []) if image_name(name)}
+    verified = {}
+    for name, entry in assets.items():
+        if name not in names or not isinstance(entry, dict):
+            continue
+        source, url = entry.get("src"), screenshot_url(entry.get("url"))
+        if isinstance(source, str) and DATA_IMAGE.fullmatch(source):
+            verified[name] = {"src": source, "url": url}
+        elif url:
+            verified[name] = {"url": url}
+    return verified
+
+
+def embedded_assets(run):
+    return {name: entry for name, entry in recorded_assets(run).items() if "src" in entry}
 
 
 def screenshot_assets(run, directory=None):
-    assets = embedded_assets(run)
+    assets = recorded_assets(run)
     if directory is None:
         return assets
     gallery = directory / "screenshot_report"
     images = gallery / "images"
-    if gallery.is_symlink() or images.is_symlink() or not images.is_dir():
+    if gallery.is_symlink() or images.is_symlink():
         return assets
     manifest = gallery / "manifest.json"
     mapping = {}
     if manifest.is_file() and not manifest.is_symlink():
         try:
-            recorded = json.loads(manifest.read_text(encoding="utf-8"))
+            with manifest.open("rb") as stream:
+                contents = stream.read(MAX_MANIFEST_BYTES + 1)
+            recorded = json.loads(contents) if len(contents) <= MAX_MANIFEST_BYTES else None
             if isinstance(recorded, dict):
                 mapping = recorded
         except (OSError, ValueError):
             pass
-    for name in run.get("images", []):
-        if not image_name(name):
-            continue
+    candidates = []
+    for name in dict.fromkeys(name for name in run.get("images", []) if image_name(name)):
+        if name in mapping:
+            url = screenshot_url(mapping[name])
+            if url or name in assets:
+                assets.setdefault(name, {})["url"] = url
         path = images / name
-        if not path.is_file() or path.is_symlink():
-            continue
         try:
-            source = base64.b64encode(path.read_bytes()).decode("ascii")
+            info = path.lstat()
         except OSError:
             continue
-        if not source:
+        if S_ISREG(info.st_mode) and info.st_size:
+            candidates.append((path, info.st_size))
+    # For a large capture set keep the original files alongside the report. This
+    # preserves their recorded links without duplicating gigabytes in the HTML.
+    if sum(size for _, size in candidates) > MAX_EMBEDDED_BYTES:
+        return assets
+    for path, size in candidates:
+        try:
+            with path.open("rb") as stream:
+                pixels = stream.read(size + 1)
+        except OSError:
             continue
+        if len(pixels) != size:
+            continue
+        source = base64.b64encode(pixels).decode("ascii")
         mime = IMAGE_TYPES[path.suffix.lower()]
-        url = screenshot_url(mapping[name]) if name in mapping else assets.get(name, {}).get("url", "")
-        assets[name] = {"src": f"data:image/{mime};base64,{source}", "url": url}
+        url = assets.get(path.name, {}).get("url", "")
+        assets[path.name] = {"src": f"data:image/{mime};base64,{source}", "url": url}
     return assets
 
 

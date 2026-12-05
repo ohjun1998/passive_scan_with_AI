@@ -11,6 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from playwright.sync_api import sync_playwright, expect
+from browser_report_navigation import choose_report_page
 from feature_walk import exercise, run as run_features
 from report_dashboard import read_dashboard
 
@@ -110,11 +111,11 @@ class FeatureBrowserTests(unittest.TestCase):
                 browser = pw.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
                 report = browser.new_page()
                 report.goto(path.as_uri())
-                summary = report.locator("html[data-screen=dashboard] #runSelect")
+                summary = report.locator("html[data-screen=dashboard] #content")
                 expect(summary).to_be_visible()
                 expect(report.locator(".feature-group")).to_have_count(0)
-                report.get_by_role("button", name="기능별 요청·응답", exact=True).click()
-                expect(report.get_by_role("heading", name="기능별 요청·응답", level=1)).to_be_visible()
+                choose_report_page(report, "실제 요청·응답")
+                expect(report.get_by_role("heading", name="실제 요청·응답", level=1)).to_be_visible()
                 expect(report.get_by_role("heading",name="기능 점검 범위")).to_be_visible()
                 expect(report.locator(".activity-group").first).to_be_attached()
                 phase = report.locator("#evidence-0-detail-1")
@@ -122,7 +123,7 @@ class FeatureBrowserTests(unittest.TestCase):
                 report.locator(".coverage-state summary").filter(has_text="실행 확인").first.click()
                 report.get_by_role("button",name="동작과 통신 열기").first.click()
                 expect(report.locator(".exchange summary").filter(has_text="GET /detail")).to_have_count(1)
-                report.get_by_role("button", name="대시보드", exact=True).click()
+                choose_report_page(report, "대시보드")
                 expect(summary).to_be_visible()
                 expect(report.locator(".exchange")).to_have_count(0)
                 browser.close()

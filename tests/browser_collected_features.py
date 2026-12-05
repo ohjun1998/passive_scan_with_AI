@@ -44,7 +44,7 @@ class CollectedFeaturesViewerTests(unittest.TestCase):
                         page.on("request", lambda request: requests.append(request.url))
                         for path in (empty, report):
                             page.goto(path.as_uri())
-                            choose_report_page(page, "기능별 요청·응답")
+                            choose_report_page(page, "화면 요소 관찰")
                             expect(page.get_by_role("heading", name="크롤링에서 발견한 기능")).to_be_visible()
                             if path == empty:
                                 expect(page.get_by_text("분석할 HTML 응답이 없습니다.", exact=False)).to_be_visible()
@@ -59,9 +59,13 @@ class CollectedFeaturesViewerTests(unittest.TestCase):
                         expect(page.locator(".missing-proof")).to_contain_text("일부만 수집된 자료 1건")
                         expect(page.locator(".missing-proof")).to_contain_text("읽지 못했거나 누락된 수집 자료 2건")
                         self.assertFalse(page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"))
+                        choose_report_page(page, "실제 요청·응답")
+                        expect(page.locator("[data-collected-page]")).to_have_count(0)
+                        expect(page.locator(".exchange")).to_have_count(0)
+                        choose_report_page(page, "실행 정보")
                         page.locator("#runSelect").select_option("1")
-                        expect(page.locator("html[data-screen=dashboard] #runSelect")).to_be_visible()
-                        expect(page.locator('[data-view="features"]')).to_have_count(0)
+                        choose_report_page(page, "화면 요소 관찰")
+                        expect(page.locator("[data-collected-page]")).to_have_count(0)
                         self.assertFalse(any(url.startswith(("https:", "http:")) for url in requests))
                         page.close()
             finally:
