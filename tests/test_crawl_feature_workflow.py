@@ -9,7 +9,7 @@ import unittest
 
 from report_dashboard import read_dashboard
 from test_feature_walk_report import walk_fixture, HOST as CATALOG_HOST
-from txt_to_excel import build_advanced_excel_report
+from txt_to_excel import build_advanced_excel_report, get_safe_domain, read_crawl_features
 
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -95,6 +95,7 @@ esac
         self.assertNotIn("featureWalk", current)
         pages = current["featureDiscovery"]["pages"]
         self.assertTrue(any(page["url"] == HOME_URL for page in pages))
+        self.assertTrue(all(page["scopeTarget"] == HOST for page in pages))
         features = [feature for page in pages for feature in page["features"]]
         self.assertTrue(any(f["label"] == "결재함" and f["state"] == "observed" for f in features))
         self.assertTrue(any(f["label"] == "승인" and f["state"] == "state_change" for f in features))
@@ -103,6 +104,25 @@ esac
         off_report = build_advanced_excel_report(workspace=enabled, output_dir=enabled / "off-report",
                                                  offline=True, include_excel=False)
         self.assertNotIn("featureDiscovery", read_dashboard(off_report)[0])
+
+    def test_reports_distinguish_overlapping_collection_targets(self):
+        results = self.root / "results"
+        results.mkdir()
+        exact = "docs.office.example"
+        wildcard = "*.office.example"
+        url = f"https://{exact}/help"
+        shard = {"version": 1, "limitations": {}, "pages": [
+            {"url": url, "scopeTarget": "unverified.example", "features": []},
+            {"url": "https://other.example/help", "features": []},
+        ]}
+        for target in (exact, wildcard):
+            prefix = get_safe_domain(target)
+            (results / f"{prefix}_katana_00.txt").write_text(url + "\n", encoding="utf-8")
+            (results / f"{prefix}_features_00.json").write_text(json.dumps(shard), encoding="utf-8")
+
+        pages = read_crawl_features(results, (exact, wildcard))["pages"]
+        self.assertEqual([(page["url"], page["scopeTarget"]) for page in pages],
+                         [(url, wildcard), (url, exact)])
 
     def test_generic_site_and_imported_walk_share_one_report(self):
         work = self.collect("mixed", "full", "true")

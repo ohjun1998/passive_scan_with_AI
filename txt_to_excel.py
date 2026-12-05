@@ -197,7 +197,7 @@ def read_crawl_features(results, targets):
                 if len(pages) >= 1000:
                     limits["pagesTruncated"] = 1
                     break
-                pages.append(page)
+                pages.append({**page, "scopeTarget": target})
     return {"pages": pages, "limitations": dict(limits), "missingInputs": missing, "partialInputs": partial}
 
 
