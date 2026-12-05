@@ -704,6 +704,13 @@ html[data-screen=dashboard] .kpis>.kpi{min-height:118px;padding:15px}html[data-s
 .gallery-pickers{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.gallery-picker{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel-solid);color:var(--text);font-size:13px;cursor:pointer;overflow:hidden}
 .gallery-picker input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.gallery-picker:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .gallery-page-top{padding:10px 16px;border-bottom:1px solid var(--line);color:var(--muted);font-size:12px}.capture-search{margin:14px 0}.capture-search input{width:100%;min-width:0}
+.inline-ai-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.72fr);gap:16px;align-items:start}
+.inline-ai-panel{padding:clamp(16px,2vw,24px);min-width:0}.inline-ai-panel h2,.inline-ai-panel h3{margin:0 0 10px}.inline-ai-panel p{color:var(--muted);font-size:13px;line-height:1.65}
+.inline-ai-service{display:grid;gap:7px;margin:16px 0;font-size:13px;font-weight:650}.inline-ai-service input{box-sizing:border-box;width:100%;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--text);background:var(--bg);font:400 13px var(--mono)}
+.inline-ai-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.inline-ai-actions button{min-height:44px}.inline-ai-actions .primary{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:700}.inline-ai-actions button:disabled{opacity:.5;cursor:default}
+.inline-ai-status{border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.65;overflow-wrap:anywhere}.inline-ai-model{display:inline-flex;gap:6px;align-items:center;margin:0 0 12px;color:var(--accent);font-size:12px;font-weight:650}.inline-ai-count{color:var(--muted);font-size:13px}.inline-ai-groups{list-style:none;padding:0;margin:14px 0;display:grid;gap:8px;max-height:420px;overflow:auto;overscroll-behavior:contain}.inline-ai-groups li{border:1px solid var(--line);border-radius:12px;background:var(--bg)}.inline-ai-groups label{display:flex;gap:10px;padding:12px;align-items:start;cursor:pointer}.inline-ai-groups input{margin-top:5px;accent-color:var(--accent);width:17px;height:17px;flex:none}.inline-ai-groups strong,.inline-ai-groups small{display:block;overflow-wrap:anywhere}.inline-ai-groups small{margin-top:3px;color:var(--muted);font-size:12px}.inline-ai-selection{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.inline-ai-selection .link-btn{font-size:12px;min-height:36px}
+.inline-ai-results{margin-top:16px}.inline-ai-result{padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--panel-solid);margin-top:10px}.inline-ai-result-head{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}.inline-ai-result h3{font-size:15px;margin:8px 0 3px;overflow-wrap:anywhere}.inline-ai-result p,.inline-ai-result li{font-size:13px;color:var(--muted);line-height:1.65}.inline-ai-result ul{margin:10px 0 0;padding-left:20px}.inline-ai-priority{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:4px 9px;font-size:12px;color:var(--accent);background:var(--accent-bg)}.inline-ai-privacy{margin:0;padding-left:18px;color:var(--muted);font-size:13px;line-height:1.8}.inline-ai-panel details summary{cursor:pointer;font-size:13px;font-weight:650}.inline-ai-panel code{overflow-wrap:anywhere}.inline-ai-none{border:1px dashed var(--line);border-radius:15px;padding:24px;text-align:center;color:var(--muted)}
+@media(max-width:760px){.inline-ai-layout{grid-template-columns:minmax(0,1fr)}.inline-ai-groups{max-height:320px}.inline-ai-result{padding:15px}.inline-ai-actions button{flex:1 1 145px}}
 </style></head>
 <body>
 <div class="shell">
@@ -790,7 +797,7 @@ const reports = readReportRuns();
 const sections = [
   {label:'요약',icon:'dashboard',pages:[['dashboard','대시보드','dashboard']]},
   {label:'자산',icon:'asset',pages:[['urls','URL 목록','url'],['assets','호스트','asset'],['scope','대상별 통계','status'],['extra','원본 표','js']]},
-  {label:'검토함',icon:'shield',pages:[['risk','규칙 일치','shield'],['ai','담당자 검토','ai'],['exclusions','검사 제외','shield'],['secrets','민감정보','shield']]},
+  {label:'검토함',icon:'shield',pages:[['risk','규칙 일치','shield'],['aiReview','AI 검토','ai'],['ai','담당자 검토','ai'],['exclusions','검사 제외','shield'],['secrets','민감정보','shield']]},
   {label:'수집 자료',icon:'image',pages:[['featureDiscovery','화면 요소 관찰','asset'],['features','실제 요청·응답','url'],['gallery','스크린샷','image']]},
   {label:'실행 기록',icon:'clock',pages:[['runs','실행 정보','clock'],['changes','이전 실행 비교','change']]},
 ];
@@ -798,7 +805,7 @@ const archiveMenus=[
   ['dashboard','대시보드','dashboard'], ['archiveAssets','프로그램 범위와 자산','asset'],
   ['archivePaths','경로와 입력 조합','url'], ['archiveSources','수집 출처','clock'],
   ['archiveBusiness','업무와 API 근거','js'], ['archiveChanges','이전 실행과 비교','change'],
-  ['runs','실행 이력','clock'], ['settings','설정','settings']
+  ['aiReview','AI 검토','ai'], ['runs','실행 이력','clock'], ['settings','설정','settings']
 ];
 function reportMenus() {
   return run.archiveRecon ? archiveMenus : sections.flatMap(section=>section.pages);
@@ -2065,6 +2072,7 @@ function render() {
   table=view==='changes'&&run.historyComparison?.state!=='compared'?null:makeTable();
   let body;
   if (view==='dashboard') body=overview();
+  else if (view==='aiReview') body=inlineAiOverview();
   else if (view==='featureDiscovery') body=featureDiscoveryOverview();
   else if (view==='features') body=featureOverview();
   else if (view==='gallery') body=intro(title)+gallery();
@@ -2131,6 +2139,7 @@ function go(key, patch=null, remember=true) {
 }
 function chooseRun(i, destination=view) {
   if(!Number.isInteger(i)||!reports[i]) return;
+  if(inlineAiPending) finishInlineAi('보고서가 변경되어 화면 연결을 종료했습니다. 이미 시작한 검토는 저장 결과에서 확인할 수 있습니다.');
   current=i;selected.clear();extraIndex=0;viewState.clear();
   reviewScope='active';assetType='';assetExtension='';assetHost='';urlEvidenceFilter='';urlFunction='';
   indexRun();go(destination,null,false);
@@ -2220,8 +2229,239 @@ const candidateAiNoteLabels=Object.freeze({
   verify_rule:'이름이나 확장자 등 기록된 정보에 규칙이 일치했습니다. 이 정보만으로 실제 동작을 알 수 없습니다.',
   check_context:'일치한 키워드가 기록에 표시된 기능 및 수집 출처와 어떤 관계인지 확인하세요.'
 });
+const inlineAiStates=new WeakMap();
+const inlineAiPriorityLabels=Object.freeze({review_first:'먼저 검토',needs_evidence:'추가 근거 필요',later:'후순위 검토'});
+const inlineAiRuleKinds=Object.freeze({
+  '경로 패턴 일치 · 인프라/버전관리':'path_pattern',
+  '경로 패턴 일치 · 관리자/디버그':'path_pattern',
+  '경로 확장자 일치 · 설정/백업 파일':'file_pattern',
+  '인증 관련 쿼리 패턴 일치':'query_pattern'
+});
+let inlineAiPending=null;
+function inlineAiEligible(report=run){
+  return (report.riskGroups||[]).flatMap((group,id)=>
+    /^검사 제외 규칙 일치(?:$|[ ·/])|^\[Warning\]/.test(group.evidence)?[]:[id]);
+}
+function inlineAiState(report=run){
+  if(!inlineAiStates.has(report)){
+    let service='';
+    try{service=localStorage.getItem('passive-ai-service')||'';}catch{}
+    inlineAiStates.set(report,{selected:new Set(inlineAiEligible(report).slice(0,20)),service,status:'검토할 묶음과 연결 주소를 확인한 뒤 실행하세요.',reportId:'',result:null,resultIds:[],storage:false,hashStarted:false});
+  }
+  return inlineAiStates.get(report);
+}
+function inlineAiFacts(id,report=run){
+  const group=report.riskGroups[id],statuses={};
+  for(const [status,count] of Object.entries(group.statuses||{})){
+    if(!Number.isSafeInteger(count)||count<=0||count>group.rows.length)continue;
+    const key=/^[1-5][0-9]{2}$/.test(status)?status:'unrecorded';
+    statuses[key]=(statuses[key]||0)+count;
+  }
+  return {id:'G'+(id+1),rule:inlineAiRuleKinds[group.evidence]||(/키워드/.test(group.evidence)?'keyword_match':'other'),records:group.rows.length,statuses};
+}
+function inlineAiService(value){
+  let url;
+  try{url=new URL(String(value).trim());}catch{throw new Error('연결할 비공개 서비스의 HTTPS 주소를 입력하세요.');}
+  const local=url.protocol==='http:'&&['127.0.0.1','localhost'].includes(url.hostname);
+  if((url.protocol!=='https:'&&!local)||url.username||url.password||url.search||url.hash||url.pathname!=='/')
+    throw new Error('HTTPS 서비스 주소만 사용하세요. 로컬 연결은 http://127.0.0.1:포트 또는 http://localhost:포트를 사용할 수 있습니다.');
+  return url.origin;
+}
+function inlineAiValidateResult(value,ids){
+  const object=item=>item&&typeof item==='object'&&!Array.isArray(item);
+  const keys=item=>Object.keys(item).sort().join(',');
+  if(!object(value)||keys(value)!=='effort,model,notes,priorities,totalGroups,version'||value.version!==1||
+    value.model!=='gpt-6.2-sol'||value.effort!=='high'||value.totalGroups!==ids.length||!ids.length||ids.length>20||
+    !object(value.notes)||!object(value.priorities))return null;
+  const allowed=ids.map(String).sort().join(',');
+  if(keys(value.notes)!==allowed||keys(value.priorities)!==allowed)return null;
+  for(const id of ids){
+    const notes=value.notes[id];
+    if(!Array.isArray(notes)||notes.length<1||notes.length>2||new Set(notes).size!==notes.length||
+      !notes.every(code=>typeof code==='string'&&Object.hasOwn(candidateAiNoteLabels,code))||
+      !Object.hasOwn(inlineAiPriorityLabels,value.priorities[id]))return null;
+  }
+  return {version:1,model:value.model,effort:value.effort,totalGroups:value.totalGroups,
+    notes:Object.fromEntries(ids.map(id=>[String(id),[...value.notes[id]]])),
+    priorities:Object.fromEntries(ids.map(id=>[String(id),value.priorities[id]]))};
+}
+function inlineAiSha256(bytes){
+  // The offline file viewer may not expose crypto.subtle (for example content: URLs).
+  // This computes the same SHA-256 locally without a network or weaker hash fallback.
+  const constants=new Uint32Array([
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+  const state=new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+  const chunk=new Uint8Array(64),data=new DataView(chunk.buffer),words=new Uint32Array(64);
+  const padded=Math.ceil((bytes.length+9)/64)*64,rotate=(n,bits)=>(n>>>bits)|(n<<(32-bits));
+  for(let offset=0;offset<padded;offset+=64){
+    chunk.fill(0);chunk.set(bytes.subarray(offset,offset+64));
+    if(offset<=bytes.length&&bytes.length<offset+64)chunk[bytes.length-offset]=0x80;
+    if(offset===padded-64){data.setUint32(56,Math.floor(bytes.length/0x20000000));data.setUint32(60,bytes.length*8);}
+    for(let i=0;i<16;i++)words[i]=data.getUint32(i*4);
+    for(let i=16;i<64;i++){
+      const a=words[i-15],b=words[i-2];
+      words[i]=words[i-16]+(rotate(a,7)^rotate(a,18)^(a>>>3))+words[i-7]+(rotate(b,17)^rotate(b,19)^(b>>>10));
+    }
+    let [a,b,c,d,e,f,g,h]=state;
+    for(let i=0;i<64;i++){
+      const first=(h+(rotate(e,6)^rotate(e,11)^rotate(e,25))+((e&f)^(~e&g))+constants[i]+words[i])>>>0;
+      const second=((rotate(a,2)^rotate(a,13)^rotate(a,22))+((a&b)^(a&c)^(b&c)))>>>0;
+      h=g;g=f;f=e;e=(d+first)>>>0;d=c;c=b;b=a;a=(first+second)>>>0;
+    }
+    for(const [index,value] of [a,b,c,d,e,f,g,h].entries())state[index]=(state[index]+value)>>>0;
+  }
+  return Array.from(state,value=>value.toString(16).padStart(8,'0')).join('');
+}
+async function inlineAiDigest(bytes){
+  if(globalThis.crypto?.subtle){
+    try{return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),value=>value.toString(16).padStart(2,'0')).join('');}catch{}
+  }
+  return inlineAiSha256(bytes);
+}
+function prepareInlineAi(report=run){
+  const state=inlineAiState(report);
+  if(state.hashStarted)return;
+  state.hashStarted=true;
+  if(!globalThis.crypto?.getRandomValues){state.status='이 브라우저에서는 안전한 연결 번호를 만들 수 없습니다. 최신 Chrome 등 보안 기능을 지원하는 브라우저로 보고서를 열어 주세요.';return;}
+  const bytes=new TextEncoder().encode(JSON.stringify({generated:report.generated,scope:report.scope,riskGroups:report.riskGroups||[]}));
+  inlineAiDigest(bytes).then(hash=>{
+    state.reportId=hash;
+    try{
+      const raw=localStorage.getItem('passive-ai-result-'+state.reportId);
+      if(raw&&raw.length<65536){
+        const cached=JSON.parse(raw),eligible=new Set(inlineAiEligible(report));
+        if(Array.isArray(cached.ids)&&cached.ids.every(id=>Number.isSafeInteger(id)&&eligible.has(id))&&new Set(cached.ids).size===cached.ids.length){
+          const result=inlineAiValidateResult(cached.result,cached.ids);
+          if(result){state.result=result;state.resultIds=cached.ids;state.selected=new Set(cached.ids);state.storage=true;state.status='이 브라우저에 저장된 검토 결과를 불러왔습니다.';}
+        }
+      }
+    }catch{}
+    if(run===report&&view==='aiReview')render();
+  }).catch(()=>{state.status='보고서 식별자를 만들지 못했습니다. 브라우저를 새로 열어 다시 확인하세요.';if(run===report&&view==='aiReview')render();});
+}
+function inlineAiResultMarkup(state){
+  const result=state.result;
+  if(!result)return '<div class="inline-ai-none">아직 AI 검토 결과가 없습니다.<br>항목을 선택하고 검토를 실행하면 여기에 표시됩니다.</div>';
+  const order={review_first:0,needs_evidence:1,later:2};
+  const ids=[...state.resultIds].sort((a,b)=>order[result.priorities[a]]-order[result.priorities[b]]||a-b);
+  return '<p class="inline-ai-count">'+ids.length.toLocaleString()+'묶음 · gpt-6.2-sol · high · '+
+    (state.storage?'이 브라우저에도 저장됨':'현재 화면에 표시 중')+'</p>'+ids.map(id=>{
+      const group=run.riskGroups[id];
+      return '<article class="inline-ai-result"><div class="inline-ai-result-head"><span class="inline-ai-priority">'+escape(inlineAiPriorityLabels[result.priorities[id]])+
+        '</span><button type="button" class="link-btn" data-inline-ai-detail="'+id+'">묶음 '+(id+1)+' 근거 보기 ›</button></div><h3>'+escape(group.host||'호스트 미기록')+
+        '</h3><p>'+escape(group.evidence)+' · '+group.rows.length.toLocaleString()+'건</p><ul>'+result.notes[id].map(code=>'<li>'+escape(candidateAiNoteLabels[code])+'</li>').join('')+'</ul></article>';
+    }).join('');
+}
+function inlineAiOverview(){
+  const state=inlineAiState(),ids=inlineAiEligible(),busy=inlineAiPending?.report===run;
+  prepareInlineAi();
+  return intro('AI 검토','필요한 묶음만 선택해 구독 AI로 검토 순서와 확인할 근거를 정리합니다.')+
+    '<div class="inline-ai-layout"><article class="panel inline-ai-panel"><span class="inline-ai-model">'+icon('ai')+' ChatGPT 구독 · gpt-6.2-sol · high</span><h2>검토할 묶음</h2>'+
+    '<div class="inline-ai-selection"><span class="inline-ai-count" id="inlineAiCount">'+state.selected.size+' / '+ids.length.toLocaleString()+'묶음 선택 · 한 번에 최대 20묶음</span>'+
+    '<button type="button" class="link-btn" id="inlineAiFirst"'+(busy?' disabled':'')+'>처음 20묶음</button><button type="button" class="link-btn" id="inlineAiClear"'+(busy?' disabled':'')+'>선택 해제</button></div>'+
+    (ids.length?'<ul class="inline-ai-groups">'+ids.map(id=>{
+      const group=run.riskGroups[id];
+      return '<li><label><input type="checkbox" data-inline-ai-group="'+id+'"'+(state.selected.has(id)?' checked':'')+(busy?' disabled':'')+'><span><strong>묶음 '+(id+1)+' · '+escape(group.host||'호스트 미기록')+
+        '</strong><small>'+escape(group.evidence)+'</small><small>'+group.rows.length.toLocaleString()+'건 · '+escape(statusDistribution(group.statuses))+'</small></span></label></li>';
+    }).join('')+'</ul>':'<p class="inline-ai-none">이 보고서에는 정리할 규칙 일치 묶음이 없습니다. 검사 제외 기록은 AI에 보내지 않습니다.</p>')+
+    '<details><summary>전송하는 정보 확인</summary><ul class="inline-ai-privacy"><li>익명 묶음 번호, 규칙 유형, 기록 수, HTTP 상태별 건수만 전송합니다.</li><li>URL·호스트·쿼리 값·응답 원문·인증 정보·스크린샷은 전송하지 않습니다.</li><li>규칙 일치 자료로 검토 순서를 제안하며 취약점 여부를 확정하지 않습니다.</li></ul></details></article>'+
+    '<article class="panel inline-ai-panel"><h2>비공개 AI 연결</h2><p>구독 로그인과 모델 호출은 연결한 비공개 실행부가 담당합니다. 새 창에서 서비스 로그인 후 검토를 승인하세요.</p>'+
+    '<label class="inline-ai-service" for="inlineAiService">서비스 주소<input id="inlineAiService" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://비공개-서비스-주소" value="'+escape(state.service)+'"'+(busy?' disabled':'')+'></label>'+
+    '<div class="inline-ai-actions"><button type="button" class="select primary" id="inlineAiRun"'+(busy||!state.reportId||!state.selected.size?' disabled':'')+'>AI 검토 실행</button><button type="button" class="select" id="inlineAiRestore"'+(busy||!state.reportId||!state.selected.size?' disabled':'')+'>저장 결과 불러오기</button>'+
+    (busy?'<button type="button" class="select" id="inlineAiCancel">화면 연결 닫기</button>':'')+'</div><div class="inline-ai-status" id="inlineAiStatus" role="status">'+escape(state.status)+'</div>'+
+    '<p>실행 버튼을 누르기 전에는 자료를 보내거나 모델을 호출하지 않습니다. 결과는 아래에 표시되며 원본 HTML 파일을 덮어쓰지 않습니다.</p></article></div>'+
+    '<section class="inline-ai-results" id="inlineAiResults" aria-label="AI 검토 결과"><div class="panel-head"><h2>검토 결과</h2></div>'+inlineAiResultMarkup(state)+'</section>';
+}
+function finishInlineAi(message){
+  const pending=inlineAiPending;
+  if(!pending)return;
+  clearTimeout(pending.timeout);clearInterval(pending.closedCheck);
+  inlineAiPending=null;
+  inlineAiState(pending.report).status=message;
+  if(run===pending.report&&view==='aiReview')render();
+}
+function startInlineAi(operation){
+  if(inlineAiPending)return;
+  const report=run,state=inlineAiState(),ids=[...state.selected].sort((a,b)=>a-b);
+  try{
+    const origin=inlineAiService($('inlineAiService').value);
+    state.service=origin;
+    try{localStorage.setItem('passive-ai-service',origin);}catch{}
+    if(!state.reportId||!ids.length||ids.length>20)throw new Error('검토할 묶음을 1개에서 20개까지 선택하세요.');
+    const groups=ids.map(id=>inlineAiFacts(id,report));
+    const channel=Array.from(crypto.getRandomValues(new Uint8Array(24)),value=>value.toString(16).padStart(2,'0')).join('');
+    const popup=window.open(origin+'/connect#channel='+channel,'passive-ai-'+channel,'popup,width=560,height=720');
+    if(!popup)throw new Error('연결 창이 차단되었습니다. 이 보고서의 팝업을 허용한 뒤 다시 실행하세요.');
+    state.status='연결 창에서 로그인 후 검토를 승인하세요. 검토 결과를 기다리고 있습니다.';
+    const pending={popup,origin,channel,report,ids,groups,operation,reportId:state.reportId,sent:false};
+    inlineAiPending=pending;
+    pending.timeout=setTimeout(()=>finishInlineAi('연결 대기 시간이 지났습니다. 검토가 이미 시작됐다면 저장 결과 불러오기로 확인하세요.'),900000);
+    pending.closedCheck=setInterval(()=>{if(popup.closed)finishInlineAi('연결 창을 닫았습니다. 이미 시작한 검토는 저장 결과 불러오기로 확인할 수 있습니다.');},600);
+    render();
+  }catch(error){state.status=String(error.message||'서비스를 연결하지 못했습니다.').slice(0,300);render();}
+}
+globalThis.addEventListener?.('message',event=>{
+  const pending=inlineAiPending,data=event.data;
+  if(!pending||event.source!==pending.popup||event.origin!==pending.origin||!data||typeof data!=='object'||Array.isArray(data)||data.channel!==pending.channel)return;
+  if(run!==pending.report||JSON.stringify([...inlineAiState(run).selected].sort((a,b)=>a-b))!==JSON.stringify(pending.ids))return;
+  if(data.type==='passive-ai-ready'){
+    if(pending.sent)return;
+    pending.sent=true;
+    pending.popup.postMessage({type:'passive-ai-request',channel:pending.channel,operation:pending.operation,
+      payload:{version:1,reportId:pending.reportId,groups:pending.groups}},pending.origin);
+    return;
+  }
+  if(!pending.sent)return;
+  if(data.type==='passive-ai-error'){
+    finishInlineAi(typeof data.message==='string'?data.message.slice(0,300):'검토 서비스에서 오류를 반환했습니다.');return;
+  }
+  if(data.type!=='passive-ai-result'||data.reportId!==pending.reportId)return;
+  const result=inlineAiValidateResult(data.result,pending.ids);
+  if(!result){finishInlineAi('검토 응답의 묶음 번호 또는 형식이 올바르지 않아 적용하지 않았습니다.');return;}
+  if(JSON.stringify(pending.ids.map(id=>inlineAiFacts(id,run)))!==JSON.stringify(pending.groups)){
+    finishInlineAi('검토를 요청한 자료와 현재 보고서가 달라 결과를 적용하지 않았습니다.');return;
+  }
+  const state=inlineAiState();state.result=result;state.resultIds=pending.ids;state.storage=false;
+  try{localStorage.setItem('passive-ai-result-'+state.reportId,JSON.stringify({ids:pending.ids,result}));state.storage=true;}catch{}
+  finishInlineAi('검토 결과를 이 화면에 표시했습니다. '+(state.storage?'이 브라우저에도 저장했습니다.':'브라우저 저장소를 사용할 수 없어 현재 화면에서만 유지됩니다.'));
+});
+document.addEventListener('change',event=>{
+  const input=event.target;
+  if(input.hasAttribute('data-inline-ai-group')){
+    const state=inlineAiState(),id=Number(input.dataset.inlineAiGroup);
+    if(inlineAiPending||!inlineAiEligible().includes(id))return;
+    if(input.checked&&state.selected.size>=20){input.checked=false;state.status='한 번에 최대 20묶음까지 선택할 수 있습니다.';}
+    else if(input.checked)state.selected.add(id);else state.selected.delete(id);
+    render();
+  }
+});
+document.addEventListener('input',event=>{
+  if(event.target.id==='inlineAiService')inlineAiState().service=event.target.value;
+});
+document.addEventListener('click',event=>{
+  const button=event.target.closest('button');if(!button||button.disabled)return;
+  const state=inlineAiState();
+  if(button.id==='inlineAiRun')startInlineAi('review');
+  else if(button.id==='inlineAiRestore')startInlineAi('restore');
+  else if(button.id==='inlineAiCancel')finishInlineAi('화면 연결을 종료했습니다. 이미 시작한 검토는 저장 결과에서 확인할 수 있습니다.');
+  else if(button.id==='inlineAiFirst'){state.selected=new Set(inlineAiEligible().slice(0,20));render();}
+  else if(button.id==='inlineAiClear'){state.selected.clear();render();}
+  else if(button.dataset.inlineAiDetail!==undefined){
+    const id=Number(button.dataset.inlineAiDetail);if(!inlineAiEligible().includes(id))return;
+    go('risk',{filter:'',query:''});
+    const row=table.groupIndex.indexOf(id);
+    if(row>=0)openRow(row,document.querySelector('#sectionNavigation [data-view="risk"]')||$('pageTitle'));
+  }
+});
 function candidateAiData(){
-  const data=run.candidateAiReview;
+  const data=inlineAiStates.get(run)?.result||run.candidateAiReview;
   return data?.model==='gpt-6.2-sol'&&data.effort==='high'&&data.notes&&typeof data.notes==='object'&&!Array.isArray(data.notes)
     ?data:null;
 }
@@ -2236,7 +2476,8 @@ function candidateAiPanel(ids){
   const details=count?'<p>저장된 검토 메모 '+count.toLocaleString()+' / '+ids.length.toLocaleString()+'묶음 · gpt-6.2-sol (high)</p>':'';
   return '<details class="panel candidate-ai-panel"><summary>ChatGPT 검토 메모'+(count?' · '+count.toLocaleString()+'묶음':'')+'</summary>'+
     details+'<p>검토 메모는 보관된 자료에서 다시 확인할 항목을 제안합니다. 묶음을 열면 해당 근거와 메모를 함께 볼 수 있습니다.</p>'+
-    '<p>구독 계정으로 연결된 PC에서 <code>python candidate_review.py 보고서.html</code>을 실행합니다. <code>--group 3</code>처럼 묶음 번호로 범위를 지정할 수 있습니다.</p></details>';
+    '<p>AI 검토 메뉴에서 필요한 묶음을 선택하면 같은 보고서 화면에서 결과를 확인할 수 있습니다.</p>'+
+    '<button type="button" class="link-btn" data-view="aiReview">AI 검토 열기 ›</button></details>';
 }
 function candidateAiDetail(id){
   const notes=candidateAiNotes(id);

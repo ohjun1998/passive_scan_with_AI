@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="review-csrf" content="__REVIEW_CSRF__"><title>비공개 AI 검토 연결</title>
+<style nonce="__REVIEW_CSRF__">
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#08080b;color:#f4f1fc}*{box-sizing:border-box}body{margin:0;padding:28px 20px;display:grid;min-height:100dvh;place-items:center}.card{width:min(100%,480px);padding:28px;border:1px solid #ffffff20;border-radius:26px;background:linear-gradient(145deg,#211e2c,#111116);box-shadow:inset 0 1px #ffffff22,0 18px 70px #0007}h1{font-size:23px;margin:0 0 14px}p{line-height:1.65;color:#c4bfd0}label{display:block;margin-bottom:8px}input,button{width:100%;min-height:46px;border-radius:13px;padding:10px 14px;font:inherit}input{background:#08080b;color:inherit;border:1px solid #71687d}button{margin-top:14px;border:1px solid #d7b7ff55;background:#b99ce8;color:#100c17;font-weight:700;cursor:pointer}button:disabled{opacity:.55;cursor:wait}input:focus-visible,button:focus-visible{outline:2px solid #e5c8ff;outline-offset:3px}#status{min-height:48px;font-size:14px;white-space:pre-line}small{display:block;color:#aca5ba;line-height:1.6}form[hidden]{display:none}
+</style></head><body><main class="card"><h1>AI 검토 연결</h1><p>구독 인증은 이 비공개 실행부에서 관리합니다. 보고서에는 로그인 정보가 전달되지 않습니다.</p>
+<form id="login" hidden><label for="password">실행부 로그인 암호</label><input id="password" type="password" autocomplete="current-password" required maxlength="4096"><button id="submit" type="submit">로그인하고 보고서 연결</button></form>
+<section id="request" hidden><p id="summary"></p><button id="approve" type="button">이 검토 실행</button></section>
+<p id="status" role="status" aria-live="polite">연결을 확인하고 있습니다.</p><small>익명 묶음 번호·규칙 유형·기록 수·HTTP 상태 집계만 처리합니다. URL과 스크린샷은 받지 않습니다.</small></main>
+<script nonce="__REVIEW_CSRF__">
+'use strict';
+const config={csrf:'__REVIEW_CSRF__'};
+const channel=new URLSearchParams(location.hash.slice(1)).get('channel');
+const status=document.getElementById('status'),login=document.getElementById('login'),submit=document.getElementById('submit');
+const request=document.getElementById('request'),approve=document.getElementById('approve');
+let authenticated=false,busy=false,parentOrigin=null,pending=null;
+const validChannel=typeof channel==='string'&&/^[a-zA-Z0-9_-]{20,128}$/.test(channel);
+function send(type,extra={}){if(window.opener&&!window.opener.closed)window.opener.postMessage({type,channel,...extra},parentOrigin&&parentOrigin!=='null'?parentOrigin:'*');}
+async function api(path,body){
+  const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Review-CSRF':config.csrf},credentials:'same-origin',body:JSON.stringify(body),signal:AbortSignal.timeout(310000)});
+  const result=await response.json();
+  if(!response.ok)throw new Error(typeof result.error==='string'?result.error:'실행부 요청을 완료하지 못했습니다.');
+  return result;
+}
+function ready(){authenticated=true;login.hidden=true;status.textContent='연결되었습니다. 보고서에서 요청한 검토 범위를 기다리고 있습니다.';send('passive-ai-ready');}
+login.addEventListener('submit',async event=>{event.preventDefault();submit.disabled=true;try{await api('/api/login',{password:document.getElementById('password').value});document.getElementById('password').value='';ready();}catch(error){status.textContent=error.message.slice(0,220);}finally{submit.disabled=false;}});
+window.addEventListener('message',event=>{
+  if(!authenticated||busy||pending||event.source!==window.opener||!validChannel||!event.data||event.data.channel!==channel||event.data.type!=='passive-ai-request')return;
+  if(event.origin!=='null'&&!/^https?:\/\//.test(event.origin))return;
+  if(parentOrigin!==null&&event.origin!==parentOrigin)return;
+  parentOrigin=event.origin;
+  const {operation,payload}=event.data;
+  if(!['review','restore'].includes(operation)||!payload||!/^[a-f0-9]{64}$/.test(payload.reportId)||!Array.isArray(payload.groups)||!payload.groups.length||payload.groups.length>20)return;
+  pending={operation,payload};request.hidden=false;
+  document.getElementById('summary').textContent=payload.groups.length+'묶음 · gpt-6.2-sol · high';
+  approve.textContent=operation==='review'?'이 검토 실행':'저장 결과 불러오기';
+  status.textContent='보고서가 요청한 범위입니다. 위 버튼을 눌러 직접 승인해야 처리됩니다.';
+});
+approve.addEventListener('click',async()=>{
+  if(!pending||busy)return;
+  const {operation,payload}=pending;
+  busy=true;approve.disabled=true;status.textContent=operation==='review'?'선택한 묶음을 검토하고 있습니다. 이 창을 열어 두세요.':'저장된 검토 결과를 확인하고 있습니다.';
+  try{
+    const response=await api(operation==='review'?'/api/review':'/api/result',payload);
+    send('passive-ai-result',{reportId:payload.reportId,result:response.result});
+    status.textContent='보고서의 AI 검토 메뉴에 결과를 전달했습니다. 이 창을 닫아도 됩니다.';
+  }catch(error){const message=error.name==='TimeoutError'?'응답 대기 시간이 지났습니다. 저장 결과 불러오기로 완료 여부를 확인하세요.':String(error.message||'검토 요청을 완료하지 못했습니다.').slice(0,220);status.textContent=message;send('passive-ai-error',{message});}
+  finally{busy=false;pending=null;approve.disabled=false;request.hidden=true;}
+});
+if(!validChannel||!window.opener){status.textContent='보고서의 AI 검토 메뉴에서 연결을 열어 주세요.';}
+else fetch('/api/session',{credentials:'same-origin',cache:'no-store'}).then(response=>response.json()).then(result=>{if(result.authenticated)ready();else{login.hidden=false;status.textContent='실행부에 로그인하면 보고서에서 선택한 요청을 처리합니다.';}}).catch(()=>{status.textContent='실행부 연결을 확인하지 못했습니다.';});
+</script></body></html>
