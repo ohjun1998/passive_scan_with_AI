@@ -14,42 +14,106 @@ const config={csrf:'__REVIEW_CSRF__'};
 const channel=new URLSearchParams(location.hash.slice(1)).get('channel');
 const status=document.getElementById('status'),login=document.getElementById('login'),submit=document.getElementById('submit');
 const request=document.getElementById('request'),approve=document.getElementById('approve');
+const summary=document.getElementById('summary'),preview=document.getElementById('urlPreview'),previewBody=document.getElementById('urlPreviewBody');
+const batchSize=60;
 let authenticated=false,busy=false,parentOrigin=null,pending=null;
 const validChannel=typeof channel==='string'&&/^[a-zA-Z0-9_-]{20,128}$/.test(channel);
 function send(type,extra={}){if(window.opener&&!window.opener.closed)window.opener.postMessage({type,channel,...extra},parentOrigin&&parentOrigin!=='null'?parentOrigin:'*');}
 async function api(path,body){
   const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Review-CSRF':config.csrf},credentials:'same-origin',body:JSON.stringify(body),signal:AbortSignal.timeout(310000)});
   const result=await response.json();
-  if(!response.ok)throw new Error(typeof result.error==='string'?result.error:'실행부 요청을 완료하지 못했습니다.');
+  if(!response.ok){
+    const error=new Error(typeof result.error==='string'?result.error:'실행부 요청을 완료하지 못했습니다.');
+    error.status=response.status;
+    throw error;
+  }
   return result;
 }
-function ready(){authenticated=true;login.hidden=true;status.textContent='연결되었습니다. 보고서에서 요청한 검토 범위를 기다리고 있습니다.';send('passive-ai-ready');}
+function ready(){authenticated=true;login.hidden=true;status.textContent='연결되었습니다. 보고서에서 요청한 검토 범위를 기다리고 있습니다.';send('passive-ai-ready',{versions:[1,2,3]});}
+function resetRequest(){busy=false;pending=null;approve.disabled=false;request.hidden=true;}
+function requestError(error){
+  const message=error.name==='TimeoutError'?'응답 대기 시간이 지났습니다. 저장 결과 불러오기로 완료 여부를 확인하세요.':String(error.message||'검토 요청을 완료하지 못했습니다.').slice(0,220);
+  status.textContent=message;send('passive-ai-error',{message});resetRequest();
+}
+function requestNextBatch(){
+  const {reportId,index,batchCount,operation,missing}=pending;
+  if(index===batchCount){
+    send('passive-ai-url-complete',{reportId});
+    status.textContent=missing?`저장된 결과를 전달했습니다. 아직 결과가 없는 배치 ${missing.toLocaleString()}개는 보고서에서 확인할 수 있습니다.`:
+      '보고서의 AI 검토 메뉴에 결과를 전달했습니다. 이 창을 닫아도 됩니다.';
+    resetRequest();return;
+  }
+  status.textContent=`${operation==='review'?'AI 검토':'저장 결과 확인'} ${index+1} / ${batchCount} 배치 · 이 창을 열어 두세요.`;
+  pending.waiting=true;
+  send('passive-ai-url-next',{reportId,index});
+}
+async function reviewUrlBatch(message){
+  if(!busy||!pending?.waiting||pending.version!==3||message.index!==pending.index)return;
+  const {reportId,index,total,operation,approvedPreview}=pending;
+  const {payload}=message;
+  pending.waiting=false;
+  if(payload?.version!==3||payload.reportId!==reportId||!Array.isArray(payload.records)||
+    payload.records.length!==Math.min(batchSize,total-index*batchSize)||
+    (index===0&&JSON.stringify(payload.records)!==approvedPreview)){
+    requestError(new Error('보고서에서 전달한 URL 배치의 형식이나 건수를 확인할 수 없습니다.'));return;
+  }
+  try{
+    const response=await api(operation==='review'?'/api/review':'/api/result',payload);
+    send('passive-ai-url-result',{reportId,index,result:response.result});
+  }catch(error){
+    if(operation!=='restore'||error.status!==404){requestError(error);return;}
+    pending.missing++;
+    send('passive-ai-url-missing',{reportId,index});
+  }
+  pending.index++;
+  requestNextBatch();
+}
 login.addEventListener('submit',async event=>{event.preventDefault();submit.disabled=true;try{await api('/api/login',{password:document.getElementById('password').value});document.getElementById('password').value='';ready();}catch(error){status.textContent=error.message.slice(0,220);}finally{submit.disabled=false;}});
 window.addEventListener('message',event=>{
-  if(!authenticated||busy||pending||event.source!==window.opener||!validChannel||!event.data||event.data.channel!==channel||event.data.type!=='passive-ai-request')return;
+  const message=event.data;
+  if(!authenticated||event.source!==window.opener||!validChannel||!message||message.channel!==channel)return;
   if(event.origin!=='null'&&!/^https?:\/\//.test(event.origin))return;
   if(parentOrigin!==null&&event.origin!==parentOrigin)return;
+  if(message.type==='passive-ai-url-batch'){void reviewUrlBatch(message);return;}
+  if(busy||pending||!['passive-ai-request','passive-ai-url-request'].includes(message.type)||
+    !['review','restore'].includes(message.operation))return;
   parentOrigin=event.origin;
-  const {operation,payload}=event.data;
-  if(!['review','restore'].includes(operation)||!payload||![1,2].includes(payload.version)||!/^[a-f0-9]{64}$/.test(payload.reportId)||!Array.isArray(payload.groups)||!payload.groups.length||payload.groups.length>20)return;
-  pending={operation,payload};request.hidden=false;
-  const sampleCount=payload.groups.reduce((sum,group)=>sum+(Array.isArray(group.samples)?group.samples.length:0),0);
-  document.getElementById('summary').textContent=payload.groups.length+'묶음'+(payload.version===2?' · 마스킹된 URL 예시 '+sampleCount+'개':' · 기존 집계 전용')+' · gpt-6.2-sol · high';
-  document.getElementById('urlPreview').hidden=payload.version!==2;
-  document.getElementById('urlPreviewBody').textContent=payload.version===2?JSON.stringify(payload.groups,null,2):'';
+  const {operation,payload}=message;
+  if(message.type==='passive-ai-url-request'){
+    const {reportId,total,batchCount,preview:records}=message;
+    if(typeof reportId!=='string'||!/^[a-f0-9]{64}$/.test(reportId)||!Number.isSafeInteger(total)||total<1||
+      batchCount!==Math.ceil(total/batchSize)||!Array.isArray(records)||records.length!==Math.min(batchSize,total))return;
+    pending={version:3,operation,reportId,total,batchCount,index:0,missing:0,waiting:false,approvedPreview:JSON.stringify(records)};
+    summary.textContent=`마스킹된 URL ${total.toLocaleString()}개 · ${batchCount.toLocaleString()}배치 · gpt-6.2-sol · high`;
+    preview.hidden=false;
+    preview.querySelector('summary').textContent='첫 배치에서 처리할 경로·이름 확인';
+    previewBody.textContent=JSON.stringify(records,null,2);
+  }else{
+    if(!payload||![1,2].includes(payload.version)||!/^[a-f0-9]{64}$/.test(payload.reportId)||
+      !Array.isArray(payload.groups)||!payload.groups.length||payload.groups.length>20)return;
+    pending={operation,payload};
+    const sampleCount=payload.groups.reduce((sum,group)=>sum+(Array.isArray(group.samples)?group.samples.length:0),0);
+    summary.textContent=payload.groups.length+'묶음'+(payload.version===2?' · 마스킹된 URL 예시 '+sampleCount+'개':' · 기존 집계 전용')+' · gpt-6.2-sol · high';
+    preview.hidden=payload.version!==2;
+    preview.querySelector('summary').textContent='AI에 보낼 경로·이름 확인';
+    previewBody.textContent=payload.version===2?JSON.stringify(payload.groups,null,2):'';
+  }
+  request.hidden=false;
   approve.textContent=operation==='review'?'이 검토 실행':'저장 결과 불러오기';
   status.textContent='보고서가 요청한 범위입니다. 위 버튼을 눌러 직접 승인해야 처리됩니다.';
 });
 approve.addEventListener('click',async()=>{
   if(!pending||busy)return;
+  busy=true;approve.disabled=true;
+  if(pending.version===3){requestNextBatch();return;}
   const {operation,payload}=pending;
-  busy=true;approve.disabled=true;status.textContent=operation==='review'?'선택한 묶음을 검토하고 있습니다. 이 창을 열어 두세요.':'저장된 검토 결과를 확인하고 있습니다.';
+  status.textContent=operation==='review'?'선택한 묶음을 검토하고 있습니다. 이 창을 열어 두세요.':'저장된 검토 결과를 확인하고 있습니다.';
   try{
     const response=await api(operation==='review'?'/api/review':'/api/result',payload);
     send('passive-ai-result',{reportId:payload.reportId,result:response.result});
     status.textContent='보고서의 AI 검토 메뉴에 결과를 전달했습니다. 이 창을 닫아도 됩니다.';
-  }catch(error){const message=error.name==='TimeoutError'?'응답 대기 시간이 지났습니다. 저장 결과 불러오기로 완료 여부를 확인하세요.':String(error.message||'검토 요청을 완료하지 못했습니다.').slice(0,220);status.textContent=message;send('passive-ai-error',{message});}
-  finally{busy=false;pending=null;approve.disabled=false;request.hidden=true;}
+  }catch(error){requestError(error);return;}
+  resetRequest();
 });
 if(!validChannel||!window.opener){status.textContent='보고서의 AI 검토 메뉴에서 연결을 열어 주세요.';}
 else fetch('/api/session',{credentials:'same-origin',cache:'no-store'}).then(response=>response.json()).then(result=>{if(result.authenticated)ready();else{login.hidden=false;status.textContent='실행부에 로그인하면 보고서에서 선택한 요청을 처리합니다.';}}).catch(()=>{status.textContent='실행부 연결을 확인하지 못했습니다.';});
