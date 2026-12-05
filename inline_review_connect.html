@@ -3,10 +3,11 @@
 <meta name="review-csrf" content="__REVIEW_CSRF__"><title>비공개 AI 검토 연결</title>
 <style nonce="__REVIEW_CSRF__">
 :root{color-scheme:dark;font-family:system-ui,sans-serif;background:#08080b;color:#f4f1fc}*{box-sizing:border-box}body{margin:0;padding:28px 20px;display:grid;min-height:100dvh;place-items:center}.card{width:min(100%,480px);padding:28px;border:1px solid #ffffff20;border-radius:26px;background:linear-gradient(145deg,#211e2c,#111116);box-shadow:inset 0 1px #ffffff22,0 18px 70px #0007}h1{font-size:23px;margin:0 0 14px}p{line-height:1.65;color:#c4bfd0}label{display:block;margin-bottom:8px}input,button{width:100%;min-height:46px;border-radius:13px;padding:10px 14px;font:inherit}input{background:#08080b;color:inherit;border:1px solid #71687d}button{margin-top:14px;border:1px solid #d7b7ff55;background:#b99ce8;color:#100c17;font-weight:700;cursor:pointer}button:disabled{opacity:.55;cursor:wait}input:focus-visible,button:focus-visible{outline:2px solid #e5c8ff;outline-offset:3px}#status{min-height:48px;font-size:14px;white-space:pre-line}small{display:block;color:#aca5ba;line-height:1.6}form[hidden]{display:none}
+#urlPreviewBody{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;font-size:12px}
 </style></head><body><main class="card"><h1>AI 검토 연결</h1><p>구독 인증은 이 비공개 실행부에서 관리합니다. 보고서에는 로그인 정보가 전달되지 않습니다.</p>
 <form id="login" hidden><label for="password">실행부 로그인 암호</label><input id="password" type="password" autocomplete="current-password" required maxlength="4096"><button id="submit" type="submit">로그인하고 보고서 연결</button></form>
-<section id="request" hidden><p id="summary"></p><button id="approve" type="button">이 검토 실행</button></section>
-<p id="status" role="status" aria-live="polite">연결을 확인하고 있습니다.</p><small>익명 묶음 번호·규칙 유형·기록 수·HTTP 상태 집계만 처리합니다. URL과 스크린샷은 받지 않습니다.</small></main>
+<section id="request" hidden><p id="summary"></p><details id="urlPreview" hidden><summary>AI에 보낼 경로·이름 확인</summary><pre id="urlPreviewBody"></pre></details><button id="approve" type="button">이 검토 실행</button></section>
+<p id="status" role="status" aria-live="polite">연결을 확인하고 있습니다.</p><small>마스킹된 상대 경로·파라미터 이름·규칙·상태를 검토합니다. 호스트·쿼리 값·응답 원문·스크린샷은 전달하지 않습니다.</small></main>
 <script nonce="__REVIEW_CSRF__">
 'use strict';
 const config={csrf:'__REVIEW_CSRF__'};
@@ -30,9 +31,12 @@ window.addEventListener('message',event=>{
   if(parentOrigin!==null&&event.origin!==parentOrigin)return;
   parentOrigin=event.origin;
   const {operation,payload}=event.data;
-  if(!['review','restore'].includes(operation)||!payload||!/^[a-f0-9]{64}$/.test(payload.reportId)||!Array.isArray(payload.groups)||!payload.groups.length||payload.groups.length>20)return;
+  if(!['review','restore'].includes(operation)||!payload||![1,2].includes(payload.version)||!/^[a-f0-9]{64}$/.test(payload.reportId)||!Array.isArray(payload.groups)||!payload.groups.length||payload.groups.length>20)return;
   pending={operation,payload};request.hidden=false;
-  document.getElementById('summary').textContent=payload.groups.length+'묶음 · gpt-6.2-sol · high';
+  const sampleCount=payload.groups.reduce((sum,group)=>sum+(Array.isArray(group.samples)?group.samples.length:0),0);
+  document.getElementById('summary').textContent=payload.groups.length+'묶음'+(payload.version===2?' · 마스킹된 URL 예시 '+sampleCount+'개':' · 기존 집계 전용')+' · gpt-6.2-sol · high';
+  document.getElementById('urlPreview').hidden=payload.version!==2;
+  document.getElementById('urlPreviewBody').textContent=payload.version===2?JSON.stringify(payload.groups,null,2):'';
   approve.textContent=operation==='review'?'이 검토 실행':'저장 결과 불러오기';
   status.textContent='보고서가 요청한 범위입니다. 위 버튼을 눌러 직접 승인해야 처리됩니다.';
 });

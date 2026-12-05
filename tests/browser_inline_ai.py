@@ -15,6 +15,7 @@ from playwright.sync_api import expect, sync_playwright
 from report_dashboard import write_dashboard
 from test_report_codec import example_run
 from inline_review_service import make_server
+from url_review_privacy import sanitize_sample
 
 
 ORIGIN = "https://review.fixture.test"
@@ -34,7 +35,7 @@ def review_run(*, generated="2026-12-05T12:00:00Z", groups=22):
     run["scope"] = ["fixture-secret-host.test"]
     rows = [[1, "[Warning]", "NotProbed", "https://excluded.fixture.test/never"]]
     rows.extend([number + 2, "[Path]", "403" if number % 2 else "200",
-                 f"https://host-{number}.fixture-secret-host.test/private-route?token=private-query-{number}"]
+                 f"https://host-{number}.fixture-secret-host.test/api/users/{1000 + number}/orders?accountId=private-account-{number}&token=private-query-{number}"]
                 for number in range(groups))
     run["extra"] = [{"title": "검토 후보", "headers": ["No", "근거", "상태", "대상 URL"],
                      "rows": rows}]
@@ -95,6 +96,7 @@ class InlineAiBrowserTests(unittest.TestCase):
 
     def start(self, page):
         page.locator("#inlineAiService").fill(ORIGIN)
+        page.locator("#inlineAiUrlConsent").check()
         with page.expect_popup() as opened:
             page.locator("#inlineAiRun").click()
         popup = opened.value
@@ -104,11 +106,15 @@ class InlineAiBrowserTests(unittest.TestCase):
     @staticmethod
     def response(request):
         indices = [str(int(group["id"][1:]) - 1) for group in request["payload"]["groups"]]
+        candidates = {str(int(group["id"][1:]) - 1): [sample["id"] for sample in group["samples"][:1]]
+                      for group in request["payload"]["groups"]}
         return {"type": "passive-ai-result", "channel": request["channel"],
                 "reportId": request["payload"]["reportId"], "result": {
-                    "version": 1, "model": "gpt-6.2-sol", "effort": "high",
+                    "version": 2, "model": "gpt-6.2-sol", "effort": "high",
                     "notes": {index: ["verify_rule"] for index in indices},
                     "priorities": {index: "review_first" for index in indices},
+                    "candidates": candidates,
+                    "basis": {index: ["route_name", "parameter_names"] for index in indices},
                     "totalGroups": len(indices)}}
 
     @staticmethod
@@ -135,17 +141,32 @@ class InlineAiBrowserTests(unittest.TestCase):
                         self.assertEqual(page.evaluate("window.__fixtureOpenCalls"), [])
                         self.assertFalse(page.evaluate(
                             "document.documentElement.scrollWidth > window.innerWidth"))
+                        expect(page.locator("#inlineAiRun")).to_be_disabled()
+                        expect(page.locator("#inlineAiUrlConsent")).not_to_be_checked()
+                        page.locator("#inlineAiUrlConsent").check()
+                        first_choice = page.locator("[data-inline-ai-group]").first
+                        first_choice.uncheck()
+                        expect(page.locator("#inlineAiUrlConsent")).not_to_be_checked()
+                        expect(page.locator("#inlineAiRun")).to_be_disabled()
+                        page.locator("[data-inline-ai-group]").first.check()
                         popup, request = self.start(page)
                         payload = request["payload"]
                         self.assertEqual(request["operation"], "review")
+                        self.assertEqual(payload["version"], 2)
                         self.assertRegex(payload["reportId"], r"^[0-9a-f]{64}$")
                         self.assertEqual(len(payload["groups"]), 20)
                         self.assertEqual(payload["groups"][0]["id"], "G2")
                         for group in payload["groups"]:
-                            self.assertEqual(set(group), {"id", "rule", "records", "statuses"})
+                            self.assertEqual(set(group), {"id", "rule", "records", "statuses", "samples"})
                             self.assertEqual(group["rule"], "path_pattern")
+                            self.assertEqual(len(group["samples"]), 1)
+                            sample = group["samples"][0]
+                            self.assertEqual(sample["path"], "/api/users/{value}/orders")
+                            self.assertEqual(set(sample["parameters"]), {"accountId", "token"})
+                            self.assertRegex(sample["id"], r"^U[1-9][0-9]*$")
+                        self.assertEqual(json.loads(page.locator("#inlineAiPayloadPreview").text_content()), payload)
                         serialized = json.dumps(payload)
-                        for private in ("fixture-secret-host", "private-route", "private-query", "https://"):
+                        for private in ("fixture-secret-host", "private-account", "private-query", "1000", "https://", "REDACTED-"):
                             self.assertNotIn(private, serialized)
                         expect(page.locator("#inlineAiRun")).to_be_disabled()
                         valid = self.response(request)
@@ -153,17 +174,17 @@ class InlineAiBrowserTests(unittest.TestCase):
                         page.evaluate("""message => window.dispatchEvent(new MessageEvent('message', {
                           origin:'https://review.fixture.test', source:window, data:message
                         }))""", valid)
-                        expect(page.locator("#inlineAiResults")).not_to_contain_text("검토 권장")
+                        expect(page.locator("#inlineAiResults")).not_to_contain_text("gpt-6.2-sol")
                         # Even the correct popup cannot forge another origin.
                         page.evaluate("""message => window.dispatchEvent(new MessageEvent('message', {
                           origin:'https://untrusted.fixture.test', source:window.__fixturePopup, data:message
                         }))""", valid)
-                        expect(page.locator("#inlineAiResults")).not_to_contain_text("검토 권장")
+                        expect(page.locator("#inlineAiResults")).not_to_contain_text("gpt-6.2-sol")
                         # Correct origin and channel, wrong report: no result may enter the page.
                         wrong = deepcopy(valid)
                         wrong["reportId"] = "f" * 64
                         self.reply(popup, wrong)
-                        expect(page.locator("#inlineAiResults")).not_to_contain_text("검토 권장")
+                        expect(page.locator("#inlineAiResults")).not_to_contain_text("gpt-6.2-sol")
                         # Arbitrary model text is not an allowed check code.
                         wrong = deepcopy(valid)
                         wrong["result"]["notes"][next(iter(wrong["result"]["notes"]))] = [
@@ -176,6 +197,12 @@ class InlineAiBrowserTests(unittest.TestCase):
                         self.reply(popup, valid)
                         expect(page.locator("#inlineAiResults")).to_contain_text("gpt-6.2-sol")
                         expect(page.locator("#inlineAiResults")).to_contain_text("high")
+                        selected = page.locator('#inlineAiResults [data-inline-ai-url="U2"]')
+                        expect(selected).to_have_count(1)
+                        selected.click()
+                        expect(page.get_by_role("dialog")).to_contain_text("host-0.fixture-secret-host.test")
+                        expect(page.get_by_role("dialog")).to_contain_text("/api/users/1000/orders")
+                        page.keyboard.press("Escape")
                         expect(page.locator("#inlineAiRun")).to_be_enabled()
                         self.assertEqual(len(page.evaluate("window.__fixtureOpenCalls")), 2)
                         context.close()
@@ -198,6 +225,8 @@ class InlineAiBrowserTests(unittest.TestCase):
                 page.reload()
                 self.open_menu(page)
                 expect(page.locator("#inlineAiResults")).to_contain_text("gpt-6.2-sol")
+                expect(page.locator("#inlineAiUrlConsent")).not_to_be_checked()
+                expect(page.locator("#inlineAiRun")).to_be_disabled()
                 self.assertEqual(page.evaluate("window.__fixtureOpenCalls"), [])
                 popup, request = self.start(page)
                 page.evaluate("chooseRun(1, 'aiReview')")
@@ -205,6 +234,123 @@ class InlineAiBrowserTests(unittest.TestCase):
                 expect(page.locator("#inlineAiResults")).not_to_contain_text("gpt-6.2-sol")
                 page.evaluate("chooseRun(0, 'aiReview')")
                 expect(page.locator("#inlineAiResults")).to_contain_text("gpt-6.2-sol")
+            finally:
+                context.close()
+                browser.close()
+
+    def test_only_bound_samples_and_allowlisted_reasons_can_become_candidates(self):
+        write_dashboard(self.report, [review_run(groups=2)])
+        with sync_playwright() as playwright:
+            browser = self.launch(playwright)
+            context = self.new_context(browser)
+            try:
+                page = context.new_page()
+                page.goto(self.report.as_uri())
+                self.open_menu(page)
+                for corruption in ("foreign_sample", "cross_group", "freeform_basis", "legacy_result"):
+                    with self.subTest(corruption=corruption):
+                        popup, request = self.start(page)
+                        invalid = self.response(request)
+                        result = invalid["result"]
+                        key = next(iter(result["candidates"]))
+                        if corruption == "foreign_sample":
+                            result["candidates"][key] = ["U999999"]
+                        elif corruption == "cross_group":
+                            foreign = request["payload"]["groups"][1]["samples"][0]["id"]
+                            result["candidates"][key] = [foreign]
+                        elif corruption == "freeform_basis":
+                            result["basis"][key] = ["<script>not a reason</script>"]
+                        else:
+                            result["version"] = 1
+                            del result["candidates"]
+                            del result["basis"]
+                        self.reply(popup, invalid)
+                        expect(page.locator("#inlineAiResults")).not_to_contain_text("gpt-6.2-sol")
+                        expect(page.locator("#inlineAiRun")).to_be_enabled()
+                        popup.close()
+                popup, request = self.start(page)
+                self.reply(popup, self.response(request))
+                expect(page.locator("#inlineAiResults")).to_contain_text("gpt-6.2-sol")
+            finally:
+                context.close()
+                browser.close()
+
+    def test_browser_sanitizer_matches_service_privacy_boundary(self):
+        write_dashboard(self.report, [review_run(groups=1)])
+        urls = [
+            "https://private.example/api/users/123/profile?accountId=private-value&token=never-send#fragment-secret",
+            "https://private.example/api/users/admin/orders?filter[name]=private-name&page=2",
+            "https://private.example/auth/token/admin?api_key=raw-secret",
+            "https://private.example/admin/export.csv?account_id=private-value&format=secret",
+            "https://private.example/api/files/%252Fprivate%252Fdownload?path=%2Fsecret&john@example.com=private-value",
+            "https://private.example/api/customers/%E9%87%91%E5%90%89%E7%AB%A5?email=private-email@example.com",
+            "https://private.example/reset-password/login;sessionid=secret?redirect_uri=https%3A%2F%2Fprivate.example",
+            "https://private.example/.git/config?secret_token_abcdef0123456789=never-send",
+            "https://private.example/api/%25252566iles?%25252574oken=secret",
+            "https://private.example/api/forbidden%2Fprivate%2Fsecret?query=private-value",
+            "https://private.example/resetPassword/admin?code=never-send",
+            "https://private.example/reset_password/admin?code=never-send",
+            "https://private.example/accessToken/profile?code=never-send",
+            "https://private.example/api/../admin?query=private-value",
+            "https://private.example/api/%2e%2e/admin?query=private-value",
+            "https://name:private-password@private.example/api/config?%ZZ=never-send",
+            "https://private.example/api\\users?query=private-value",
+            "http://private.example:invalid/api?query=private-value",
+            "javascript:alert(1)",
+        ]
+        with sync_playwright() as playwright:
+            browser = self.launch(playwright)
+            context = self.new_context(browser)
+            try:
+                page = context.new_page()
+                page.goto(self.report.as_uri())
+                actual = page.evaluate("values => values.map((url,index) => inlineAiSanitizeSample(url,'U'+(index+1),'200'))", urls)
+                expected = [sanitize_sample(url, f"U{index + 1}", "200") for index, url in enumerate(urls)]
+                self.assertEqual(actual, expected)
+                serialized = json.dumps(actual)
+                for private in ("private.example", "private-value", "private-name", "raw-secret", "fragment-secret",
+                                "private-email", "private-password", "never-send", "abcdef0123456789"):
+                    self.assertNotIn(private, serialized)
+            finally:
+                context.close()
+                browser.close()
+
+    def test_samples_are_distinct_bounded_and_legacy_cache_is_not_url_review(self):
+        run = review_run(groups=1)
+        run["extra"][0]["rows"].extend([
+            [3, "[Path]", "200", "https://host-0.fixture-secret-host.test/api/users/2000/orders?accountId=other&token=other"],
+            [4, "[Path]", "200", "https://host-0.fixture-secret-host.test/admin/export.csv?format=csv"],
+            [5, "[Path]", "200", "https://host-0.fixture-secret-host.test/api/files/download?filename=private-file"],
+            [6, "[Path]", "200", "https://host-0.fixture-secret-host.test/login?redirect_uri=private-return"],
+        ])
+        write_dashboard(self.report, [run])
+        with sync_playwright() as playwright:
+            browser = self.launch(playwright)
+            context = self.new_context(browser)
+            try:
+                page = context.new_page()
+                page.goto(self.report.as_uri())
+                self.open_menu(page)
+                page.wait_for_function("inlineAiState().reportId.length === 64")
+                page.evaluate("""() => {
+                  const old={version:1,model:'gpt-6.2-sol',effort:'high',totalGroups:1,
+                    notes:{'1':['verify_rule']},priorities:{'1':'review_first'}};
+                  const entry=JSON.stringify({ids:[1],result:old}),id=inlineAiState().reportId;
+                  localStorage.setItem('passive-ai-result-'+id,entry);
+                  localStorage.setItem('passive-ai-url-result-v2-'+id,entry);
+                }""")
+                page.reload()
+                self.open_menu(page)
+                expect(page.locator("#inlineAiResults")).not_to_contain_text("gpt-6.2-sol")
+                popup, request = self.start(page)
+                [group] = request["payload"]["groups"]
+                self.assertEqual(group["records"], 5)
+                self.assertEqual([sample["id"] for sample in group["samples"]], ["U2", "U4", "U5"])
+                self.assertEqual(len(group["samples"]), 3)
+                self.assertEqual(json.loads(page.locator("#inlineAiPayloadPreview").text_content()), request["payload"])
+                self.reply(popup, self.response(request))
+                expect(page.locator("#inlineAiResults")).to_contain_text("gpt-6.2-sol")
+                self.assertEqual(page.locator("#inlineAiResults [data-inline-ai-url]").count(), 1)
             finally:
                 context.close()
                 browser.close()
@@ -256,6 +402,7 @@ class InlineAiBrowserTests(unittest.TestCase):
                         page.goto(self.report.as_uri())
                         self.open_menu(page)
                         page.locator("#inlineAiService").fill(origin)
+                        page.locator("#inlineAiUrlConsent").check()
                         with page.expect_popup() as opened:
                             page.locator("#inlineAiRun").click()
                         popup = opened.value
@@ -274,6 +421,7 @@ class InlineAiBrowserTests(unittest.TestCase):
                         self.open_menu(page)
                         expect(page.locator("#inlineAiResults")).not_to_contain_text("gpt-6.2-sol")
                         page.locator("#inlineAiService").fill(origin)
+                        page.locator("#inlineAiUrlConsent").check()
                         with page.expect_popup() as opened:
                             page.locator("#inlineAiRestore").click()
                         restored = opened.value
