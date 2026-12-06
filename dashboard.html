@@ -2577,6 +2577,7 @@ document.addEventListener('keydown',e=>{
 $('closeDetail').innerHTML=icon('close');
 (() => {
   const panel=$('reportChat'), open=$('reportChatOpen'), status=$('reportChatStatus');
+  if(typeof panel?.showModal!=='function')return;
   const signIn=$('reportChatSignIn'), signOut=$('reportChatSignOut'), signInLink=$('reportChatSignInLink');
   const input=$('reportChatInput'), question=$('reportChatQuestion'), history=$('reportChatHistory');
   let token;
