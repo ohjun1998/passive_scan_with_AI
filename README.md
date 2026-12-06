@@ -191,7 +191,7 @@ Actions의 **Run workflow → AI 검토 포함**을 켜면 고유 URL이 **1,000
 
 ### 다운로드한 보고서에서 ChatGPT에 질문하기
 
-필요할 때 `python report_chat.py "/경로/보고서.html"`로 보고서를 열고 오른쪽 아래 **보고서에 질문**에서 ChatGPT에 로그인합니다. 열린 보고서의 URL 집계와 이전 실행 비교를 질문할 수 있습니다. [설치와 사용 방법](docs/report-chat.md)
+HTML을 열고 오른쪽 아래 **보고서에 질문**에서 URL과 HTTP 상태 집계를 확인할 수 있습니다. **ChatGPT로 질문**에서 질문과 관련 집계를 복사해 ChatGPT에 붙여넣을 수 있습니다. 보고서 창에서 ChatGPT 답변을 받으려면 로컬 뷰어를 사용합니다. [사용 방법](docs/report-chat.md)
 
 ### Actions 완료 후 M5에서 자동으로 정리하기
 

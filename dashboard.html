@@ -732,6 +732,9 @@ html[data-screen=dashboard] .kpis>.kpi{min-height:118px;padding:15px}html[data-s
 .report-chat-form textarea{flex:1;min-width:0;min-height:44px;max-height:120px;resize:vertical;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font:inherit}
 .report-chat-form textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .report-chat-form button{min-height:44px}
+.report-chat-handoff{margin-top:9px}
+.report-chat-handoff textarea{display:block;width:100%;height:62px;box-sizing:border-box}
+.report-chat-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
 .report-chat button:disabled{cursor:default;opacity:.55}
 .report-chat [hidden]{display:none}
 @media(max-width:700px){.report-chat-launch,.report-chat{--chat-bottom:calc(max(12px,env(safe-area-inset-bottom)) + 66px);--chat-right:max(12px,env(safe-area-inset-right))}}
@@ -785,9 +788,18 @@ html[data-screen=dashboard] .kpis>.kpi{min-height:118px;padding:15px}html[data-s
   <form class="report-chat-form" id="reportChatForm">
     <label for="reportChatQuestion">질문</label>
     <fieldset id="reportChatInput" disabled>
-      <textarea id="reportChatQuestion" rows="2" maxlength="500" placeholder="이전 실행보다 5xx가 늘었어?" required></textarea>
-      <button class="select" type="submit">보내기</button>
+      <textarea id="reportChatQuestion" rows="2" maxlength="500" placeholder="HTTP 상태 미기록이 몇 건이야?" required></textarea>
+      <button class="select" id="reportChatSubmit" type="submit">집계 확인</button>
     </fieldset>
+    <button class="select report-chat-actions" id="reportChatHandoffOpen" type="button" aria-controls="reportChatHandoff" aria-expanded="false" hidden>ChatGPT로 질문</button>
+    <div class="report-chat-handoff" id="reportChatHandoff" hidden>
+      <label for="reportChatHandoffText">ChatGPT에 붙여넣을 내용</label>
+      <textarea id="reportChatHandoffText" rows="3" readonly spellcheck="false"></textarea>
+      <div class="report-chat-actions">
+        <button class="select" id="reportChatCopy" type="button">질문과 집계 복사</button>
+        <a class="report-url" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT 열기</a>
+      </div>
+    </div>
   </form>
 </dialog>
 <!--REPORT_CHAT_CONFIG-->
@@ -2580,12 +2592,92 @@ $('closeDetail').innerHTML=icon('close');
   if(typeof panel?.showModal!=='function')return;
   const signIn=$('reportChatSignIn'), signOut=$('reportChatSignOut'), signInLink=$('reportChatSignInLink');
   const input=$('reportChatInput'), question=$('reportChatQuestion'), history=$('reportChatHistory');
+  const handoffOpen=$('reportChatHandoffOpen'), handoff=$('reportChatHandoff'), handoffText=$('reportChatHandoffText');
+  const metrics=[
+    ['total','URL 기록 수',/(?:전체|총)\s*(?:수집된?\s*)?url|\burl\s*(?:기록\s*)?(?:은|이|의)?\s*(?:수|개수|몇|건수|count)|total\s+urls?/i],
+    ['unique','고유 URL 수',/고유\s*url|unique\s+urls?/i],
+    ['duplicate','중복 URL',/중복|duplicates?/i],
+    ['recorded','HTTP 상태 기록',/상태\s*(?:코드\s*)?(?:가\s*)?(?:기록\s*(?:된|되|수|건|몇)|확인)|recorded\s+(?:http\s+)?statuses/i],
+    ['missing','HTTP 상태 미기록',/미기록|미확인|상태\s*(?:코드\s*)?(?:가\s*)?(?:없는|없|누락)|missing\s+(?:http\s+)?status/i],
+    ['2','HTTP 2xx',/\b2\s*xx\b|(?:성공|정상)\s*응답/i],
+    ['3','HTTP 3xx',/\b3\s*xx\b|리다이렉트|리디렉션|redirects?/i],
+    ['4','HTTP 4xx',/\b4\s*xx\b|클라이언트\s*오류|client\s+errors?/i],
+    ['5','HTTP 5xx',/\b5\s*xx\b|서버\s*오류|server\s+errors?/i],
+  ];
+  const countsByRun=new WeakMap();
+  const compareQuestion=/이전|직전|지난\s*(?:실행|번|회차)|전보다|비교|대비|차이|늘었|줄었|증가|감소|previous|compar|increas|decreas/i;
+  const summaryQuestion=/요약|개요|상태별|상태\s*분포|overview|summary|status\s+distribution/i;
+  const detailedQuestion=/https?:\/\/|\b[a-z0-9-]+\.[a-z]{2,}\b|대상별|도메인|호스트|메뉴|비율|원인|이유|왜|어제|\brate\b|\bpercent|취약점|재현|공격|\bexploit\b/i;
   let token;
   if(location.protocol==='http:'&&location.hostname==='127.0.0.1'){
     try{token=JSON.parse($('report-chat-config')?.textContent||'null')?.token;}catch{}
   }
   const available=typeof token==='string'&&/^[A-Za-z0-9_-]{32,128}$/.test(token);
-  let connected=false, busy=false, pending=false, poll;
+  let connected=false, busy=false, pending=false, poll, chatRun;
+
+  function collectCounts(data){
+    if(countsByRun.has(data))return countsByRun.get(data);
+    const unique=new Set();
+    const counts={total:0,unique:0,duplicate:0,recorded:0,missing:0,2:0,3:0,4:0,5:0};
+    for(const [url,,httpStatus] of data.urls){
+      if(typeof url!=='string'||!url)continue;
+      unique.add(url);
+      counts.total++;
+      if(!/^[1-5]\d{2}$/.test(httpStatus))continue;
+      const family=String(httpStatus)[0];
+      counts.recorded++;
+      if(family!=='1')counts[family]++;
+    }
+    counts.unique=unique.size;
+    counts.duplicate=counts.total-counts.unique;
+    counts.missing=counts.total-counts.recorded;
+    countsByRun.set(data,counts);
+    return counts;
+  }
+  function previousReport(){
+    const currentRun=reports[current], previous=reports[current+1];
+    if(!previous)throw new Error('이 HTML에 비교할 이전 실행 기록이 없습니다.');
+    const scope=new Set(currentRun.scope), previousScope=new Set(previous.scope);
+    const mode=data=>data.executionOptions?.mode||data.requestLoad?.mode;
+    if(!scope.size||scope.size!==previousScope.size||[...scope].some(item=>!previousScope.has(item))||
+       (mode(currentRun)&&mode(previous)&&mode(currentRun)!==mode(previous))||
+       ['archiveRecon','publicRecords'].some(key=>(key in currentRun)!==(key in previous)))
+      throw new Error('수집 범위 또는 실행 모드가 같은 이전 기록이 없습니다.');
+    return previous;
+  }
+  function selectedMetrics(value){
+    const selected=metrics.filter(([, ,pattern])=>pattern.test(value));
+    // A modifier changes the meaning of "URL 수" to unique or duplicate URLs.
+    return selected.some(([key])=>key==='unique'||key==='duplicate')&&
+      !/(?:전체|총)\s*(?:수집된?\s*)?url/i.test(value)?selected.filter(([key])=>key!=='total'):selected;
+  }
+  function formatCounts(data,selected){
+    const counts=collectCounts(data);
+    return selected.map(([key,label])=>`${label} ${counts[key].toLocaleString('ko-KR')}건`).join('\n');
+  }
+  function localAnswer(value){
+    const selected=summaryQuestion.test(value)?metrics:selectedMetrics(value);
+    if(detailedQuestion.test(value)||!selected.length)
+      return 'URL 수, 중복, HTTP 2xx~5xx와 상태 기록·미기록 건수를 확인할 수 있습니다. 해석이 필요한 질문은 ChatGPT로 질문을 눌러 주세요.';
+    const currentRun=reports[current];
+    const latest=formatCounts(currentRun,selected);
+    if(!compareQuestion.test(value))return latest;
+    try{
+      const previous=previousReport();
+      const before=collectCounts(previous), after=collectCounts(currentRun);
+      const changes=selected.map(([key,label])=>{
+        const delta=after[key]-before[key];
+        const change=delta===0?'같음':`${Math.abs(delta).toLocaleString('ko-KR')}건 ${delta>0?'증가':'감소'}`;
+        return `${label} ${change}`;
+      });
+      return `선택한 실행\n${latest}\n\n이전 실행\n${formatCounts(previous,selected)}\n\n변화\n${changes.join('\n')}`;
+    }catch(error){return error.message;}
+  }
+  function hideHandoff(){
+    handoff.hidden=true;
+    handoffOpen.setAttribute('aria-expanded','false');
+    handoffText.value='';
+  }
 
   $('reportChatClose').innerHTML=icon('close');
   $('reportChatClose').addEventListener('click',()=>panel.close());
@@ -2594,7 +2686,7 @@ $('closeDetail').innerHTML=icon('close');
     signIn.disabled=busy||pending;
     signOut.hidden=!available||!connected;
     signOut.disabled=busy;
-    input.disabled=!available||!connected||busy;
+    input.disabled=available&&(!connected||busy);
   }
   function stopPolling(){
     clearTimeout(poll);
@@ -2621,12 +2713,18 @@ $('closeDetail').innerHTML=icon('close');
     controls();
   }
   open.addEventListener('click',async()=>{
+    if(chatRun!==current){
+      chatRun=current;history.replaceChildren();question.value='';hideHandoff();
+    }
     $('reportChatRun').textContent='보고서 · '+dateLabel(reports[current]);
     panel.showModal();
     if(!available){
-      status.textContent='채팅을 사용하려면 python report_chat.py <보고서.html> 명령으로 이 보고서를 여세요.';
+      controls();
+      handoffOpen.hidden=false;
+      status.textContent='집계는 이 보고서에서 바로 확인합니다. ChatGPT로 질문하면 입력한 질문과 관련 집계를 복사할 수 있습니다.';
       return;
     }
+    $('reportChatSubmit').textContent='보내기';
     if(busy)return;
     busy=true;controls();
     status.textContent='연결 상태를 확인하는 중입니다.';
@@ -2638,6 +2736,32 @@ $('closeDetail').innerHTML=icon('close');
     stopPolling();
     controls();
     open.focus();
+  });
+  question.addEventListener('input',hideHandoff);
+  handoffOpen.addEventListener('click',()=>{
+    const value=question.value.trim();
+    if(!value){status.textContent='질문을 입력해 주세요.';question.focus();return;}
+    let selected=selectedMetrics(value);
+    if(summaryQuestion.test(value)||!selected.length)selected=metrics;
+    const context=['선택한 실행 집계',formatCounts(reports[current],selected)];
+    if(compareQuestion.test(value)){
+      try{context.push('', '이전 실행 집계',formatCounts(previousReport(),selected));}
+      catch(error){context.push('',error.message);}
+    }
+    handoffText.value=['수집 보고서의 숫자 집계를 참고해 질문에 답해줘. 집계에서 알 수 없는 내용은 구분해 줘.',
+      '',`질문: ${value}`,'',...context].join('\n');
+    handoff.hidden=false;
+    handoffOpen.setAttribute('aria-expanded','true');
+    status.textContent='내용을 확인하고 복사한 뒤 ChatGPT에 붙여넣으세요.';
+  });
+  $('reportChatCopy').addEventListener('click',async()=>{
+    try{
+      await navigator.clipboard.writeText(handoffText.value);
+      status.textContent='복사했습니다. ChatGPT를 열고 붙여넣으세요.';
+    }catch{
+      handoffText.focus();handoffText.select();
+      status.textContent='선택된 내용을 복사하고 ChatGPT에 붙여넣으세요.';
+    }
   });
   async function waitForSignIn(deadline){
     if(!panel.open||!pending)return;
@@ -2697,6 +2821,12 @@ $('closeDetail').innerHTML=icon('close');
   $('reportChatForm').addEventListener('submit',async event=>{
     event.preventDefault();
     const value=question.value.trim();
+    if(!available){
+      if(!value)return;
+      hideHandoff();addMessage(value,true);addMessage(localAnswer(value),false);
+      status.textContent='선택한 실행의 보고서 집계입니다.';
+      return;
+    }
     if(!connected||busy||!value)return;
     busy=true;controls();
     question.value='';addMessage(value,true);

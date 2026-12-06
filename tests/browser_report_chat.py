@@ -15,13 +15,19 @@ TOKEN = "test_" + "a" * 32
 
 
 class ReportChatViewerTests(unittest.TestCase):
-    def test_downloaded_report_keeps_question_panel_offline_and_above_mobile_navigation(self):
+    def test_downloaded_report_answers_counts_and_prepares_chatgpt_handoff_offline(self):
         with TemporaryDirectory() as directory, sync_playwright() as playwright:
             report = Path(directory) / "report.html"
             write_dashboard(report, [example_run()])
             browser = playwright.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
             try:
                 page = browser.new_page(viewport={"width": 390, "height": 800}, offline=True)
+                page.add_init_script("""
+                    window.copiedReportQuestions = [];
+                    Object.defineProperty(navigator, 'clipboard', {
+                        value: {writeText: async text => window.copiedReportQuestions.push(text)}
+                    });
+                """)
                 requests = []
                 page.on("request", lambda request: requests.append(request.url)
                         if request.url.startswith(("http://", "https://")) else None)
@@ -31,9 +37,33 @@ class ReportChatViewerTests(unittest.TestCase):
                 self.assertLess(button["y"] + button["height"], nav["y"])
                 launch.click()
                 panel = page.get_by_role("dialog", name="보고서에 질문")
-                expect(panel).to_contain_text("python report_chat.py <보고서.html>")
-                expect(panel.get_by_role("textbox", name="질문")).to_be_disabled()
+                question = panel.get_by_role("textbox", name="질문", exact=True)
+                expect(question).to_be_enabled()
                 expect(panel.get_by_role("button", name="ChatGPT로 로그인")).to_be_hidden()
+                question.fill("전체 URL 수가 몇 건이야?")
+                panel.get_by_role("button", name="집계 확인").click()
+                expect(panel.get_by_role("log")).to_contain_text("URL 기록 수 2건")
+
+                question.fill("이전 실행보다 5xx가 늘었어?")
+                panel.get_by_role("button", name="집계 확인").click()
+                expect(panel).to_contain_text("이 HTML에 비교할 이전 실행 기록이 없습니다.")
+
+                prompt = "HTTP 상태 미기록 집계를 어떻게 해석하면 돼?"
+                question.fill(prompt)
+                panel.get_by_role("button", name="ChatGPT로 질문").click()
+                handoff = panel.locator("#reportChatHandoffText")
+                expect(handoff).to_be_visible()
+                expect(handoff).to_have_js_property("readOnly", True)
+                context = handoff.input_value()
+                self.assertIn(prompt, context)
+                self.assertIn("HTTP 상태 미기록 1건", context)
+                self.assertNotIn("docs.example", context)
+                self.assertEqual(page.evaluate("window.copiedReportQuestions"), [])
+                panel.get_by_role("button", name="질문과 집계 복사").click()
+                self.assertEqual(page.evaluate("window.copiedReportQuestions"), [context])
+                expect(panel.get_by_role("link", name="ChatGPT 열기")).to_have_attribute(
+                    "href", "https://chatgpt.com/"
+                )
                 page.keyboard.press("Escape")
                 expect(panel).to_be_hidden()
                 expect(launch).to_be_focused()
