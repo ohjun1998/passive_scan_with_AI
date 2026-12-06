@@ -709,6 +709,32 @@ html[data-screen=dashboard] .kpis>.kpi{min-height:118px;padding:15px}html[data-s
 .report-quality-counts div{display:flex;gap:7px;align-items:baseline}.report-quality-counts dt{color:var(--muted)}.report-quality-counts dd{margin:0;font-weight:680}
 .report-quality-batch{margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
 .report-quality-batch summary{cursor:pointer;font-weight:650}.report-quality-checks{padding-left:20px;margin:10px 0;color:var(--muted)}
+.report-chat-launch,.report-chat{--chat-bottom:max(18px,env(safe-area-inset-bottom));--chat-right:max(18px,env(safe-area-inset-right))}
+.report-chat-launch{position:fixed;z-index:35;inset:auto var(--chat-right) var(--chat-bottom) auto;display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 16px;border:1px solid var(--glass-rim);border-radius:99px;background:var(--accent-bg);color:var(--text);font-weight:700;box-shadow:0 5px 22px #110b255c}
+.report-chat-launch:hover{border-color:var(--accent)}
+.report-chat{position:fixed;inset:auto var(--chat-right) var(--chat-bottom) auto;margin:0;width:min(420px,calc(100% - 2 * var(--chat-right)));max-width:none;height:min(590px,calc(100dvh - var(--chat-bottom) - 12px));padding:0;border:1px solid var(--glass-rim);border-radius:20px;background:var(--panel-solid);color:var(--text);overflow:hidden;box-shadow:0 14px 46px #08051285}
+.report-chat[open]{display:flex;flex-direction:column}
+.report-chat::backdrop{background:#100a2044}
+.report-chat-head{display:flex;justify-content:space-between;align-items:start;gap:8px;padding:17px 16px 12px;border-bottom:1px solid var(--line)}
+.report-chat-head h2{margin:0 0 4px;font-size:17px}.report-chat-head p{margin:0;color:var(--muted);font-size:12px}
+.report-chat-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.report-chat-controls p{flex:1 0 100%;margin:0;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.report-chat-history{flex:1;min-height:48px;overflow:auto;padding:14px 16px}
+.report-chat-message{max-width:100%;margin:0 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.report-chat-message.is-question{width:fit-content;margin-inline-start:auto;background:var(--accent-bg)}
+.report-chat-message p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.report-chat-sources{margin:9px 0 0;padding-top:8px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.report-chat-sources dt,.report-chat-sources dd{display:inline;margin:0;overflow-wrap:anywhere}
+.report-chat-sources dd:not(:empty)::before{content:" · "}
+.report-chat-form{padding:10px 14px 14px;border-top:1px solid var(--line)}
+.report-chat-form label{display:block;margin-bottom:5px;color:var(--muted);font-size:12px}
+.report-chat-form fieldset{display:flex;align-items:end;gap:6px;margin:0;padding:0;border:0;min-width:0}
+.report-chat-form textarea{flex:1;min-width:0;min-height:44px;max-height:120px;resize:vertical;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font:inherit}
+.report-chat-form textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.report-chat-form button{min-height:44px}
+.report-chat button:disabled{cursor:default;opacity:.55}
+.report-chat [hidden]{display:none}
+@media(max-width:700px){.report-chat-launch,.report-chat{--chat-bottom:calc(max(12px,env(safe-area-inset-bottom)) + 66px);--chat-right:max(12px,env(safe-area-inset-right))}}
 </style></head>
 <body>
 <div class="shell">
@@ -740,6 +766,31 @@ html[data-screen=dashboard] .kpis>.kpi{min-height:118px;padding:15px}html[data-s
   </header>
   <section class="detail-body" id="detailBody" tabindex="0" aria-label="기록 내용"></section>
 </dialog>
+<button class="report-chat-launch" id="reportChatOpen" type="button" aria-haspopup="dialog" aria-controls="reportChat">
+  <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.7-3.2A7.5 7.5 0 1 1 20 11.5Z"/><path d="M9 11h7m-7 3h4"/></svg></span>
+  보고서에 질문
+</button>
+<dialog class="report-chat" id="reportChat" aria-labelledby="reportChatTitle">
+  <header class="report-chat-head">
+    <div><h2 id="reportChatTitle">보고서에 질문</h2><p id="reportChatRun"></p></div>
+    <button class="iconbtn" id="reportChatClose" type="button" aria-label="보고서 채팅 닫기" autofocus></button>
+  </header>
+  <div class="report-chat-controls">
+    <p id="reportChatStatus" role="status"></p>
+    <button class="select" id="reportChatSignIn" type="button" hidden>ChatGPT로 로그인</button>
+    <button class="select" id="reportChatSignOut" type="button" hidden>연결 해제</button>
+    <a class="report-url" id="reportChatSignInLink" target="_blank" rel="noopener noreferrer" hidden>로그인 페이지 열기</a>
+  </div>
+  <div class="report-chat-history" id="reportChatHistory" role="log" aria-label="보고서 대화"></div>
+  <form class="report-chat-form" id="reportChatForm">
+    <label for="reportChatQuestion">질문</label>
+    <fieldset id="reportChatInput" disabled>
+      <textarea id="reportChatQuestion" rows="2" maxlength="500" placeholder="이전 실행보다 5xx가 늘었어?" required></textarea>
+      <button class="select" type="submit">보내기</button>
+    </fieldset>
+  </form>
+</dialog>
+<!--REPORT_CHAT_CONFIG-->
 <!--REPORT_DATA-->
 <script>
 const icons={dashboard:'<rect x="3" y="3" width="7" height="7" rx="1.3"/><rect x="14" y="3" width="7" height="7" rx="1.3"/><rect x="3" y="14" width="7" height="7" rx="1.3"/><rect x="14" y="14" width="7" height="7" rx="1.3"/>',
@@ -2524,6 +2575,140 @@ document.addEventListener('keydown',e=>{
   if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr[tabindex]')){e.preventDefault();e.target.click();}
 });
 $('closeDetail').innerHTML=icon('close');
+(() => {
+  const panel=$('reportChat'), open=$('reportChatOpen'), status=$('reportChatStatus');
+  if(typeof panel?.showModal!=='function')return;
+  const signIn=$('reportChatSignIn'), signOut=$('reportChatSignOut'), signInLink=$('reportChatSignInLink');
+  const input=$('reportChatInput'), question=$('reportChatQuestion'), history=$('reportChatHistory');
+  let token;
+  if(location.protocol==='http:'&&location.hostname==='127.0.0.1'){
+    try{token=JSON.parse($('report-chat-config')?.textContent||'null')?.token;}catch{}
+  }
+  const available=typeof token==='string'&&/^[A-Za-z0-9_-]{32,128}$/.test(token);
+  let connected=false, busy=false, pending=false, poll;
+
+  $('reportChatClose').innerHTML=icon('close');
+  $('reportChatClose').addEventListener('click',()=>panel.close());
+  function controls(){
+    signIn.hidden=!available||connected;
+    signIn.disabled=busy||pending;
+    signOut.hidden=!available||!connected;
+    signOut.disabled=busy;
+    input.disabled=!available||!connected||busy;
+  }
+  function stopPolling(){
+    clearTimeout(poll);
+    pending=false;
+    signInLink.hidden=true;
+    signInLink.removeAttribute('href');
+  }
+  async function request(action,body={}){
+    const response=await fetch('/api/report-chat/'+action,{
+      method:'POST',headers:{'Content-Type':'application/json','X-Report-Chat':token},
+      body:JSON.stringify(body),credentials:'same-origin',redirect:'error',cache:'no-store'
+    });
+    const result=await response.json();
+    if(!response.ok){
+      if(response.status===401){connected=false;stopPolling();controls();}
+      throw new Error(result.error||'보고서 채팅을 이용할 수 없습니다.');
+    }
+    return result;
+  }
+  function updateStatus(result){
+    connected=result.connected===true;
+    status.textContent=connected?'질문에 필요한 보고서 집계만 ChatGPT에 전달합니다.':'답변을 받으려면 ChatGPT에 로그인하세요.';
+    if(connected)stopPolling();
+    controls();
+  }
+  open.addEventListener('click',async()=>{
+    $('reportChatRun').textContent='보고서 · '+dateLabel(reports[current]);
+    panel.showModal();
+    if(!available){
+      status.textContent='채팅을 사용하려면 python report_chat.py <보고서.html> 명령으로 이 보고서를 여세요.';
+      return;
+    }
+    if(busy)return;
+    busy=true;controls();
+    status.textContent='연결 상태를 확인하는 중입니다.';
+    try{updateStatus(await request('status'));}
+    catch{connected=false;controls();status.textContent='보고서 채팅 앱을 다시 실행해 연결하세요.';}
+    finally{busy=false;controls();}
+  });
+  panel.addEventListener('close',()=>{
+    stopPolling();
+    controls();
+    open.focus();
+  });
+  async function waitForSignIn(deadline){
+    if(!panel.open||!pending)return;
+    try{
+      const result=await request('status');
+      if(!panel.open||!pending)return;
+      if(result.connected===true){updateStatus(result);question.focus();return;}
+    }catch{}
+    if(!panel.open||!pending)return;
+    if(Date.now()<deadline){poll=setTimeout(()=>waitForSignIn(deadline),1800);return;}
+    stopPolling();controls();
+    status.textContent='로그인 응답을 확인하지 못했습니다. 다시 연결해 주세요.';
+  }
+  signIn.addEventListener('click',async()=>{
+    const popup=window.open('about:blank','_blank');
+    if(popup)popup.opener=null;
+    pending=true;controls();
+    status.textContent='ChatGPT 로그인 창을 준비하는 중입니다.';
+    try{
+      const {authorizationUrl}=await request('sign-in');
+      const link=new URL(authorizationUrl);
+      if(link.origin!=='https://auth.openai.com'||link.pathname!=='/api/accounts/authorize')
+        throw new Error('ChatGPT 로그인 주소를 확인하지 못했습니다.');
+      if(!panel.open||!pending){popup?.close();return;}
+      if(popup&&!popup.closed){popup.location.replace(link.href);}else{
+        signInLink.href=link.href;signInLink.hidden=false;
+      }
+      status.textContent='ChatGPT 로그인 창에서 연결을 완료하세요.';
+      poll=setTimeout(()=>waitForSignIn(Date.now()+180000),1000);
+    }catch(error){
+      popup?.close();stopPolling();controls();status.textContent=error.message;
+    }
+  });
+  signOut.addEventListener('click',async()=>{
+    busy=true;controls();
+    try{
+      await request('sign-out');
+      history.replaceChildren();question.value='';
+      updateStatus({connected:false});
+    }catch(error){status.textContent=error.message;}
+    finally{busy=false;controls();}
+  });
+  function addMessage(message,isQuestion,sources=[]){
+    const item=document.createElement('div'), text=document.createElement('p');
+    item.className='report-chat-message'+(isQuestion?' is-question':'');
+    text.textContent=message;item.append(text);
+    if(Array.isArray(sources)&&sources.length){
+      const list=document.createElement('dl');list.className='report-chat-sources';list.setAttribute('aria-label','보고서 근거');
+      for(const source of sources){
+        const row=document.createElement('div'), label=document.createElement('dt'), value=document.createElement('dd');
+        label.textContent=source.label;value.textContent=source.value??'';row.append(label,value);list.append(row);
+      }
+      item.append(list);
+    }
+    history.append(item);history.scrollTop=history.scrollHeight;
+  }
+  $('reportChatForm').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const value=question.value.trim();
+    if(!connected||busy||!value)return;
+    busy=true;controls();
+    question.value='';addMessage(value,true);
+    status.textContent='보고서 집계를 확인하는 중입니다.';
+    try{
+      const result=await request('ask',{question:value,runIndex:current});
+      addMessage(result.answer,false,result.sources);
+      status.textContent='답변을 받았습니다.';
+    }catch(error){status.textContent=error.message;}
+    finally{busy=false;controls();if(panel.open)question.focus();}
+  });
+})();
 let preferred='dark';
 try { if (localStorage.getItem('passive-report-theme')==='light') preferred='light'; } catch {}
 theme(preferred,false);indexRun();render();
