@@ -189,6 +189,10 @@ Actions의 **Run workflow → AI 검토 포함**을 켜면 고유 URL이 **1,000
 
 최대 **60개**씩 배치를 구성하고 각 배치의 HTTP 상태·누락·중복 집계를 Codex Cloud가 검토합니다. 최종 HTML의 **AI 검토** 메뉴에서 완료 건수와 배치별 결과를 읽을 수 있습니다. 처음 한 번 비공개 실행부와 Actions Secrets를 설정해야 합니다. [비공개 실행부 배포 및 연결](docs/inline-ai-review.md)
 
+### 다운로드한 보고서에서 ChatGPT에 질문하기
+
+필요할 때 `python report_chat.py "/경로/보고서.html"`로 보고서를 열고 오른쪽 아래 **보고서에 질문**에서 ChatGPT에 로그인합니다. 열린 보고서의 URL 집계와 이전 실행 비교를 질문할 수 있습니다. [설치와 사용 방법](docs/report-chat.md)
+
 ### Actions 완료 후 M5에서 자동으로 정리하기
 
 M5 Ubuntu에서 감시 프로그램을 켜 두면 `maim` 브랜치의 Passive Recon 수동 실행이 성공한 뒤, 통합 보고서 아티팩트(`passive-recon-master-report-secured`)를 가져와 같은 구독 모델로 검토 후보를 정리합니다. 개별 호스트용 수집 보고서는 이 자동 처리에 포함되지 않습니다.
